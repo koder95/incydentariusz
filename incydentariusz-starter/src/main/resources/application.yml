@@ -26,6 +26,10 @@ server:
     include-stacktrace: never
 
 management:
+  health:
+    mail:
+      # Awaria SMTP nie oznacza awarii serwisu: e-maile czekają w outboxie na ponowienie.
+      enabled: false
   endpoints:
     web:
       exposure:
