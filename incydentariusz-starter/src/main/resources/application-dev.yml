@@ -1,0 +1,20 @@
+# Lokalny rozwój: baza i Mailpit z `docker compose up -d postgres mailpit`.
+spring:
+  datasource:
+    password: ${DB_PASSWORD:incydentariusz}
+  jpa:
+    show-sql: true
+  mustache:
+    servlet:
+      cache: false
+  liquibase:
+    contexts: dev
+  web:
+    resources:
+      cache:
+        period: 0
+
+management:
+  endpoint:
+    health:
+      show-details: always

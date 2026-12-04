@@ -1,0 +1,6 @@
+# Główny changelog Liquibase. Każdy moduł domenowy dostaje własny plik w changes/,
+# dołączany tutaj w kolejności numeracji (NNN-nazwa.yaml).
+databaseChangeLog:
+  - includeAll:
+      path: db/changelog/changes/
+      errorIfMissingOrEmpty: false

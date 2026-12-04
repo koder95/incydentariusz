@@ -1,0 +1,51 @@
+# Lokalne środowisko:
+#   docker compose up --build              -> baza + Mailpit + aplikacja (http://localhost:8080)
+#   docker compose up -d postgres mailpit  -> tylko zależności, aplikacja z IDE (profil dev)
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: incydentariusz
+      POSTGRES_USER: incydentariusz
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-incydentariusz}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U incydentariusz -d incydentariusz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # UI: http://localhost:8025
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/incydentariusz
+      DB_USER: incydentariusz
+      DB_PASSWORD: ${DB_PASSWORD:-incydentariusz}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  pgdata:

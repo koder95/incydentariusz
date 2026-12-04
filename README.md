@@ -1,0 +1,56 @@
+# Incydentariusz
+
+Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeństwa — na wzór baz podatności (CVE/CWE). Incydenty mają identyfikatory `INC-AAA-BBB-YYYY-NNNN`, oś czasu, IoC, podpięte CVE/CWE z raportami naprawczymi, a subskrybenci dostają powiadomienia o wybranych organizacjach, projektach i grupach incydentów.
+
+**Stos:** Spring Boot 4 · Mustache · PostgreSQL 17 · Liquibase · Tailwind CSS v4 · Docker
+
+## Moduły
+
+| Katalog | Artefakt Maven | Zawartość |
+|---|---|---|
+| `incydentariusz-core` | `pl.koder95:incydentariusz` | wyłącznie logika: model, persystencja, migracje Liquibase, serwisy |
+| `incydentariusz-web` | `pl.koder95:incydentariusz-web` | kontrolery, szablony Mustache, Tailwind, Spring Security |
+| `incydentariusz-starter` | `pl.koder95:incydentariusz-starter` | uruchamialna aplikacja Spring Boot |
+
+Moduł logiki nie może zależeć od web ani startera — pilnuje tego `maven-enforcer-plugin` i test ArchUnit.
+
+## Wymagania
+
+- JDK 21 (`JAVA_HOME` musi wskazywać JDK 21)
+- Docker (baza danych, testy integracyjne na Testcontainers)
+- Node **nie** jest wymagany — Maven instaluje go lokalnie do `incydentariusz-web/target/`
+
+## Uruchomienie
+
+Całość w Dockerze:
+
+```bash
+docker compose up --build
+```
+
+Aplikacja: http://localhost:8080 · health: http://localhost:8080/actuator/health · Mailpit: http://localhost:8025
+
+Z IDE (profil `dev`):
+
+```bash
+docker compose up -d postgres mailpit
+./mvnw -pl incydentariusz-starter -am spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+## Build i testy
+
+```bash
+./mvnw verify            # build, testy jednostkowe, testy *IT na Testcontainers
+./mvnw spotless:apply    # formatowanie (google-java-format)
+```
+
+Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
+
+## Konfiguracja
+
+| Zmienna | Domyślnie | Opis |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/incydentariusz` | adres bazy |
+| `DB_USER` / `DB_PASSWORD` | `incydentariusz` / — | dane dostępowe do bazy |
+| `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` | serwer SMTP |
+| `SPRING_PROFILES_ACTIVE` | — | `dev` lub `prod` |

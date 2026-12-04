@@ -1,0 +1,13 @@
+{
+  "name": "incydentariusz-web-frontend",
+  "private": true,
+  "description": "Build CSS (Tailwind v4) dla szablonów Mustache modułu incydentariusz-web",
+  "scripts": {
+    "build": "tailwindcss -i ./src/app.css -o ../target/classes/static/css/app.css --minify",
+    "watch": "tailwindcss -i ./src/app.css -o ../target/classes/static/css/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

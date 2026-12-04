@@ -1,0 +1,16 @@
+# Produkcja: wszystkie sekrety wyłącznie ze zmiennych środowiskowych.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  liquibase:
+    contexts: prod
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax

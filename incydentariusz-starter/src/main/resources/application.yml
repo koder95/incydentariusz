@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: incydentariusz
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/incydentariusz}
+    username: ${DB_USER:incydentariusz}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # schemat wyłącznie z Liquibase
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+  mustache:
+    servlet:
+      expose-request-attributes: true
+
+server:
+  forward-headers-strategy: framework
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
