@@ -1,0 +1,22 @@
+{{> layout/header}}
+<div class="mb-6">
+  <h1>Katalog słabości</h1>
+  <p class="mt-1 muted">Klasyfikacja CWE importowana z katalogu MITRE.</p>
+</div>
+{{> partials/tabs}}
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th scope="col">CWE</th><th scope="col">Nazwa</th><th scope="col" class="hidden sm:table-cell">Rodzic</th><th scope="col" class="text-right">Incydenty</th></tr></thead>
+    <tbody>
+      {{#cwes}}
+      <tr>
+        <td class="whitespace-nowrap"><a href="/cwe/{{id}}" class="mono font-medium hover:text-primary">{{id}}</a></td>
+        <td><a href="/cwe/{{id}}" class="hover:text-primary">{{name}}</a><p class="mt-0.5 hidden text-xs muted md:block">{{description}}</p></td>
+        <td class="mono hidden sm:table-cell muted">{{#parent}}{{parent}}{{/parent}}{{^parent}}—{{/parent}}</td>
+        <td class="text-right">{{incidentCount}}</td>
+      </tr>
+      {{/cwes}}
+    </tbody>
+  </table>
+</div>
+{{> layout/footer}}

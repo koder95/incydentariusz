@@ -1,0 +1,22 @@
+{{> layout/header}}
+<div class="mx-auto w-full max-w-md py-6 sm:py-12">
+  <div class="mb-6 text-center">
+    <img src="/img/logo.svg" alt="" class="mx-auto size-12">
+    <h1 class="mt-4">Załóż konto</h1>
+    <p class="mt-1 text-sm muted">Konto czytelnika pozwala subskrybować organizacje, projekty i grupy incydentów.</p>
+  </div>
+  <form method="post" action="/register" class="card grid gap-4" data-mock="Makieta: rejestracja kont powstanie w kamieniu milowym 4.">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <div class="field"><label for="r-name" class="label">Nazwa wyświetlana</label><input id="r-name" name="displayName" class="input" autocomplete="nickname" required></div>
+    <div class="field"><label for="r-email" class="label">E-mail</label><input id="r-email" name="email" type="email" class="input" autocomplete="email" required></div>
+    <div class="field">
+      <label for="r-pass" class="label">Hasło</label>
+      <input id="r-pass" name="password" type="password" class="input" autocomplete="new-password" minlength="12" required>
+      <p class="hint">Co najmniej 12 znaków.</p>
+    </div>
+    <label class="flex items-start gap-2 text-sm"><input type="checkbox" class="checkbox mt-0.5" name="digest" checked>Chcę dostawać dzienne podsumowanie e-mail z obserwowanych organizacji.</label>
+    <button type="submit" class="btn-primary w-full">Załóż konto</button>
+  </form>
+  <p class="mt-4 text-center text-sm muted">Masz konto? <a href="/login" class="link">Zaloguj się</a></p>
+</div>
+{{> layout/footer}}

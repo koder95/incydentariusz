@@ -9,6 +9,12 @@ spring:
       cache: false
   liquibase:
     contexts: dev
+  # Tymczasowe konto do przeglądania makiet (do czasu kamienia milowego „Auth i role”).
+  security:
+    user:
+      name: admin
+      password: ${DEV_ADMIN_PASSWORD:admin}
+      roles: ADMIN
   web:
     resources:
       cache:

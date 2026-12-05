@@ -1,0 +1,19 @@
+{{> layout/header}}
+<div class="mb-6">
+  <h1>Kategorie incydentów</h1>
+  <p class="mt-1 muted">Hierarchiczny słownik używany do klasyfikacji i wyszukiwania powiązanych incydentów.</p>
+</div>
+<ul class="grid gap-4 md:grid-cols-2">
+  {{#categories}}
+  <li class="card">
+    <div class="flex items-center gap-2"><span class="chip-primary font-mono">{{code}}</span><h2>{{name}}</h2></div>
+    <p class="mt-2 text-sm muted">{{description}}</p>
+    {{#children.size}}
+    <ul class="mt-4 grid gap-2 border-l-2 border-zinc-200 pl-4 dark:border-zinc-800">
+      {{#children}}<li><p class="text-sm font-medium">{{name}} <span class="id-tag">{{code}}</span></p><p class="text-xs muted">{{description}}</p></li>{{/children}}
+    </ul>
+    {{/children.size}}
+  </li>
+  {{/categories}}
+</ul>
+{{> layout/footer}}

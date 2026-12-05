@@ -1,0 +1,24 @@
+{{> layout/header}}
+<div class="mb-6"><h1>Administracja</h1><p class="mt-1 muted">Slugi organizacji, których nikt poza właścicielem nie może użyć.</p></div>
+{{> partials/tabs}}
+<div class="grid gap-6 lg:grid-cols-3">
+  <section class="lg:col-span-2">
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Slug</th><th scope="col">Właściciel</th><th scope="col" class="hidden sm:table-cell">Powód</th><th scope="col" class="hidden sm:table-cell">Od</th></tr></thead>
+        <tbody>
+          {{#slugs}}
+          <tr><td class="mono font-semibold">{{slug}}</td><td>{{owner}}</td><td class="hidden sm:table-cell muted">{{reason}}</td><td class="hidden sm:table-cell muted">{{since}}</td></tr>
+          {{/slugs}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <form method="post" action="/admin/reserved-slugs" class="card grid h-fit gap-4" data-mock="Makieta: zastrzeganie slugów powstanie w kamieniu milowym 3.">
+    <h2>Zastrzeż slug</h2>
+    <div class="field"><label for="s-slug" class="label">Slug</label><input id="s-slug" name="slug" class="input mono uppercase" pattern="[A-Za-z0-9]{2,16}" required></div>
+    <div class="field"><label for="s-reason" class="label">Powód</label><input id="s-reason" name="reason" class="input"></div>
+    <button type="submit" class="btn-primary">Zastrzeż</button>
+  </form>
+</div>
+{{> layout/footer}}

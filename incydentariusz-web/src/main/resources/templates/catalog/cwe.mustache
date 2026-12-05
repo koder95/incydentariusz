@@ -1,0 +1,29 @@
+{{> layout/header}}
+{{> partials/breadcrumbs}}
+{{#cwe}}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+  <div>
+    <p class="mono text-lg font-semibold">{{id}}</p>
+    <h1 class="mt-1">{{name}}</h1>
+    {{#parent}}<p class="mt-1 text-sm muted">Należy do <a href="/cwe/{{parent}}" class="link mono">{{parent}}</a></p>{{/parent}}
+  </div>
+  <a href="{{mitreUrl}}" class="btn-bordered" rel="noopener noreferrer">Zobacz w MITRE</a>
+</div>
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="flex flex-col gap-6 lg:col-span-2">
+    <section class="card"><h2 class="mb-2">Opis</h2><p class="text-sm">{{description}}</p></section>
+    <section aria-labelledby="linked-h">
+      <h2 id="linked-h" class="mb-3">Incydenty i stan naprawy</h2>
+      {{> partials/linked-incidents}}
+    </section>
+  </div>
+  <aside class="card h-fit">
+    <h2 class="mb-3">CVE z tą słabością</h2>
+    {{#cvesWithCwe.size}}
+    <ul class="grid gap-2">{{#cvesWithCwe}}<li><a href="/cve/{{id}}" class="block text-sm hover:text-primary"><span class="mono font-medium">{{id}}</span><span class="block muted">{{title}}</span></a></li>{{/cvesWithCwe}}</ul>
+    {{/cvesWithCwe.size}}
+    {{^cvesWithCwe.size}}<p class="text-sm muted">Brak w lokalnym katalogu.</p>{{/cvesWithCwe.size}}
+  </aside>
+</div>
+{{/cwe}}
+{{> layout/footer}}

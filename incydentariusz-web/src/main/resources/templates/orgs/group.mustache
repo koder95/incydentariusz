@@ -1,0 +1,17 @@
+{{> layout/header}}
+{{> partials/breadcrumbs}}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    {{#group}}
+    <div class="flex flex-wrap items-center gap-2"><span class="chip-primary font-mono">{{code}}</span>{{#archived}}<span class="chip-default">Zarchiwizowana</span>{{/archived}}</div>
+    <h1 class="mt-2">{{name}}</h1>
+    <p class="mt-1 muted">{{description}}</p>
+    {{/group}}
+    <p class="mt-2 text-sm muted">Identyfikatory w tej grupie: <span class="mono">{{idPattern}}</span></p>
+  </div>
+  <form method="post" action="/orgs/{{org.slug}}/groups/{{group.slug}}/subscribe" data-mock="Makieta: subskrypcje powstaną w kamieniu milowym 5.">
+    <button type="submit" class="btn-primary">Subskrybuj grupę</button>
+  </form>
+</div>
+{{> partials/incident-list}}
+{{> layout/footer}}

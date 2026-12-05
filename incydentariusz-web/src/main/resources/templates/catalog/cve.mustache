@@ -1,0 +1,31 @@
+{{> layout/header}}
+{{> partials/breadcrumbs}}
+{{#cve}}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+  <div>
+    <p class="mono text-lg font-semibold">{{id}}</p>
+    <h1 class="mt-1 leading-tight">{{title}}</h1>
+  </div>
+  <a href="{{nvdUrl}}" class="btn-bordered" rel="noopener noreferrer">Zobacz w NVD</a>
+</div>
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="flex flex-col gap-6 lg:col-span-2">
+    <section class="card"><h2 class="mb-2">Opis</h2><p class="text-sm">{{description}}</p></section>
+    <section aria-labelledby="linked-h">
+      <h2 id="linked-h" class="mb-3">Incydenty i stan naprawy</h2>
+      {{> partials/linked-incidents}}
+    </section>
+  </div>
+  <aside class="card h-fit">
+    <h2 class="mb-3">Ocena</h2>
+    <p class="text-4xl font-semibold text-danger">{{cvss}}</p>
+    <p class="mono mt-2 text-xs break-all muted">{{cvssVector}}</p>
+    <dl class="dl-grid mt-4">
+      <dt>Publikacja</dt><dd>{{published}}</dd>
+      <dt>Źródło</dt><dd>{{source}}</dd>
+      <dt>CWE</dt><dd class="flex flex-wrap gap-1">{{#cwes}}<a href="/cwe/{{.}}" class="chip-default font-mono hover:opacity-80">{{.}}</a>{{/cwes}}</dd>
+    </dl>
+  </aside>
+</div>
+{{/cve}}
+{{> layout/footer}}

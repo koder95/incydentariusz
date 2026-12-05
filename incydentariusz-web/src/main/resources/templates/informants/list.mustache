@@ -1,0 +1,24 @@
+{{> layout/header}}
+<div class="mb-6">
+  <h1>Informatorzy</h1>
+  <p class="mt-1 max-w-3xl muted">Instancje Incydentariusza zarejestrowane w centralnym rejestrze. Informator prowadzi incydenty przypisanych mu organizacji i synchronizuje je z centralą w obie strony.</p>
+</div>
+<ul class="grid gap-4 md:grid-cols-2">
+  {{#informants}}
+  <li>
+    <a href="/informants/{{code}}" class="card card-hover flex h-full flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <span class="mono text-lg font-semibold">{{code}}</span>
+        <div class="flex gap-1.5">{{#reservedNumber}}<span class="chip-secondary">Pula KDR</span>{{/reservedNumber}}{{#status}}{{> partials/chip}}{{/status}}</div>
+      </div>
+      <p class="font-medium">{{name}}</p>
+      <p class="text-sm muted">Operator: {{operatorName}} · synchronizacja: {{lastSync}}</p>
+      <div class="mt-auto flex flex-wrap gap-1.5">
+        {{#organizations}}<span class="chip-default">{{.}}</span>{{/organizations}}
+        {{^organizations}}<span class="text-xs muted">Brak przypisanych organizacji</span>{{/organizations}}
+      </div>
+    </a>
+  </li>
+  {{/informants}}
+</ul>
+{{> layout/footer}}

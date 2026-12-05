@@ -1,0 +1,30 @@
+{{! Nagłówek strony incydentu: okruszki, chipy, tytuł, akcje, zakładki. Kontekst: i, tabs. }}
+{{> partials/breadcrumbs}}
+{{#i}}
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+  <div class="min-w-0">
+    <div class="flex flex-wrap items-center gap-2">
+      {{#severity}}{{> partials/chip}}{{/severity}}
+      {{#status}}{{> partials/chip}}{{/status}}
+      {{#origin}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">przez informatora {{.}}</a>{{/origin}}
+    </div>
+    <h1 class="mt-3 leading-tight">{{title}}</h1>
+    <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm muted">
+      <span class="id-tag text-sm">{{publicId}}</span>
+      <span><a href="/orgs/{{orgSlug}}" class="hover:text-primary">{{orgName}}</a> / <a href="/orgs/{{orgSlug}}/groups/{{groupSlug}}" class="hover:text-primary">{{groupName}}</a></span>
+      <span>Wykryto {{detectedAt}}</span>
+      <span>Aktualizacja {{updatedAt}}</span>
+    </p>
+  </div>
+  <div class="flex shrink-0 flex-wrap gap-2">
+    <form method="post" action="/incidents/{{publicId}}/watch" data-mock="Makieta: obserwowanie incydentu powstanie wraz z subskrypcjami.">
+      <button type="submit" class="btn-bordered">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+        Obserwuj
+      </button>
+    </form>
+    <a href="/incidents/{{publicId}}/edit" class="btn-flat">Edytuj</a>
+  </div>
+</div>
+{{/i}}
+{{> partials/tabs}}

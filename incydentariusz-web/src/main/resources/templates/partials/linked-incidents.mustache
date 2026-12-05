@@ -1,0 +1,20 @@
+{{! Incydenty z podpiętym CVE/CWE i stanem naprawy. Kontekst: linked. }}
+{{#linked.size}}
+<ul class="grid grid-cols-1 gap-3">
+  {{#linked}}
+  <li class="card flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+    {{#incident}}
+    <a href="/incidents/{{publicId}}" class="min-w-0 hover:text-primary">
+      <span class="id-tag block">{{publicId}}</span>
+      <span class="font-medium">{{title}}</span>
+    </a>
+    {{/incident}}
+    <div class="flex shrink-0 items-center gap-2">
+      {{#remediation}}{{> partials/chip}}{{/remediation}}
+      {{#fixedVersion}}<span class="mono text-sm muted">{{fixedVersion}}</span>{{/fixedVersion}}
+    </div>
+  </li>
+  {{/linked}}
+</ul>
+{{/linked.size}}
+{{^linked.size}}<div class="card py-10 text-center text-sm muted">Żaden incydent nie ma jeszcze tego wpisu.</div>{{/linked.size}}
