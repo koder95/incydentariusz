@@ -1,0 +1,31 @@
+{{> layout/header}}
+{{> partials/breadcrumbs}}
+{{#informant}}
+<div class="mb-6 flex flex-col gap-2">
+  <div class="flex flex-wrap items-center gap-2"><span class="mono text-lg font-semibold">{{code}}</span>{{#status}}{{> partials/chip}}{{/status}}{{#reservedNumber}}<span class="chip-secondary">Pula KDR</span>{{/reservedNumber}}</div>
+  <h1>{{name}}</h1>
+</div>
+<div class="grid gap-6 lg:grid-cols-3">
+  <section class="lg:col-span-2" aria-labelledby="inc-h">
+    <h2 id="inc-h" class="mb-3">Incydenty przekazane przez {{code}}</h2>
+    {{> partials/incident-list}}
+  </section>
+  <aside class="flex flex-col gap-6">
+    <section class="card">
+      <h2 class="mb-3">Szczegóły</h2>
+      <dl class="dl-grid">
+        <dt>Operator</dt><dd><a href="/orgs/{{operatorSlug}}" class="link">{{operatorName}}</a></dd>
+        <dt>Instancja</dt><dd><a href="{{baseUrl}}" class="link break-all" rel="noopener noreferrer">{{baseUrl}}</a></dd>
+        <dt>Synchronizacja</dt><dd>{{lastSync}}</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2 class="mb-3">Organizacje</h2>
+      {{#organizations.size}}<ul class="grid gap-1 text-sm">{{#organizations}}<li>{{.}}</li>{{/organizations}}</ul>{{/organizations.size}}
+      {{^organizations.size}}<p class="text-sm muted">Brak przypisanych organizacji.</p>{{/organizations.size}}
+      <p class="mt-3 hint">Organizację przypisuje administrator centrali lub jej właściciel. Centrala przyjmuje od informatora tylko incydenty przypisanych organizacji.</p>
+    </section>
+  </aside>
+</div>
+{{/informant}}
+{{> layout/footer}}

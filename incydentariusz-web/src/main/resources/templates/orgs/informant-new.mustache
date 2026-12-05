@@ -1,0 +1,66 @@
+{{> layout/header}}
+{{> partials/breadcrumbs}}
+<div class="mb-6">
+  <h1>Rejestracja informatora</h1>
+  <p class="mt-1 max-w-2xl muted">Informator to własna instancja Incydentariusza, która synchronizuje się z centralnym rejestrem w obie strony i może prowadzić incydenty kilku organizacji.</p>
+</div>
+
+<ol class="mb-8 grid gap-3 sm:grid-cols-3" aria-label="Kroki rejestracji">
+  <li class="card flex items-start gap-3 p-4">
+    <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-success text-sm font-bold text-success-foreground" aria-hidden="true">✓</span>
+    <div><p class="font-medium">1. Organizacja w rejestrze</p><p class="text-sm muted">{{org.name}} <span class="mono">({{org.code}})</span></p></div>
+  </li>
+  <li class="card flex items-start gap-3 p-4">
+    {{#hasInfGroup}}<span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-success text-sm font-bold text-success-foreground" aria-hidden="true">✓</span>{{/hasInfGroup}}
+    {{^hasInfGroup}}<span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground" aria-hidden="true">2</span>{{/hasInfGroup}}
+    <div><p class="font-medium">2. Grupa <span class="mono">INF</span></p><p class="text-sm muted">{{#hasInfGroup}}Utworzona: <span class="mono">INC-{{org.code}}-INF-…</span>{{/hasInfGroup}}{{^hasInfGroup}}Wymagana przed rejestracją.{{/hasInfGroup}}</p></div>
+  </li>
+  <li class="card flex items-start gap-3 p-4">
+    <span class="flex size-8 shrink-0 items-center justify-center rounded-full {{#hasInfGroup}}bg-primary text-primary-foreground{{/hasInfGroup}}{{^hasInfGroup}}bg-zinc-200 text-zinc-500 dark:bg-zinc-800{{/hasInfGroup}} text-sm font-bold" aria-hidden="true">3</span>
+    <div><p class="font-medium">3. Informator i token</p><p class="text-sm muted">Numer <span class="mono">INF-NNNN</span> i token dostępu.</p></div>
+  </li>
+</ol>
+
+{{^hasInfGroup}}
+<div class="card max-w-2xl">
+  <div class="alert-warning mb-4">Organizacja nie ma jeszcze grupy <span class="mono">INF</span>. Utwórz ją, aby przejść do kroku 3.</div>
+  <form method="post" action="/orgs/{{org.slug}}/groups" data-mock="Makieta: tworzenie grupy INF powstanie w kamieniu milowym 8.">
+    <input type="hidden" name="slug" value="inf">
+    <button type="submit" class="btn-primary">Utwórz grupę INF</button>
+  </form>
+</div>
+{{/hasInfGroup}}
+
+{{#hasInfGroup}}
+<form method="post" action="/orgs/{{org.slug}}/informants" class="card grid max-w-2xl gap-4" data-mock="Makieta: rejestracja informatora i generowanie tokenu powstaną w kamieniu milowym 8.">
+  <h2>Dane informatora</h2>
+  <div class="field"><label for="i-name" class="label">Nazwa</label><input id="i-name" name="name" class="input" required placeholder="np. Informator regionalny"></div>
+  <div class="field">
+    <label for="i-url" class="label">Adres instancji</label>
+    <input id="i-url" name="baseUrl" type="url" class="input" required placeholder="https://incydenty.example.org">
+    <p class="hint">Tylko HTTPS.</p>
+  </div>
+  <div class="field">
+    <label for="i-number" class="label">Numer</label>
+    {{#isKdr}}
+    <select id="i-number" name="number" class="select">
+      <option value="auto">Kolejny wolny (od INF-0011)</option>
+      <option value="2">INF-0002 (pula KDR)</option><option value="3">INF-0003 (pula KDR)</option><option value="5">INF-0005 (pula KDR)</option>
+    </select>
+    <p class="hint">Numery INF-0001–INF-0010 są zarezerwowane dla KDR i nadaje je administrator.</p>
+    {{/isKdr}}
+    {{^isKdr}}
+    <input id="i-number" class="input mono" value="{{nextNumber}}" disabled>
+    <p class="hint">Nadawany automatycznie. INF-0001–INF-0010 są zarezerwowane dla KDR.</p>
+    {{/isKdr}}
+  </div>
+  <div class="alert-primary">
+    <span>Po rejestracji wygenerujemy token dostępu (<span class="mono">inf_…</span>). Zobaczysz go <strong>tylko raz</strong> — zapisz go w konfiguracji instancji jako <span class="mono">INFORMANT_TOKEN</span>.</span>
+  </div>
+  <div class="flex justify-end gap-2">
+    <a href="/orgs/{{org.slug}}" class="btn-light">Anuluj</a>
+    <button type="submit" class="btn-primary">Zarejestruj i wygeneruj token</button>
+  </div>
+</form>
+{{/hasInfGroup}}
+{{> layout/footer}}

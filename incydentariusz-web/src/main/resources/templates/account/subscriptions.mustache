@@ -1,0 +1,33 @@
+{{> layout/header}}
+<div class="mb-6"><h1>Twoje konto</h1><p class="mt-1 muted">Co obserwujesz i jak chcesz dostawać powiadomienia.</p></div>
+{{> partials/tabs}}
+<div class="grid gap-6 lg:grid-cols-3">
+  <section class="lg:col-span-2" aria-labelledby="subs-h">
+    <h2 id="subs-h" class="sr-only">Subskrypcje</h2>
+    <ul class="grid grid-cols-1 gap-3">
+      {{#subscriptions}}
+      <li class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase muted">{{targetType}}</p>
+          <a href="{{url}}" class="font-medium hover:text-primary">{{targetLabel}}</a>
+          <p class="mt-1 text-sm muted">{{minSeverity}} · {{channel}}</p>
+        </div>
+        <form method="post" action="/account/subscriptions/remove" data-mock="Makieta: zarządzanie subskrypcjami powstanie w kamieniu milowym 5.">
+          <button type="submit" class="btn-light btn-sm text-danger">Usuń</button>
+        </form>
+      </li>
+      {{/subscriptions}}
+    </ul>
+  </section>
+  <aside>
+    <form method="post" action="/account/preferences" class="card grid gap-4" data-mock="Makieta: preferencje powiadomień powstaną w kamieniu milowym 5.">
+      <h2>Preferencje</h2>
+      <fieldset class="grid gap-2">
+        <legend class="label mb-1">Domyślny kanał</legend>
+        {{#channels}}<label class="flex items-center gap-2 text-sm"><input type="radio" name="channel" value="{{value}}" class="checkbox"{{#selected}} checked{{/selected}}>{{label}}</label>{{/channels}}
+      </fieldset>
+      <button type="submit" class="btn-primary">Zapisz</button>
+    </form>
+  </aside>
+</div>
+{{> layout/footer}}

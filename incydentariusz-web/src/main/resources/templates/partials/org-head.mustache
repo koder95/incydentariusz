@@ -1,0 +1,21 @@
+{{> partials/breadcrumbs}}
+{{#org}}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex items-center gap-4">
+    <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft font-mono font-bold text-primary dark:text-indigo-300">{{code}}</span>
+    <div class="min-w-0">
+      <h1 class="truncate">{{name}}</h1>
+      <div class="mt-1 flex flex-wrap items-center gap-1.5">
+        <span class="id-tag">{{code}}</span>
+        {{#verified}}<span class="chip-success">Zweryfikowana</span>{{/verified}}
+        {{#reserved}}<span class="chip-secondary">Slug zastrzeżony</span>{{/reserved}}
+        {{#managedBy}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">prowadzona przez {{.}}</a>{{/managedBy}}
+      </div>
+    </div>
+  </div>
+  <form method="post" action="/orgs/{{slug}}/subscribe" data-mock="Makieta: subskrypcje powstaną w kamieniu milowym 5.">
+    <button type="submit" class="btn-primary">Subskrybuj</button>
+  </form>
+</div>
+{{/org}}
+{{> partials/tabs}}

@@ -1,0 +1,7 @@
+<nav class="tabs mb-6" aria-label="Sekcje">
+  {{#tabs}}
+  <a href="{{url}}" class="{{#active}}tab-active{{/active}}{{^active}}tab{{/active}}"{{#active}} aria-current="page"{{/active}}>
+    {{label}}{{#count}}<span class="chip-default h-5 px-1.5">{{count}}</span>{{/count}}
+  </a>
+  {{/tabs}}
+</nav>

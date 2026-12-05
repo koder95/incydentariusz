@@ -3,15 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{pageTitle}}</title>
+  <title>{{pageTitle}} · Incydentariusz</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
   <script src="/js/theme.js"></script>
+  <script src="/js/app.js" defer></script>
 </head>
-<body class="min-h-screen flex flex-col">
-<header class="sticky top-0 z-40 border-b border-zinc-200/70 bg-white/70 backdrop-blur-md dark:border-zinc-800/70 dark:bg-zinc-950/70">
-  <nav class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-    <a href="/" class="text-lg font-bold tracking-tight">Incydentariusz</a>
-    <button type="button" class="btn-flat" data-theme-toggle aria-label="Przełącz motyw jasny/ciemny">◐</button>
+<body class="flex min-h-screen flex-col">
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] btn-primary">Przejdź do treści</a>
+<header class="sticky top-0 z-40 border-b border-zinc-200/70 bg-white/75 backdrop-blur-lg dark:border-zinc-800/70 dark:bg-zinc-950/75">
+  <nav class="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4" aria-label="Główna nawigacja">
+    <button type="button" class="btn-light btn-icon lg:hidden" data-menu-toggle="mobile-menu" aria-controls="mobile-menu" aria-expanded="false" aria-label="Menu">
+      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a href="/" class="mr-2 flex items-center gap-2 font-bold tracking-tight">
+      <img src="/img/logo.svg" alt="" class="size-7">
+      <span class="hidden sm:inline">Incydentariusz</span>
+    </a>
+    <div class="hidden items-center gap-1 lg:flex">
+      <a href="/incidents" class="{{#nav.incidents}}nav-link-active{{/nav.incidents}}{{^nav.incidents}}nav-link{{/nav.incidents}}">Incydenty</a>
+      <a href="/orgs" class="{{#nav.orgs}}nav-link-active{{/nav.orgs}}{{^nav.orgs}}nav-link{{/nav.orgs}}">Organizacje</a>
+      <a href="/cve" class="{{#nav.vulnerabilities}}nav-link-active{{/nav.vulnerabilities}}{{^nav.vulnerabilities}}nav-link{{/nav.vulnerabilities}}">CVE / CWE</a>
+      <a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>
+      <a href="/taxonomy" class="{{#nav.taxonomy}}nav-link-active{{/nav.taxonomy}}{{^nav.taxonomy}}nav-link{{/nav.taxonomy}}">Kategorie</a>
+    </div>
+    <form action="/incidents" method="get" class="ml-auto hidden md:block" role="search">
+      <label for="global-search" class="sr-only">Szukaj incydentów</label>
+      <input id="global-search" name="q" type="search" class="input w-56 xl:w-72" placeholder="Szukaj: tytuł, INC-…, IoC, CVE">
+    </form>
+    <div class="ml-auto flex items-center gap-1 md:ml-2">
+      <a href="/incidents" class="btn-light btn-icon md:hidden" aria-label="Szukaj">
+        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </a>
+      <button type="button" class="btn-light btn-icon" data-theme-toggle aria-label="Przełącz motyw jasny/ciemny">
+        <svg class="size-5 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="hidden size-5 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      {{#currentUser}}
+      <a href="/account/notifications" class="btn-light btn-icon relative" aria-label="Powiadomienia{{#hasUnread}}: {{unread}} nieprzeczytane{{/hasUnread}}">
+        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+        {{#hasUnread}}<span class="badge absolute -top-0.5 -right-0.5">{{unread}}</span>{{/hasUnread}}
+      </a>
+      <details class="relative" data-dropdown>
+        <summary class="flex size-10 cursor-pointer list-none items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground" aria-label="Menu konta">{{initial}}</summary>
+        <div class="menu">
+          <p class="px-3 py-2 text-sm"><span class="muted block text-xs">Zalogowano jako</span><strong>{{name}}</strong></p>
+          <hr class="divider my-1">
+          <a href="/account/subscriptions" class="menu-item">Subskrypcje</a>
+          <a href="/account/notifications" class="menu-item">Powiadomienia</a>
+          <a href="/incidents/new" class="menu-item">Zgłoś incydent</a>
+          {{#admin}}
+          <hr class="divider my-1">
+          <a href="/admin" class="menu-item">Moderacja</a>
+          <a href="/admin/sync" class="menu-item">Synchronizacja</a>
+          <a href="/admin/reserved-slugs" class="menu-item">Zastrzeżone slugi</a>
+          {{/admin}}
+          <hr class="divider my-1">
+          <form action="/logout" method="post">
+            {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+            <button type="submit" class="menu-item text-danger">Wyloguj</button>
+          </form>
+        </div>
+      </details>
+      {{/currentUser}}
+      {{^currentUser}}
+      <a href="/login" class="btn-light hidden sm:inline-flex">Zaloguj</a>
+      <a href="/register" class="btn-primary">Załóż konto</a>
+      {{/currentUser}}
+    </div>
   </nav>
+  <div id="mobile-menu" class="hidden border-t border-zinc-200 px-4 py-3 lg:hidden dark:border-zinc-800">
+    <form action="/incidents" method="get" class="mb-3 md:hidden" role="search">
+      <label for="mobile-search" class="sr-only">Szukaj incydentów</label>
+      <input id="mobile-search" name="q" type="search" class="input" placeholder="Szukaj: tytuł, INC-…, IoC, CVE">
+    </form>
+    <div class="grid gap-1">
+      <a href="/incidents" class="{{#nav.incidents}}nav-link-active{{/nav.incidents}}{{^nav.incidents}}nav-link{{/nav.incidents}}">Incydenty</a>
+      <a href="/orgs" class="{{#nav.orgs}}nav-link-active{{/nav.orgs}}{{^nav.orgs}}nav-link{{/nav.orgs}}">Organizacje</a>
+      <a href="/cve" class="{{#nav.vulnerabilities}}nav-link-active{{/nav.vulnerabilities}}{{^nav.vulnerabilities}}nav-link{{/nav.vulnerabilities}}">CVE / CWE</a>
+      <a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>
+      <a href="/taxonomy" class="{{#nav.taxonomy}}nav-link-active{{/nav.taxonomy}}{{^nav.taxonomy}}nav-link{{/nav.taxonomy}}">Kategorie</a>
+      {{^currentUser}}<a href="/login" class="nav-link">Zaloguj</a>{{/currentUser}}
+    </div>
+  </div>
 </header>
-<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+<main id="main" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">

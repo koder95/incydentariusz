@@ -1,6 +1,13 @@
 </main>
-<footer class="border-t border-zinc-200 py-6 text-center text-sm text-zinc-500 dark:border-zinc-800">
-  Incydentariusz &middot; publikowanie, dokumentowanie i diagnozowanie incydentów bezpieczeństwa
+<footer class="border-t border-zinc-200 dark:border-zinc-800">
+  <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
+    <p class="muted">Incydentariusz · publikowanie, dokumentowanie i diagnozowanie incydentów bezpieczeństwa</p>
+    <p class="muted flex flex-wrap items-center gap-2">
+      {{#instance}}<span class="chip-default">{{label}}</span>{{#informantCode}}<span class="id-tag">{{informantCode}}</span>{{/informantCode}}{{/instance}}
+      <a href="/informants" class="link">Informatorzy</a>
+      <a href="https://github.com/koder95/incydentariusz" class="link" rel="noopener">GitHub</a>
+    </p>
+  </div>
 </footer>
 </body>
 </html>

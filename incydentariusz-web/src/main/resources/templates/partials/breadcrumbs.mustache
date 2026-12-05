@@ -1,0 +1,10 @@
+<nav aria-label="Ścieżka" class="mb-2">
+  <ol class="flex flex-wrap items-center gap-1 text-sm muted">
+    {{#breadcrumbs}}
+    <li class="flex items-center gap-1">
+      {{#url}}<a href="{{url}}" class="hover:text-zinc-900 dark:hover:text-zinc-100">{{label}}</a><span aria-hidden="true">/</span>{{/url}}
+      {{^url}}<span aria-current="page" class="font-medium text-zinc-700 dark:text-zinc-300">{{label}}</span>{{/url}}
+    </li>
+    {{/breadcrumbs}}
+  </ol>
+</nav>

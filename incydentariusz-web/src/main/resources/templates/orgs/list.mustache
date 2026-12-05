@@ -1,0 +1,28 @@
+{{> layout/header}}
+<div class="mb-6">
+  <h1>Organizacje</h1>
+  <p class="mt-1 muted">Podmioty, których dotyczą incydenty. Slug organizacji jest częścią identyfikatora incydentu.</p>
+</div>
+<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {{#orgs}}
+  <li>
+    <a href="/orgs/{{slug}}" class="card card-hover flex h-full flex-col gap-3">
+      <div class="flex items-center gap-3">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft font-mono text-sm font-bold text-primary dark:text-indigo-300">{{code}}</span>
+        <div class="min-w-0">
+          <p class="truncate font-semibold">{{name}}</p>
+          <p class="id-tag">{{code}}</p>
+        </div>
+      </div>
+      <p class="line-clamp-2 text-sm muted">{{description}}</p>
+      <div class="mt-auto flex flex-wrap gap-1.5">
+        {{#verified}}<span class="chip-success">Zweryfikowana</span>{{/verified}}
+        {{#reserved}}<span class="chip-secondary">Slug zastrzeżony</span>{{/reserved}}
+        {{#managedBy}}<span class="chip-default">przez {{.}}</span>{{/managedBy}}
+        <span class="chip-default">Incydenty: {{incidentCount}}</span>
+      </div>
+    </a>
+  </li>
+  {{/orgs}}
+</ul>
+{{> layout/footer}}

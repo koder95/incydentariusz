@@ -1,0 +1,40 @@
+{{> layout/header}}
+<div class="mb-6"><h1>Administracja</h1><p class="mt-1 muted">Zgłoszenia czekające na weryfikację i konta użytkowników.</p></div>
+{{> partials/tabs}}
+<div class="grid gap-6 lg:grid-cols-2">
+  <section aria-labelledby="queue-h">
+    <h2 id="queue-h" class="mb-3">Do moderacji</h2>
+    <ul class="grid gap-3">
+      {{#queue}}
+      <li class="card p-4">
+        <p class="id-tag">{{publicId}}</p>
+        <p class="font-medium">{{title}}</p>
+        <p class="mt-1 text-xs muted">Zgłosił {{author}} · {{submittedAt}}</p>
+        <form method="post" action="/admin/moderation" class="mt-3 flex flex-wrap gap-2" data-mock="Makieta: moderacja powstanie w kamieniu milowym 7.">
+          <button type="submit" class="btn-primary btn-sm">Opublikuj</button>
+          <button type="submit" class="btn-flat btn-sm">Poproś o uzupełnienie</button>
+          <button type="submit" class="btn-light btn-sm text-danger">Odrzuć</button>
+        </form>
+      </li>
+      {{/queue}}
+    </ul>
+  </section>
+  <section aria-labelledby="users-h">
+    <h2 id="users-h" class="mb-3">Użytkownicy</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Użytkownik</th><th scope="col">Rola</th><th scope="col" class="hidden sm:table-cell">Od</th></tr></thead>
+        <tbody>
+          {{#users}}
+          <tr>
+            <td><p class="font-medium">{{name}}</p><p class="text-xs muted">{{email}}</p></td>
+            <td><span class="chip-default">{{role}}</span>{{^enabled}} <span class="chip-danger">Zablokowany</span>{{/enabled}}</td>
+            <td class="hidden sm:table-cell muted">{{since}}</td>
+          </tr>
+          {{/users}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{{> layout/footer}}

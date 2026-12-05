@@ -1,0 +1,41 @@
+{{> layout/header}}
+<div class="mb-6"><h1>Administracja</h1><p class="mt-1 muted">Synchronizacja tej instancji z centralnym rejestrem.</p></div>
+{{> partials/tabs}}
+{{#sync}}
+<div class="grid gap-6 lg:grid-cols-3">
+  <section class="card lg:col-span-1">
+    <div class="mb-3 flex items-center justify-between gap-2"><h2>Stan</h2>{{#enabled}}<span class="chip-success">Włączona</span>{{/enabled}}{{^enabled}}<span class="chip-default">Wyłączona</span>{{/enabled}}</div>
+    <dl class="dl-grid">
+      <dt>Tryb</dt><dd class="mono">{{mode}}</dd>
+      <dt>Informator</dt><dd class="mono">{{informantCode}}</dd>
+      <dt>Centrala</dt><dd class="break-all">{{centralUrl}}</dd>
+      <dt>Pobieranie</dt><dd>{{lastPull}}</dd>
+      <dt>Wysyłanie</dt><dd>{{lastPush}}</dd>
+      <dt>Kursor</dt><dd class="mono">{{cursor}}</dd>
+    </dl>
+    {{#lastError}}<div class="alert-danger mt-4">{{lastError}}</div>{{/lastError}}
+    <form method="post" action="/admin/sync/run" class="mt-4" data-mock="Makieta: synchronizacja powstanie w kamieniu milowym 8.">
+      <button type="submit" class="btn-primary w-full">Synchronizuj teraz</button>
+    </form>
+  </section>
+  <section class="lg:col-span-2" aria-labelledby="q-h">
+    <div class="mb-3 flex items-center gap-2"><h2 id="q-h">Kolejka wysyłki</h2><span class="chip-default">{{pending}}</span></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Obiekt</th><th scope="col">Status</th><th scope="col" class="text-right">Próby</th></tr></thead>
+        <tbody>
+          {{#queue}}
+          <tr>
+            <td><p class="font-medium">{{entity}}</p><p class="mono text-xs muted">{{key}}</p>{{#error}}<p class="mt-1 text-xs text-danger">{{error}}</p>{{/error}}</td>
+            <td><span class="chip-default">{{status}}</span></td>
+            <td class="text-right">{{attempts}}</td>
+          </tr>
+          {{/queue}}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 hint">Szkice nigdy nie opuszczają instancji. Do centrali trafiają tylko opublikowane incydenty organizacji przypisanych do tego informatora.</p>
+  </section>
+</div>
+{{/sync}}
+{{> layout/footer}}
