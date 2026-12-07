@@ -18,11 +18,11 @@ public enum IocType {
   /** Pełny adres URL, np. ścieżka, z której pobrano złośliwy ładunek. */
   URL,
 
-  /** Skrót SHA-256 pliku (64 znaki szesnastkowe). */
-  HASH_SHA256,
+  /** Szesnastkowy skrót pliku. */
+  FILE_HASH,
 
-  /** Adres e-mail, np. nadawca wiadomości phishingowej. */
-  EMAIL,
+  /** Wykorzystana tożsamość, np. adres e-mail, nr telefonu, etc. */
+  IDENTITY,
 
   /** Nazwa lub ścieżka pliku, np. podejrzanego pliku wykonywalnego. */
   FILE,
