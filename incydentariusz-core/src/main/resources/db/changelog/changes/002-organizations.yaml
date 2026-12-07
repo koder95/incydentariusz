@@ -1,0 +1,141 @@
+# Organizacje, zastrzeżone slugi, grupy incydentów i projekty.
+# Slugi organizacji i grup wchodzą do identyfikatora INC-AAA-BBB-YYYY-NNNN, więc nie mają myślników.
+databaseChangeLog:
+  - changeSet:
+      id: 002-organization
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: organization
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints: { primaryKey: true, primaryKeyName: pk_organization }
+              - column:
+                  name: slug
+                  type: varchar(16)
+                  constraints: { nullable: false, unique: true, uniqueConstraintName: uq_organization_slug }
+              - column: { name: name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: website, type: varchar(500) }
+              - column: { name: description, type: text }
+              - column:
+                  name: verified
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints: { nullable: false }
+              - column:
+                  name: owner_user_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_organization_owner, references: app_user(id) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table organization add constraint ck_organization_slug
+              check (slug ~ '^[a-z0-9]{2,16}$');
+
+  - changeSet:
+      id: 002-reserved-slug
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: reserved_slug
+            columns:
+              - column:
+                  name: slug
+                  type: varchar(16)
+                  constraints: { primaryKey: true, primaryKeyName: pk_reserved_slug }
+              - column:
+                  name: owner_user_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_reserved_slug_owner, references: app_user(id) }
+              - column: { name: reason, type: varchar(300) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table reserved_slug add constraint ck_reserved_slug_slug
+              check (slug ~ '^[a-z0-9]{2,16}$');
+
+  - changeSet:
+      id: 002-incident-group
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident_group
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints: { primaryKey: true, primaryKeyName: pk_incident_group }
+              - column:
+                  name: organization_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_incident_group_organization
+                    references: organization(id)
+              - column: { name: slug, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: name, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: description, type: text }
+              - column:
+                  name: archived
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints: { nullable: false }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: incident_group
+            columnNames: organization_id, slug
+            constraintName: uq_incident_group_slug
+        - sql:
+            sql: >-
+              alter table incident_group add constraint ck_incident_group_slug
+              check (slug ~ '^[a-z0-9]{2,16}$');
+
+  - changeSet:
+      id: 002-project
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: project
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints: { primaryKey: true, primaryKeyName: pk_project }
+              - column:
+                  name: organization_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_project_organization
+                    references: organization(id)
+              - column: { name: slug, type: varchar(40), constraints: { nullable: false } }
+              - column: { name: name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: repo_url, type: varchar(500) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: project
+            columnNames: organization_id, slug
+            constraintName: uq_project_slug
+        - sql:
+            sql: >-
+              alter table project add constraint ck_project_slug
+              check (slug ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$');
+
+  - changeSet:
+      id: 002-seed-owner-slugs
+      author: incydentariusz
+      comment: ACME i KDR należą do właściciela serwisu (owner_user_id null = konto właściciela).
+      changes:
+        - sql:
+            sql: >-
+              insert into reserved_slug (slug, reason, created_at) values
+              ('acme', 'Organizacja właściciela serwisu', now()),
+              ('kdr', 'Organizacja właściciela serwisu; informatorzy INF-0001–INF-0010', now());
+              insert into organization (slug, name, description, verified, created_at) values
+              ('acme', 'ACME', 'Organizacja właściciela serwisu.', true, now()),
+              ('kdr', 'KDR', 'Organizacja właściciela serwisu, operator informatorów INF-0001–INF-0010.', true, now());

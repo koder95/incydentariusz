@@ -1,11 +1,14 @@
 package pl.koder95.incydentariusz.incident;
 
+import java.util.Set;
+
 /**
  * Cykl życia incydentu.
  *
  * <p>Typowa ścieżka: {@link #DRAFT} → {@link #PUBLISHED} → {@link #INVESTIGATING} → {@link
  * #MITIGATED} → {@link #RESOLVED}. Zgłoszenie może zostać odrzucone ({@link #REJECTED}). Publicznie
- * widoczne są wszystkie statusy poza {@link #DRAFT}.
+ * widoczne są wszystkie statusy poza {@link #DRAFT}. Dozwolone przejścia opisuje {@link
+ * #allowedTransitions()}.
  */
 public enum IncidentStatus {
 
@@ -40,5 +43,33 @@ public enum IncidentStatus {
    */
   public boolean isPublic() {
     return this != DRAFT;
+  }
+
+  /**
+   * Statusy, do których można przejść z bieżącego.
+   *
+   * <p>Szkic można tylko opublikować; niepotrzebny szkic się usuwa, bo odrzucenie ujawniłoby go
+   * publicznie. Incydent rozwiązany lub odrzucony można ponownie otworzyć ({@link #INVESTIGATING}).
+   *
+   * @return niemodyfikowalny zbiór statusów docelowych
+   */
+  public Set<IncidentStatus> allowedTransitions() {
+    return switch (this) {
+      case DRAFT -> Set.of(PUBLISHED);
+      case PUBLISHED -> Set.of(INVESTIGATING, MITIGATED, RESOLVED, REJECTED);
+      case INVESTIGATING -> Set.of(MITIGATED, RESOLVED, REJECTED);
+      case MITIGATED -> Set.of(INVESTIGATING, RESOLVED);
+      case RESOLVED, REJECTED -> Set.of(INVESTIGATING);
+    };
+  }
+
+  /**
+   * Czy można przejść z bieżącego statusu do wskazanego.
+   *
+   * @param target status docelowy
+   * @return {@code true}, gdy przejście jest dozwolone
+   */
+  public boolean canTransitionTo(IncidentStatus target) {
+    return allowedTransitions().contains(target);
   }
 }

@@ -1,0 +1,270 @@
+package pl.koder95.incydentariusz.incident;
+
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.validation.Valid;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.Year;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
+import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.common.RuleViolationException;
+import pl.koder95.incydentariusz.common.Slugs;
+import pl.koder95.incydentariusz.organization.IncidentGroup;
+import pl.koder95.incydentariusz.organization.OrganizationService;
+import pl.koder95.incydentariusz.project.Project;
+import pl.koder95.incydentariusz.taxonomy.Category;
+import pl.koder95.incydentariusz.taxonomy.CategoryRepository;
+import pl.koder95.incydentariusz.user.AppUser;
+
+/**
+ * Tworzenie, edycja, zmiana statusu i wyszukiwanie incydentów.
+ *
+ * <p>Uprawnienia (kto może tworzyć i publikować) sprawdzi warstwa bezpieczeństwa w kamieniu milowym
+ * 4; serwis pilnuje reguł domeny.
+ */
+@Service
+@Validated
+@Transactional
+public class IncidentService {
+
+  /** Górna granica wyników wyszukiwania pełnotekstowego przed nałożeniem pozostałych filtrów. */
+  static final int FULL_TEXT_LIMIT = 1000;
+
+  private final IncidentRepository incidents;
+  private final IncidentIdGenerator idGenerator;
+  private final OrganizationService organizations;
+  private final CategoryRepository categories;
+  private final JdbcClient jdbc;
+  private final Clock clock;
+
+  IncidentService(
+      IncidentRepository incidents,
+      IncidentIdGenerator idGenerator,
+      OrganizationService organizations,
+      CategoryRepository categories,
+      JdbcClient jdbc,
+      Clock clock) {
+    this.incidents = incidents;
+    this.idGenerator = idGenerator;
+    this.organizations = organizations;
+    this.categories = categories;
+    this.jdbc = jdbc;
+    this.clock = clock;
+  }
+
+  /**
+   * Tworzy szkic incydentu i nadaje mu identyfikator {@code INC-AAA-BBB-YYYY-NNNN}.
+   *
+   * @param organizationSlug slug organizacji-właściciela
+   * @param groupSlug slug grupy incydentów tej organizacji
+   * @param details treść incydentu
+   * @param author autor; {@code null}, dopóki nie ma logowania
+   * @return nowy incydent w statusie {@link IncidentStatus#DRAFT}
+   * @throws RuleViolationException gdy grupa jest zarchiwizowana lub dane są sprzeczne
+   * @throws ResourceNotFoundException gdy organizacja, grupa, projekt lub kategoria nie istnieje
+   */
+  public Incident create(
+      String organizationSlug, String groupSlug, @Valid IncidentDetails details, AppUser author) {
+    IncidentGroup group = organizations.getGroup(organizationSlug, groupSlug);
+    if (group.isArchived()) {
+      throw new RuleViolationException(
+          "Grupa %s jest zarchiwizowana i nie przyjmuje nowych incydentów."
+              .formatted(group.getCode()));
+    }
+    Instant now = clock.instant();
+    IncidentId id = idGenerator.next(group, Year.now(clock).getValue());
+    Incident incident = new Incident(id, group, author, now);
+    incident.applyDetails(details, project(group, details), categories(details));
+    return incidents.save(incident);
+  }
+
+  /**
+   * Zmienia treść incydentu. Identyfikator, organizacja i grupa pozostają bez zmian.
+   *
+   * @param id identyfikator incydentu
+   * @param details nowa treść
+   * @return zmieniony incydent
+   */
+  public Incident update(IncidentId id, @Valid IncidentDetails details) {
+    Incident incident = get(id);
+    incident.applyDetails(details, project(incident.getGroup(), details), categories(details));
+    incident.touch(clock.instant());
+    return incident;
+  }
+
+  /**
+   * Zmienia status incydentu zgodnie z {@link IncidentStatus#allowedTransitions()}.
+   *
+   * @param id identyfikator incydentu
+   * @param target status docelowy
+   * @return zmieniony incydent
+   * @throws RuleViolationException gdy przejście jest niedozwolone
+   */
+  public Incident changeStatus(IncidentId id, IncidentStatus target) {
+    Incident incident = get(id);
+    Instant now = clock.instant();
+    incident.changeStatus(target, now);
+    incident.touch(now);
+    return incident;
+  }
+
+  /**
+   * Usuwa szkic. Opublikowanych incydentów się nie usuwa, można je najwyżej odrzucić.
+   *
+   * @param id identyfikator szkicu
+   * @throws RuleViolationException gdy incydent nie jest szkicem
+   */
+  public void deleteDraft(IncidentId id) {
+    Incident incident = get(id);
+    if (incident.getStatus() != IncidentStatus.DRAFT) {
+      throw new RuleViolationException("Usunąć można tylko szkic incydentu.");
+    }
+    incidents.delete(incident);
+  }
+
+  /**
+   * Zwraca incydent wraz z organizacją, grupą, projektem i kategoriami.
+   *
+   * @param id identyfikator incydentu
+   * @return incydent
+   * @throws ResourceNotFoundException gdy incydent nie istnieje
+   */
+  @Transactional(readOnly = true)
+  public Incident get(IncidentId id) {
+    return find(id)
+        .orElseThrow(() -> new ResourceNotFoundException("Nie ma incydentu " + id.format() + "."));
+  }
+
+  /**
+   * Szuka incydentu po identyfikatorze.
+   *
+   * @param id identyfikator incydentu
+   * @return incydent albo pusty wynik
+   */
+  @Transactional(readOnly = true)
+  public Optional<Incident> find(IncidentId id) {
+    return incidents.findByPublicId(id.format());
+  }
+
+  /**
+   * Wyszukuje incydenty. Bez wskazanego sortowania wyniki idą od ostatnio wykrytych.
+   *
+   * @param query kryteria
+   * @param pageable strona wyników
+   * @return strona incydentów z organizacją, grupą i projektem
+   */
+  @Transactional(readOnly = true)
+  public Page<Incident> search(IncidentQuery query, Pageable pageable) {
+    if (pageable.getSort().isUnsorted()) {
+      pageable =
+          PageRequest.of(
+              pageable.getPageNumber(),
+              pageable.getPageSize(),
+              Sort.by(Sort.Order.desc("detectedAt"), Sort.Order.desc("id")));
+    }
+    List<Long> textMatches = null;
+    String text = query.text() == null ? null : query.text().strip();
+    Optional<IncidentId> typedId = IncidentId.tryParse(text);
+    if (text != null && !text.isEmpty() && typedId.isEmpty()) {
+      textMatches = fullTextMatches(text);
+      if (textMatches.isEmpty()) {
+        return Page.empty(pageable);
+      }
+    }
+    return incidents.findAll(specification(query, typedId, textMatches), pageable);
+  }
+
+  private List<Long> fullTextMatches(String text) {
+    return jdbc.sql(
+            """
+            select id from incident
+            where search_vector @@ websearch_to_tsquery('simple', :text)
+            order by ts_rank(search_vector, websearch_to_tsquery('simple', :text)) desc
+            limit :limit
+            """)
+        .param("text", text)
+        .param("limit", FULL_TEXT_LIMIT)
+        .query(Long.class)
+        .list();
+  }
+
+  private static Specification<Incident> specification(
+      IncidentQuery q, Optional<IncidentId> typedId, List<Long> textMatches) {
+    return (root, criteria, cb) -> {
+      List<Predicate> where = new ArrayList<>();
+      typedId.ifPresent(id -> where.add(cb.equal(root.get("publicId"), id.format())));
+      if (textMatches != null) {
+        where.add(root.get("id").in(textMatches));
+      }
+      if (!q.includeDrafts()) {
+        where.add(cb.notEqual(root.get("status"), IncidentStatus.DRAFT));
+      }
+      if (q.severity() != null) {
+        where.add(cb.equal(root.get("severity"), q.severity()));
+      }
+      if (q.status() != null) {
+        where.add(cb.equal(root.get("status"), q.status()));
+      }
+      String org = Slugs.normalize(q.organizationSlug());
+      if (org != null) {
+        where.add(cb.equal(root.get("ownerOrganization").get("slug"), org));
+      }
+      String group = Slugs.normalize(q.groupSlug());
+      if (group != null) {
+        where.add(cb.equal(root.get("group").get("slug"), group));
+      }
+      String project = Slugs.normalize(q.projectSlug());
+      if (project != null) {
+        where.add(cb.equal(root.get("project").get("slug"), project));
+      }
+      String category = Slugs.normalize(q.categorySlug());
+      if (category != null) {
+        Join<Incident, Category> join = root.join("categories");
+        where.add(cb.equal(join.get("slug"), category));
+      }
+      if (q.detectedFrom() != null) {
+        where.add(cb.greaterThanOrEqualTo(root.get("detectedAt"), q.detectedFrom()));
+      }
+      if (q.detectedTo() != null) {
+        where.add(cb.lessThan(root.get("detectedAt"), q.detectedTo()));
+      }
+      return cb.and(where.toArray(Predicate[]::new));
+    };
+  }
+
+  private Project project(IncidentGroup group, IncidentDetails details) {
+    String slug = Slugs.normalize(details.projectSlug());
+    return slug == null ? null : organizations.getProject(group.getOrganization().getSlug(), slug);
+  }
+
+  private List<Category> categories(IncidentDetails details) {
+    Set<String> slugs =
+        details.categorySlugs().stream().map(Slugs::normalize).collect(Collectors.toSet());
+    slugs.remove(null);
+    if (slugs.isEmpty()) {
+      return List.of();
+    }
+    List<Category> found = categories.findBySlugIn(slugs);
+    if (found.size() != slugs.size()) {
+      Set<String> missing = new HashSet<>(slugs);
+      found.forEach(c -> missing.remove(c.getSlug()));
+      throw new ResourceNotFoundException("Nie ma kategorii: " + String.join(", ", missing) + ".");
+    }
+    return found;
+  }
+}

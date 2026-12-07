@@ -38,3 +38,8 @@ management:
     health:
       probes:
         enabled: true
+
+incydentariusz:
+  # Konto właściciela serwisu (ACME, KDR) zakładane przy pierwszym starcie.
+  owner-email: ${INCYDENTARIUSZ_OWNER_EMAIL:}
+  reserved-slugs: ${INCYDENTARIUSZ_RESERVED_SLUGS:acme,kdr}

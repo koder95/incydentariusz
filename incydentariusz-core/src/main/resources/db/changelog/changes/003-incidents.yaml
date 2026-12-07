@@ -1,0 +1,178 @@
+# Kategorie, incydenty, liczniki numerów incydentów i wyszukiwanie pełnotekstowe.
+databaseChangeLog:
+  - changeSet:
+      id: 003-category
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: category
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints: { primaryKey: true, primaryKeyName: pk_category }
+              - column:
+                  name: slug
+                  type: varchar(40)
+                  constraints: { nullable: false, unique: true, uniqueConstraintName: uq_category_slug }
+              - column: { name: name, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: description, type: text }
+              - column:
+                  name: parent_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_category_parent, references: category(id) }
+        - sql:
+            sql: >-
+              alter table category add constraint ck_category_slug
+              check (slug ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$');
+
+  - changeSet:
+      id: 003-seed-categories
+      author: incydentariusz
+      changes:
+        - sql:
+            sql: >-
+              insert into category (slug, name, description) values
+              ('access', 'Uzyskanie dostępu', 'Pierwszy dostęp do zasobów.'),
+              ('exec', 'Wykonanie kodu', 'Uruchomienie kodu atakującego.'),
+              ('supply', 'Łańcuch dostaw', 'Zależności, obrazy, narzędzia budowania.'),
+              ('recon', 'Rekonesans', 'Skanowanie i zbieranie informacji.'),
+              ('avail', 'Dostępność', 'Awarie i ataki na dostępność.');
+              insert into category (slug, name, description, parent_id)
+              select v.slug, v.name, v.description, p.id
+              from (values
+                ('phishing', 'Phishing', 'Socjotechnika przez e-mail i SMS.', 'access'),
+                ('cred-leak', 'Wyciek poświadczeń', 'Hasła, tokeny, klucze.', 'access'),
+                ('session', 'Przejęcie sesji', 'Kradzież lub odtworzenie sesji.', 'access'),
+                ('rce', 'Zdalne wykonanie kodu', 'RCE w usługach sieciowych.', 'exec'),
+                ('injection', 'Wstrzyknięcie kodu', 'SQL, EL, polecenia systemowe.', 'exec'))
+                as v (slug, name, description, parent)
+              join category p on p.slug = v.parent;
+
+  - changeSet:
+      id: 003-incident
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints: { primaryKey: true, primaryKeyName: pk_incident }
+              - column:
+                  name: public_id
+                  type: varchar(64)
+                  constraints: { nullable: false, unique: true, uniqueConstraintName: uq_incident_public_id }
+              - column:
+                  name: owner_organization_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_incident_organization
+                    references: organization(id)
+              - column:
+                  name: group_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_incident_group
+                    references: incident_group(id)
+              - column:
+                  name: project_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_incident_project, references: project(id) }
+              - column: { name: title, type: varchar(300), constraints: { nullable: false } }
+              - column: { name: summary, type: varchar(1000) }
+              - column: { name: description_md, type: text }
+              - column: { name: severity, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: cvss_score, type: 'numeric(3,1)' }
+              - column: { name: status, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: detected_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: occurred_at, type: timestamp with time zone }
+              - column: { name: resolved_at, type: timestamp with time zone }
+              - column: { name: published_at, type: timestamp with time zone }
+              - column:
+                  name: author_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_incident_author, references: app_user(id) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column:
+                  name: version
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }
+        - sql:
+            sql: >-
+              alter table incident add constraint ck_incident_severity
+              check (severity in ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFORMATIONAL'));
+              alter table incident add constraint ck_incident_status
+              check (status in ('DRAFT', 'PUBLISHED', 'INVESTIGATING', 'MITIGATED', 'RESOLVED', 'REJECTED'));
+              alter table incident add constraint ck_incident_cvss
+              check (cvss_score between 0 and 10);
+              create index ix_incident_organization on incident (owner_organization_id);
+              create index ix_incident_group on incident (group_id);
+              create index ix_incident_project on incident (project_id);
+              create index ix_incident_detected on incident (detected_at desc);
+
+  - changeSet:
+      id: 003-incident-search
+      author: incydentariusz
+      comment: >-
+        Wektor wyszukiwania liczony przez bazę. Słownik 'simple' (bez stemmingu), bo PostgreSQL
+        nie ma wbudowanego słownika polskiego.
+      changes:
+        - sql:
+            sql: >-
+              alter table incident add column search_vector tsvector generated always as (
+              setweight(to_tsvector('simple', title), 'A') ||
+              setweight(to_tsvector('simple', coalesce(summary, '')), 'B') ||
+              setweight(to_tsvector('simple', coalesce(description_md, '')), 'C')) stored;
+              create index ix_incident_search on incident using gin (search_vector);
+
+  - changeSet:
+      id: 003-incident-category
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident_category
+            columns:
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_incident_category_incident
+                    references: incident(id)
+                    deleteCascade: true
+              - column:
+                  name: category_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_incident_category_category
+                    references: category(id)
+        - addPrimaryKey:
+            tableName: incident_category
+            columnNames: incident_id, category_id
+            constraintName: pk_incident_category
+
+  - changeSet:
+      id: 003-incident-counter
+      author: incydentariusz
+      comment: Ostatni nadany numer NNNN w obrębie (organizacja, grupa, rok).
+      changes:
+        - createTable:
+            tableName: incident_counter
+            columns:
+              - column: { name: organization_id, type: bigint, constraints: { nullable: false, foreignKeyName: fk_incident_counter_organization, references: organization(id) } }
+              - column: { name: group_id, type: bigint, constraints: { nullable: false, foreignKeyName: fk_incident_counter_group, references: incident_group(id) } }
+              - column: { name: year, type: integer, constraints: { nullable: false } }
+              - column: { name: last_value, type: integer, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: incident_counter
+            columnNames: organization_id, group_id, year
+            constraintName: pk_incident_counter

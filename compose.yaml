@@ -38,6 +38,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-incydentariusz}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
+      INCYDENTARIUSZ_OWNER_EMAIL: ${INCYDENTARIUSZ_OWNER_EMAIL:-}
     ports:
       - "8080:8080"
     healthcheck:

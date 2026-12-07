@@ -1,0 +1,242 @@
+package pl.koder95.incydentariusz.incident;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
+import pl.koder95.incydentariusz.common.RuleViolationException;
+import pl.koder95.incydentariusz.organization.IncidentGroup;
+import pl.koder95.incydentariusz.organization.Organization;
+import pl.koder95.incydentariusz.project.Project;
+import pl.koder95.incydentariusz.taxonomy.Category;
+import pl.koder95.incydentariusz.user.AppUser;
+
+/**
+ * Incydent bezpieczeństwa. Identyfikator publiczny, organizacja i grupa są niezmienne od
+ * utworzenia; incydentu nie przenosi się między grupami.
+ */
+@Entity
+@Table(name = "incident")
+public class Incident {
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  @Column(name = "public_id", nullable = false, length = 64, updatable = false)
+  private String publicId;
+
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "owner_organization_id", nullable = false, updatable = false)
+  private Organization ownerOrganization;
+
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "group_id", nullable = false, updatable = false)
+  private IncidentGroup group;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "project_id")
+  private Project project;
+
+  @Column(nullable = false, length = 300)
+  private String title;
+
+  @Column(length = 1000)
+  private String summary;
+
+  @Column(name = "description_md")
+  private String descriptionMd;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 16)
+  private Severity severity;
+
+  @Column(name = "cvss_score", precision = 3, scale = 1)
+  private BigDecimal cvssScore;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 16)
+  private IncidentStatus status;
+
+  @Column(name = "detected_at", nullable = false)
+  private Instant detectedAt;
+
+  @Column(name = "occurred_at")
+  private Instant occurredAt;
+
+  @Column(name = "resolved_at")
+  private Instant resolvedAt;
+
+  @Column(name = "published_at")
+  private Instant publishedAt;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "author_id", updatable = false)
+  private AppUser author;
+
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private Instant createdAt;
+
+  @Column(name = "updated_at", nullable = false)
+  private Instant updatedAt;
+
+  @Version
+  @Column(nullable = false)
+  private long version;
+
+  @ManyToMany
+  @JoinTable(
+      name = "incident_category",
+      joinColumns = @JoinColumn(name = "incident_id"),
+      inverseJoinColumns = @JoinColumn(name = "category_id"))
+  private Set<Category> categories = new LinkedHashSet<>();
+
+  protected Incident() {}
+
+  Incident(IncidentId incidentId, IncidentGroup group, AppUser author, Instant now) {
+    this.publicId = incidentId.format();
+    this.group = Objects.requireNonNull(group);
+    this.ownerOrganization = group.getOrganization();
+    this.author = author;
+    this.status = IncidentStatus.DRAFT;
+    this.createdAt = now;
+    this.updatedAt = now;
+  }
+
+  void applyDetails(IncidentDetails details, Project project, Collection<Category> categories) {
+    if (details.occurredAt() != null && details.occurredAt().isAfter(details.detectedAt())) {
+      throw new RuleViolationException("Incydent nie mógł wystąpić później, niż go wykryto.");
+    }
+    this.title = details.title().strip();
+    this.summary = details.summary();
+    this.descriptionMd = details.descriptionMd();
+    this.severity = details.severity();
+    this.cvssScore = details.cvssScore();
+    this.detectedAt = details.detectedAt();
+    this.occurredAt = details.occurredAt();
+    this.project = project;
+    this.categories.clear();
+    this.categories.addAll(categories);
+  }
+
+  void changeStatus(IncidentStatus target, Instant now) {
+    if (!status.canTransitionTo(target)) {
+      throw new RuleViolationException(
+          "Nie można zmienić statusu z %s na %s.".formatted(status, target));
+    }
+    if (status == IncidentStatus.DRAFT && target == IncidentStatus.PUBLISHED) {
+      publishedAt = now;
+    }
+    if (target == IncidentStatus.RESOLVED) {
+      resolvedAt = now;
+    } else if (status == IncidentStatus.RESOLVED) {
+      resolvedAt = null;
+    }
+    status = target;
+  }
+
+  void touch(Instant now) {
+    this.updatedAt = now;
+  }
+
+  public Long getId() {
+    return id;
+  }
+
+  public String getPublicId() {
+    return publicId;
+  }
+
+  public IncidentId getIncidentId() {
+    return IncidentId.parse(publicId);
+  }
+
+  public Organization getOwnerOrganization() {
+    return ownerOrganization;
+  }
+
+  public IncidentGroup getGroup() {
+    return group;
+  }
+
+  public Project getProject() {
+    return project;
+  }
+
+  public String getTitle() {
+    return title;
+  }
+
+  public String getSummary() {
+    return summary;
+  }
+
+  public String getDescriptionMd() {
+    return descriptionMd;
+  }
+
+  public Severity getSeverity() {
+    return severity;
+  }
+
+  public BigDecimal getCvssScore() {
+    return cvssScore;
+  }
+
+  public IncidentStatus getStatus() {
+    return status;
+  }
+
+  public Instant getDetectedAt() {
+    return detectedAt;
+  }
+
+  public Instant getOccurredAt() {
+    return occurredAt;
+  }
+
+  public Instant getResolvedAt() {
+    return resolvedAt;
+  }
+
+  public Instant getPublishedAt() {
+    return publishedAt;
+  }
+
+  public AppUser getAuthor() {
+    return author;
+  }
+
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
+
+  public Instant getUpdatedAt() {
+    return updatedAt;
+  }
+
+  public long getVersion() {
+    return version;
+  }
+
+  public Set<Category> getCategories() {
+    return Collections.unmodifiableSet(categories);
+  }
+}

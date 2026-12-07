@@ -53,4 +53,6 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `DB_URL` | `jdbc:postgresql://localhost:5432/incydentariusz` | adres bazy |
 | `DB_USER` / `DB_PASSWORD` | `incydentariusz` / — | dane dostępowe do bazy |
 | `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` | serwer SMTP |
+| `INCYDENTARIUSZ_OWNER_EMAIL` | — | e-mail właściciela serwisu; przy pierwszym starcie powstaje dla niego konto administratora, do którego należą ACME i KDR |
+| `INCYDENTARIUSZ_RESERVED_SLUGS` | `acme,kdr` | slugi organizacji zastrzeżone dla właściciela serwisu |
 | `SPRING_PROFILES_ACTIVE` | — | `dev` lub `prod` |
