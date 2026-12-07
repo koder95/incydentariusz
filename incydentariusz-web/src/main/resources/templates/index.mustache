@@ -1,15 +1,78 @@
 {{> layout/header}}
-<section class="grid gap-6 md:grid-cols-2">
-  <div class="card md:col-span-2">
-    <h1 class="text-2xl font-semibold">Incydentariusz</h1>
-    <p class="mt-2 text-zinc-600 dark:text-zinc-400">
-      Rejestr incydentów bezpieczeństwa: publikacja, dokumentacja, diagnoza i raporty naprawcze CVE/CWE.
-    </p>
-    <div class="mt-4 flex flex-wrap gap-2">
-      <span class="chip bg-danger text-danger-foreground">Critical</span>
-      <span class="chip bg-warning text-warning-foreground">Medium</span>
-      <span class="chip bg-success text-success-foreground">Resolved</span>
-    </div>
+<section class="relative mb-8 overflow-hidden rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-card sm:p-10 dark:border-zinc-800 dark:bg-zinc-900">
+  <div class="absolute -top-24 -right-24 size-72 rounded-full bg-primary-soft blur-3xl" aria-hidden="true"></div>
+  <div class="absolute -bottom-24 left-1/3 size-72 rounded-full bg-secondary-soft blur-3xl" aria-hidden="true"></div>
+  <div class="relative max-w-2xl">
+    <span class="chip-primary">Rejestr incydentów bezpieczeństwa</span>
+    <h1 class="mt-4 text-3xl sm:text-4xl">Publikuj, dokumentuj i diagnozuj incydenty</h1>
+    <p class="mt-3 muted sm:text-lg">Każdy incydent ma identyfikator <code>INC-ORG-GRUPA-RRRR-NNNN</code>, oś czasu, wskaźniki kompromitacji oraz podpięte CVE/CWE z raportem naprawczym.</p>
+    <form action="/incidents" method="get" class="mt-6 flex flex-col gap-2 sm:flex-row" role="search">
+      <label for="hero-search" class="sr-only">Szukaj</label>
+      <input id="hero-search" name="q" type="search" class="input sm:max-w-sm" placeholder="np. INC-ACME-WEB-2026-0042 lub phishing">
+      <button class="btn-primary" type="submit">Szukaj</button>
+      <a href="/incidents/new" class="btn-bordered">Zgłoś incydent</a>
+    </form>
   </div>
 </section>
+
+<section class="mb-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-label="Statystyki">
+  <div class="card p-4 sm:p-5"><p class="text-sm muted">Incydenty</p><p class="mt-1 text-3xl font-semibold">{{totalIncidents}}</p></div>
+  <div class="card p-4 sm:p-5"><p class="text-sm muted">Organizacje</p><p class="mt-1 text-3xl font-semibold">{{totalOrgs}}</p></div>
+  <div class="card p-4 sm:p-5"><p class="text-sm muted">Informatorzy</p><p class="mt-1 text-3xl font-semibold">{{totalInformants}}</p></div>
+  <div class="card p-4 sm:p-5">
+    <p class="text-sm muted">Według ważności</p>
+    <ul class="mt-2 flex flex-wrap gap-1.5">
+      {{#stats}}{{#count}}<li>{{#severity}}<span class="{{css}}">{{label}} · {{count}}</span>{{/severity}}</li>{{/count}}{{/stats}}
+    </ul>
+  </div>
+</section>
+
+<div class="grid gap-8 lg:grid-cols-3">
+  <section class="lg:col-span-2" aria-labelledby="latest-heading">
+    <div class="mb-3 flex items-center justify-between">
+      <h2 id="latest-heading">Najnowsze incydenty</h2>
+      <a href="/incidents" class="link text-sm">Wszystkie →</a>
+    </div>
+    {{> partials/incident-list}}
+  </section>
+
+  <aside class="flex flex-col gap-6">
+    {{#currentUser}}
+    <section class="card" aria-labelledby="watched-heading">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 id="watched-heading">Obserwowane</h2>
+        <a href="/account/subscriptions" class="link text-sm">Zarządzaj</a>
+      </div>
+      <ul class="grid gap-3">
+        {{#watched}}
+        <li>
+          <a href="/incidents/{{incidentId}}" class="block rounded-xl p-2 -m-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+            <div class="flex items-center gap-2">{{#unread}}<span class="size-2 rounded-full bg-primary" aria-label="nowe"></span>{{/unread}}<span class="text-sm font-medium">{{event}}</span></div>
+            <p class="mt-0.5 line-clamp-1 text-sm muted">{{title}}</p>
+          </a>
+        </li>
+        {{/watched}}
+      </ul>
+    </section>
+    {{/currentUser}}
+    {{^currentUser}}
+    <section class="card">
+      <h2>Śledź organizacje</h2>
+      <p class="mt-2 text-sm muted">Załóż konto, aby subskrybować organizacje, projekty i grupy incydentów oraz dostawać powiadomienia.</p>
+      <a href="/register" class="btn-primary mt-4 w-full">Załóż konto</a>
+    </section>
+    {{/currentUser}}
+    <section class="card" aria-labelledby="cwe-heading">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 id="cwe-heading">Najczęstsze CWE</h2>
+        <a href="/cwe" class="link text-sm">Katalog</a>
+      </div>
+      <ul class="grid gap-2">
+        {{#topCwes}}
+        <li><a href="/cwe/{{id}}" class="flex items-center justify-between gap-3 rounded-xl p-2 -m-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"><span class="text-sm"><span class="id-tag mr-2">{{id}}</span>{{name}}</span><span class="chip-default">{{incidentCount}}</span></a></li>
+        {{/topCwes}}
+      </ul>
+    </section>
+  </aside>
+</div>
 {{> layout/footer}}

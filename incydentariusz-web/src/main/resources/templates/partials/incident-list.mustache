@@ -1,0 +1,51 @@
+{{! Lista incydentów z kontekstu "incidents": karty na telefonie, tabela od md. }}
+{{#incidents.size}}
+<ul class="grid grid-cols-1 gap-3 md:hidden">
+  {{#incidents}}
+  <li>
+    <a href="/incidents/{{publicId}}" class="card card-hover block p-4">
+      <div class="flex flex-wrap items-center gap-2">
+        {{#severity}}{{> partials/chip}}{{/severity}}
+        {{#status}}{{> partials/chip}}{{/status}}
+        {{#origin}}<span class="chip-default">via {{.}}</span>{{/origin}}
+      </div>
+      <p class="mt-2 font-medium leading-snug">{{title}}</p>
+      <p class="id-tag mt-1">{{publicId}}</p>
+      <p class="mt-2 text-xs muted">{{orgName}} · {{detectedAt}}</p>
+    </a>
+  </li>
+  {{/incidents}}
+</ul>
+<div class="table-wrap hidden md:block">
+  <table class="table">
+    <thead>
+      <tr><th scope="col">Incydent</th><th scope="col">Ważność</th><th scope="col">Status</th><th scope="col">Organizacja</th><th scope="col">Wykryto</th></tr>
+    </thead>
+    <tbody>
+      {{#incidents}}
+      <tr>
+        <td class="max-w-md">
+          <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary">{{title}}</a>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            <span class="id-tag">{{publicId}}</span>
+            {{#vulnerabilityCount}}<span class="chip-default h-5">CVE/CWE: {{vulnerabilityCount}}</span>{{/vulnerabilityCount}}
+            {{#origin}}<span class="chip-default h-5">via {{.}}</span>{{/origin}}
+          </div>
+        </td>
+        <td>{{#severity}}{{> partials/chip}}{{/severity}}</td>
+        <td>{{#status}}{{> partials/chip}}{{/status}}</td>
+        <td><a href="/orgs/{{orgSlug}}" class="hover:text-primary">{{orgName}}</a><div class="text-xs muted">{{groupName}}</div></td>
+        <td class="whitespace-nowrap muted">{{detectedAt}}</td>
+      </tr>
+      {{/incidents}}
+    </tbody>
+  </table>
+</div>
+{{/incidents.size}}
+{{^incidents.size}}
+<div class="card flex flex-col items-center gap-2 py-12 text-center">
+  <svg class="size-10 text-zinc-300 dark:text-zinc-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg>
+  <p class="font-medium">Brak incydentów</p>
+  <p class="text-sm muted">Nic nie pasuje do wybranych kryteriów.</p>
+</div>
+{{/incidents.size}}

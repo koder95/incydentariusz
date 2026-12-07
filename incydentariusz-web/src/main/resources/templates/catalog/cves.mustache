@@ -1,0 +1,25 @@
+{{> layout/header}}
+<div class="mb-6">
+  <h1>Katalog podatności</h1>
+  <p class="mt-1 muted">CVE podpięte do incydentów. Wpisy są pobierane z NVD i odświeżane w tle.</p>
+</div>
+{{> partials/tabs}}
+<ul class="grid gap-4 md:grid-cols-2">
+  {{#cves}}
+  <li>
+    <a href="/cve/{{id}}" class="card card-hover flex h-full flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="mono font-semibold">{{id}}</span>
+        <span class="chip-danger">CVSS {{cvss}}</span>
+      </div>
+      <p class="font-medium">{{title}}</p>
+      <p class="line-clamp-2 text-sm muted">{{description}}</p>
+      <div class="mt-auto flex flex-wrap gap-1.5 pt-1">
+        {{#cwes}}<span class="chip-default font-mono">{{.}}</span>{{/cwes}}
+        <span class="chip-primary">Incydenty: {{incidentCount}}</span>
+      </div>
+    </a>
+  </li>
+  {{/cves}}
+</ul>
+{{> layout/footer}}

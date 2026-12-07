@@ -1,0 +1,39 @@
+{{> layout/header}}
+{{> partials/org-head}}
+<div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <p class="text-sm muted">Grupa wyznacza drugi człon identyfikatora: <span class="mono">INC-{{org.code}}-<strong>GRUPA</strong>-RRRR-NNNN</span>. Slugu nie można zmienić po pierwszym incydencie.</p>
+  {{#currentUser}}<button type="button" class="btn-primary" data-dialog-open="new-group">Nowa grupa</button>{{/currentUser}}
+</div>
+<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {{#groups}}
+  <li>
+    <a href="/orgs/{{orgSlug}}/groups/{{slug}}" class="card card-hover flex h-full flex-col gap-2{{#archived}} opacity-60{{/archived}}">
+      <div class="flex items-center justify-between gap-2">
+        <span class="chip-primary font-mono">{{code}}</span>
+        {{#archived}}<span class="chip-default">Zarchiwizowana</span>{{/archived}}
+      </div>
+      <p class="font-semibold">{{name}}</p>
+      <p class="text-sm muted">{{description}}</p>
+      <p class="mt-auto text-xs muted">Incydenty: {{incidentCount}}</p>
+    </a>
+  </li>
+  {{/groups}}
+</ul>
+
+<dialog id="new-group" class="modal" aria-labelledby="new-group-h">
+  <form method="post" action="/orgs/{{org.slug}}/groups" class="grid gap-4 p-6" data-mock="Makieta: tworzenie grup powstanie w kamieniu milowym 3.">
+    <h2 id="new-group-h">Nowa grupa incydentów</h2>
+    <div class="field">
+      <label for="g-slug" class="label">Slug</label>
+      <input id="g-slug" name="slug" class="input mono uppercase" pattern="[A-Za-z0-9]{2,16}" required placeholder="WEB">
+      <p class="hint">2–16 liter lub cyfr, bez myślników. <span class="mono">INF</span> jest zarezerwowany dla grupy informatorów.</p>
+    </div>
+    <div class="field"><label for="g-name" class="label">Nazwa</label><input id="g-name" name="name" class="input" required></div>
+    <div class="field"><label for="g-desc" class="label">Opis</label><textarea id="g-desc" name="description" class="textarea min-h-20"></textarea></div>
+    <div class="flex justify-end gap-2">
+      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+      <button type="submit" class="btn-primary">Utwórz</button>
+    </div>
+  </form>
+</dialog>
+{{> layout/footer}}

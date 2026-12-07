@@ -1,0 +1,43 @@
+{{> layout/header}}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1>Incydenty</h1>
+    <p class="mt-1 muted">Znaleziono: {{count}}{{#filtered}} · <a href="/incidents" class="link">wyczyść filtry</a>{{/filtered}}</p>
+  </div>
+  <a href="/incidents/new" class="btn-primary">
+    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    Zgłoś incydent
+  </a>
+</div>
+
+<form action="/incidents" method="get" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end">
+  <div class="field sm:col-span-2 lg:col-span-1">
+    <label for="f-q" class="label">Szukaj</label>
+    <input id="f-q" name="q" type="search" value="{{q}}" class="input" placeholder="Tytuł, identyfikator, IoC, CVE">
+  </div>
+  <div class="field">
+    <label for="f-severity" class="label">Ważność</label>
+    <select id="f-severity" name="severity" class="select">
+      <option value="">Wszystkie</option>
+      {{#severities}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/severities}}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-status" class="label">Status</label>
+    <select id="f-status" name="status" class="select">
+      <option value="">Wszystkie</option>
+      {{#statuses}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/statuses}}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-org" class="label">Organizacja</label>
+    <select id="f-org" name="org" class="select">
+      <option value="">Wszystkie</option>
+      {{#orgOptions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/orgOptions}}
+    </select>
+  </div>
+  <button type="submit" class="btn-flat sm:col-span-2 lg:col-span-1">Filtruj</button>
+</form>
+
+{{> partials/incident-list}}
+{{> layout/footer}}

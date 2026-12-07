@@ -1,0 +1,54 @@
+{{> layout/header}}
+{{> partials/incident-head}}
+{{#detail.remediation}}
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="flex flex-col gap-6 lg:col-span-2">
+    {{#published}}
+    <div class="alert-success"><strong>Opublikowano {{publishedAt}}.</strong> Raport jest publiczny, a subskrybenci dostali powiadomienie.</div>
+    {{/published}}
+    {{^published}}
+    <div class="alert-warning"><span><strong>Szkic raportu.</strong> Szczegóły naprawy CVE/CWE widzą tylko analitycy, dopóki raport nie zostanie opublikowany.</span></div>
+    {{/published}}
+
+    <section class="card" aria-labelledby="sum-h">
+      <h2 id="sum-h" class="mb-2">Podsumowanie</h2>
+      <p class="text-sm">{{summary}}</p>
+    </section>
+
+    <section class="card" aria-labelledby="ok-h">
+      <div class="mb-3 flex items-center gap-2"><span class="size-2.5 rounded-full bg-success" aria-hidden="true"></span><h2 id="ok-h">Usunięte</h2><span class="chip-success">{{remediated.size}}</span></div>
+      {{#remediated.size}}
+      <ul class="grid gap-2">{{#remediated}}<li class="surface-muted flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between"><span><a href="{{url}}" class="mono font-medium hover:text-primary">{{id}}</a> <span class="text-sm muted">{{title}}</span></span><span class="text-sm">naprawa w <span class="mono">{{fixedVersion}}</span></span></li>{{/remediated}}</ul>
+      {{/remediated.size}}
+      {{^remediated.size}}<p class="text-sm muted">Brak usuniętych wpisów.</p>{{/remediated.size}}
+    </section>
+
+    <section class="card" aria-labelledby="acc-h">
+      <div class="mb-3 flex items-center gap-2"><span class="size-2.5 rounded-full bg-secondary" aria-hidden="true"></span><h2 id="acc-h">Nieusunięte z uzasadnieniem</h2><span class="chip-secondary">{{accepted.size}}</span></div>
+      {{#accepted.size}}
+      <ul class="grid gap-2">{{#accepted}}<li class="surface-muted p-3"><div class="flex items-center justify-between gap-2"><a href="{{url}}" class="mono font-medium hover:text-primary">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</div><p class="mt-1 text-sm muted">{{note}}</p></li>{{/accepted}}</ul>
+      {{/accepted.size}}
+      {{^accepted.size}}<p class="text-sm muted">Brak.</p>{{/accepted.size}}
+    </section>
+
+    {{#open.size}}
+    <section class="card border-danger/40" aria-labelledby="open-h">
+      <div class="mb-3 flex items-center gap-2"><span class="size-2.5 rounded-full bg-danger" aria-hidden="true"></span><h2 id="open-h">Otwarte</h2><span class="chip-danger">{{open.size}}</span></div>
+      <ul class="grid gap-2">{{#open}}<li class="flex items-center justify-between gap-2 text-sm"><a href="{{url}}" class="mono hover:text-primary">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/open}}</ul>
+    </section>
+    {{/open.size}}
+  </div>
+
+  <aside class="flex flex-col gap-6">
+    <section class="card" aria-labelledby="pub-h">
+      <h2 id="pub-h" class="mb-2">Publikacja</h2>
+      <p class="text-sm muted">Raport można opublikować, gdy incydent jest „Złagodzony” lub „Rozwiązany”, a żaden wpis nie jest „Podejrzewany”.</p>
+      {{#blockedReason}}<div class="alert-danger mt-4">{{blockedReason}}</div>{{/blockedReason}}
+      <form method="post" action="/incidents/{{i.publicId}}/remediation/publish" class="mt-4" data-mock="Makieta: publikacja raportu powstanie w kamieniu milowym 6.">
+        <button type="submit" class="btn-primary w-full"{{^canPublish}} disabled{{/canPublish}}>Opublikuj raport</button>
+      </form>
+    </section>
+  </aside>
+</div>
+{{/detail.remediation}}
+{{> layout/footer}}

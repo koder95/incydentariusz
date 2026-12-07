@@ -1,0 +1,35 @@
+{{> layout/header}}
+{{> partials/org-head}}
+<div class="grid gap-6 lg:grid-cols-3">
+  <section class="lg:col-span-2" aria-labelledby="inc-h">
+    <h2 id="inc-h" class="mb-3">Incydenty</h2>
+    {{> partials/incident-list}}
+  </section>
+  <aside class="flex flex-col gap-6">
+    {{#org}}
+    <section class="card" aria-labelledby="about-h">
+      <h2 id="about-h" class="mb-2">O organizacji</h2>
+      <p class="text-sm muted">{{description}}</p>
+      {{#website}}<a href="{{website}}" class="link mt-3 inline-block text-sm" rel="noopener noreferrer">{{website}}</a>{{/website}}
+    </section>
+    {{/org}}
+    <section class="card" aria-labelledby="proj-h">
+      <h2 id="proj-h" class="mb-3">Projekty</h2>
+      {{#projects.size}}
+      <ul class="grid gap-2">{{#projects}}<li><a href="/projects/{{orgSlug}}/{{slug}}" class="flex items-center justify-between gap-2 rounded-xl p-2 -m-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/50"><span>{{name}}</span><span class="chip-default">{{incidentCount}}</span></a></li>{{/projects}}</ul>
+      {{/projects.size}}
+      {{^projects.size}}<p class="text-sm muted">Brak projektów.</p>{{/projects.size}}
+    </section>
+    <section class="card" aria-labelledby="infs-h">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 id="infs-h">Informatorzy</h2>
+        {{#currentUser}}<a href="/orgs/{{org.slug}}/informants/new" class="btn-flat btn-sm">Zarejestruj</a>{{/currentUser}}
+      </div>
+      {{#informants.size}}
+      <ul class="grid gap-2">{{#informants}}<li class="flex items-center justify-between gap-2 text-sm"><a href="/informants/{{code}}" class="mono hover:text-primary">{{code}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/informants}}</ul>
+      {{/informants.size}}
+      {{^informants.size}}<p class="text-sm muted">Ta organizacja nie prowadzi informatorów.{{^hasInfGroup}} Najpierw utwórz grupę <span class="mono">INF</span>.{{/hasInfGroup}}</p>{{/informants.size}}
+    </section>
+  </aside>
+</div>
+{{> layout/footer}}

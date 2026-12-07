@@ -1,0 +1,103 @@
+{{> layout/header}}
+{{> partials/incident-head}}
+{{#detail}}
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="flex flex-col gap-6 lg:col-span-2">
+    <section class="card" aria-labelledby="desc-h">
+      <h2 id="desc-h" class="mb-3">Opis</h2>
+      <div class="prose-md">{{{description}}}</div>
+    </section>
+
+    <section class="card" aria-labelledby="diag-h">
+      <h2 id="diag-h" class="mb-4">Diagnoza</h2>
+      <dl class="grid gap-4 sm:grid-cols-3">
+        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Wpływ</dt><dd class="mt-1 text-sm">{{impact}}</dd></div>
+        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Przyczyna źródłowa</dt><dd class="mt-1 text-sm">{{rootCause}}</dd></div>
+        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Rekomendacje</dt><dd class="mt-1 text-sm">{{recommendations}}</dd></div>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="tl-h">
+      <h2 id="tl-h" class="mb-4">Oś czasu</h2>
+      <ol class="timeline grid gap-5">
+        {{#timeline}}
+        <li class="relative">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div class="flex flex-wrap items-center gap-2">{{#type}}{{> partials/chip}}{{/type}}<time class="text-xs muted">{{at}}</time></div>
+          <p class="mt-1 text-sm">{{text}}</p>
+          <p class="text-xs muted">{{author}}</p>
+        </li>
+        {{/timeline}}
+      </ol>
+    </section>
+
+    <section class="card" aria-labelledby="ioc-h">
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <h2 id="ioc-h">Wskaźniki kompromitacji (IoC)</h2>
+        <span class="chip-default">{{iocs.size}}</span>
+      </div>
+      <ul class="grid gap-2">
+        {{#iocs}}
+        <li class="surface-muted flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:gap-3">
+          <span class="chip-default w-fit shrink-0">{{type}}</span>
+          <a href="/incidents?q={{value}}" class="mono break-all hover:text-primary" title="Szukaj incydentów z tym IoC">{{value}}</a>
+          <span class="text-xs muted sm:ml-auto">{{note}}</span>
+        </li>
+        {{/iocs}}
+      </ul>
+    </section>
+  </div>
+
+  <aside class="flex flex-col gap-6">
+    <section class="card" aria-labelledby="meta-h">
+      <h2 id="meta-h" class="mb-3">Szczegóły</h2>
+      {{#incident}}
+      <dl class="dl-grid">
+        <dt>Identyfikator</dt><dd class="mono break-all">{{publicId}}</dd>
+        <dt>Organizacja</dt><dd><a href="/orgs/{{orgSlug}}" class="link">{{orgName}}</a></dd>
+        <dt>Grupa</dt><dd><a href="/orgs/{{orgSlug}}/groups/{{groupSlug}}" class="link">{{groupName}}</a></dd>
+        <dt>Kategorie</dt><dd class="flex flex-wrap gap-1">{{#categories}}<span class="chip-default">{{.}}</span>{{/categories}}</dd>
+        <dt>Dotyczy</dt><dd><ul>{{#affected}}<li>{{.}}</li>{{/affected}}</ul></dd>
+      </dl>
+      {{/incident}}
+    </section>
+
+    <section class="card" aria-labelledby="vuln-h">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 id="vuln-h">CVE / CWE</h2>
+        <a href="/incidents/{{incident.publicId}}/vulnerabilities" class="link text-sm">Wszystkie</a>
+      </div>
+      {{#vulnerabilities.size}}
+      <ul class="grid gap-2">
+        {{#vulnerabilities}}
+        <li class="flex items-center justify-between gap-2 text-sm"><a href="{{url}}" class="mono hover:text-primary">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>
+        {{/vulnerabilities}}
+      </ul>
+      {{/vulnerabilities.size}}
+      {{^vulnerabilities.size}}<p class="text-sm muted">Brak podpiętych CVE/CWE.</p>{{/vulnerabilities.size}}
+    </section>
+
+    <section class="card" aria-labelledby="ref-h">
+      <h2 id="ref-h" class="mb-3">Źródła</h2>
+      <ul class="grid gap-2 text-sm">{{#references}}<li><a href="{{url}}" class="link break-all" rel="noopener noreferrer">{{label}}</a></li>{{/references}}</ul>
+    </section>
+
+    {{#related.size}}
+    <section class="card" aria-labelledby="rel-h">
+      <h2 id="rel-h" class="mb-3">Powiązane incydenty</h2>
+      <ul class="grid gap-3">
+        {{#related}}<li><a href="/incidents/{{publicId}}" class="block text-sm hover:text-primary"><span class="id-tag block">{{publicId}}</span>{{title}}</a></li>{{/related}}
+      </ul>
+    </section>
+    {{/related.size}}
+
+    <section class="card" aria-labelledby="rev-h">
+      <h2 id="rev-h" class="mb-3">Historia zmian</h2>
+      <ol class="grid gap-3 text-sm">
+        {{#revisions}}<li><span class="chip-default mr-1">r{{number}}</span>{{change}}<p class="text-xs muted">{{at}} · {{author}}</p></li>{{/revisions}}
+      </ol>
+    </section>
+  </aside>
+</div>
+{{/detail}}
+{{> layout/footer}}
