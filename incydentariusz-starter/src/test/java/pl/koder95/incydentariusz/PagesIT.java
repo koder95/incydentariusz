@@ -31,7 +31,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * Mustache zgłasza brakujące klucze, więc test wyłapuje też literówki w szablonach.
  */
 @SpringBootTest(
-    properties = {"incydentariusz.demo-data=true", "incydentariusz.owner-email=owner@example.test"})
+    properties = {
+      "incydentariusz.demo-data=true",
+      "incydentariusz.main-informant-email=informator@example.test",
+      "incydentariusz.admin-password=haslo-testowe-1"
+    })
 @AutoConfigureMockMvc
 @Import(PagesIT.Postgres.class)
 @Testcontainers(disabledWithoutDocker = true)
@@ -143,6 +147,29 @@ class PagesIT {
         .hasStatus3xxRedirection()
         .redirectedUrl()
         .endsWith("/login");
+  }
+
+  @Test
+  void administratorLogsInWithConfiguredPassword() {
+    assertThat(login("Informator@example.test", "haslo-testowe-1"))
+        .hasStatus3xxRedirection()
+        .hasRedirectedUrl("/");
+  }
+
+  @Test
+  void wrongPasswordAndAccountWithoutPasswordAreRejected() {
+    assertThat(login("informator@example.test", "zle-haslo-testowe"))
+        .hasRedirectedUrl("/login?error");
+    assertThat(login("kontakt@koder95.pl", "haslo-testowe-1")).hasRedirectedUrl("/login?error");
+  }
+
+  private MvcTestResult login(String email, String password) {
+    return mvc.post()
+        .uri("/login")
+        .with(csrf())
+        .param("username", email)
+        .param("password", password)
+        .exchange();
   }
 
   @Test

@@ -45,9 +45,19 @@ class OrganizationServiceIT {
   }
 
   @Test
-  void ownerAccountIsCreatedFromConfiguration() {
-    assertThat(serviceOwner.getEmail()).isEqualTo("owner@example.test");
+  void ownerEmailIsFixedDespiteConfiguration() {
+    assertThat(serviceOwner.getEmail()).isEqualTo("kontakt@koder95.pl");
     assertThat(serviceOwner.getRole()).isEqualTo(Role.ADMIN);
+  }
+
+  @Test
+  void mainInformantIsAdministratorWithoutOwnerRights() {
+    AppUser informant = users.findByEmail("informator@example.test").orElseThrow();
+    assertThat(informant.getRole()).isEqualTo(Role.ADMIN);
+    assertThat(informant.isServiceOwner()).isFalse();
+    assertThatThrownBy(() -> organizations.create("konf", "Konferencja", informant))
+        .isInstanceOf(RuleViolationException.class)
+        .hasMessageContaining("zastrzeżony");
   }
 
   @Test

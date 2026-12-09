@@ -5,11 +5,11 @@
     <h1 class="mt-4">Zaloguj się</h1>
     <p class="mt-1 text-sm muted">Aby zgłaszać incydenty i subskrybować organizacje.</p>
   </div>
-  {{#loginError}}<div class="alert-danger mb-4" role="alert">Nieprawidłowa nazwa użytkownika lub hasło.</div>{{/loginError}}
+  {{#loginError}}<div class="alert-danger mb-4" role="alert">Nieprawidłowy e-mail lub hasło.</div>{{/loginError}}
   {{#loggedOut}}<div class="alert-success mb-4" role="status">Wylogowano.</div>{{/loggedOut}}
   <form method="post" action="/login" class="card grid gap-4">
     {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-    <div class="field"><label for="username" class="label">Nazwa użytkownika lub e-mail</label><input id="username" name="username" class="input" autocomplete="username" required autofocus></div>
+    <div class="field"><label for="username" class="label">E-mail</label><input id="username" name="username" type="email" class="input" autocomplete="username" required autofocus></div>
     <div class="field"><label for="password" class="label">Hasło</label><input id="password" name="password" type="password" class="input" autocomplete="current-password" required></div>
     <button type="submit" class="btn-primary w-full">Zaloguj</button>
   </form>

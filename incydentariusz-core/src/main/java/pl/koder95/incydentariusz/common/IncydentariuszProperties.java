@@ -8,8 +8,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * Ustawienia serwisu z prefiksem {@code incydentariusz}.
  *
- * @param ownerEmail e-mail właściciela serwisu; przy pierwszym uruchomieniu powstaje dla niego
- *     konto administratora, do którego należą zastrzeżone slugi bez wskazanego właściciela
+ * @param mainInformantEmail e-mail głównego informatora; przy starcie powstaje dla niego konto
+ *     administratora tej instancji
+ * @param adminPassword hasło administratora ustawiane przy każdym starcie: głównego informatora, a
+ *     gdy go nie wskazano (centrala), właściciela serwisu; puste nie zmienia hasła
  * @param reservedSlugs slugi organizacji zastrzeżone dla właściciela serwisu niezależnie od
  *     zawartości bazy, domyślnie {@code acme} i {@code kdr}
  * @param timeZone strefa czasowa, w której wyświetlane i wprowadzane są daty
@@ -17,7 +19,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties("incydentariusz")
 public record IncydentariuszProperties(
-    String ownerEmail,
+    String mainInformantEmail,
+    String adminPassword,
     @DefaultValue({"acme", "kdr"}) List<String> reservedSlugs,
     @DefaultValue("Europe/Warsaw") ZoneId timeZone,
     boolean demoData) {

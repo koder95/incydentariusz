@@ -40,6 +40,8 @@ management:
         enabled: true
 
 incydentariusz:
-  # Konto właściciela serwisu (ACME, KDR) zakładane przy pierwszym starcie.
-  owner-email: ${INCYDENTARIUSZ_OWNER_EMAIL:}
+  # Konto głównego informatora (administratora tej instancji) zakładane przy starcie.
+  main-informant-email: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:}
+  # Hasło głównego informatora, a bez niego (centrala) właściciela serwisu.
+  admin-password: ${INCYDENTARIUSZ_ADMIN_PASSWORD:}
   reserved-slugs: ${INCYDENTARIUSZ_RESERVED_SLUGS:acme,kdr}

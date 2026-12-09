@@ -17,6 +17,9 @@ import java.util.Objects;
 @Table(name = "app_user")
 public class AppUser {
 
+  /** Adres właściciela serwisu: stały, taki sam w każdej instancji. */
+  public static final String SERVICE_OWNER_EMAIL = "kontakt@koder95.pl";
+
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
@@ -56,6 +59,16 @@ public class AppUser {
   /** Oznacza konto jako konto właściciela serwisu i nadaje mu rolę administratora. */
   public void makeServiceOwner() {
     this.serviceOwner = true;
+    this.role = Role.ADMIN;
+  }
+
+  /** Ustawia skrót hasła (nigdy hasło jawne). */
+  public void changePasswordHash(String passwordHash) {
+    this.passwordHash = Objects.requireNonNull(passwordHash);
+  }
+
+  /** Nadaje kontu rolę administratora instancji. */
+  public void makeAdministrator() {
     this.role = Role.ADMIN;
   }
 
