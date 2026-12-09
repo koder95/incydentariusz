@@ -10,14 +10,24 @@
         <p class="id-tag">{{publicId}}</p>
         <p class="font-medium">{{title}}</p>
         <p class="mt-1 text-xs muted">Zgłosił {{author}} · {{submittedAt}}</p>
-        <form method="post" action="/admin/moderation" class="mt-3 flex flex-wrap gap-2" data-mock="Makieta: moderacja powstanie w kamieniu milowym 7.">
-          <button type="submit" class="btn-primary btn-sm">Opublikuj</button>
-          <button type="submit" class="btn-flat btn-sm">Poproś o uzupełnienie</button>
-          <button type="submit" class="btn-light btn-sm text-danger">Odrzuć</button>
-        </form>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <a href="/incidents/{{publicId}}" class="btn-flat btn-sm">Podgląd</a>
+          <form method="post" action="/incidents/{{publicId}}/status">
+            {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+            <input type="hidden" name="status" value="PUBLISHED">
+            <input type="hidden" name="back" value="/admin">
+            <button type="submit" class="btn-primary btn-sm">Opublikuj</button>
+          </form>
+          <form method="post" action="/incidents/{{publicId}}/delete">
+            {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+            <input type="hidden" name="back" value="/admin">
+            <button type="submit" class="btn-light btn-sm text-danger">Usuń</button>
+          </form>
+        </div>
       </li>
       {{/queue}}
     </ul>
+    {{^queue.size}}<div class="card py-10 text-center text-sm muted">Brak szkiców do moderacji.</div>{{/queue.size}}
   </section>
   <section aria-labelledby="users-h">
     <h2 id="users-h" class="mb-3">Użytkownicy</h2>

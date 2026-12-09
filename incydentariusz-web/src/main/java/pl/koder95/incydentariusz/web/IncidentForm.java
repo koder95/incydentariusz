@@ -1,0 +1,154 @@
+package pl.koder95.incydentariusz.web;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
+import pl.koder95.incydentariusz.incident.Severity;
+
+/** Dane formularza zgłoszenia i edycji incydentu, w postaci przesyłanej przez przeglądarkę. */
+public class IncidentForm {
+
+  /** Pole {@code <input type="datetime-local">} bez sekund. */
+  static final String DATE_TIME_LOCAL = "yyyy-MM-dd'T'HH:mm";
+
+  /** Organizacja i grupa jako {@code org/grupa}; tylko przy zgłoszeniu. */
+  private String target;
+
+  private String title;
+  private String summary;
+  private String description;
+  private String impact;
+  private String rootCause;
+  private String recommendations;
+  private Severity severity = Severity.MEDIUM;
+  private BigDecimal cvssScore;
+  private String project;
+
+  @DateTimeFormat(pattern = DATE_TIME_LOCAL)
+  private LocalDateTime detectedAt;
+
+  @DateTimeFormat(pattern = DATE_TIME_LOCAL)
+  private LocalDateTime occurredAt;
+
+  private List<String> categories = new ArrayList<>();
+
+  /** Slug organizacji z pola {@link #getTarget()} albo {@code null}. */
+  String targetOrganization() {
+    return target == null || !target.contains("/")
+        ? null
+        : target.substring(0, target.indexOf('/'));
+  }
+
+  /** Slug grupy z pola {@link #getTarget()} albo {@code null}. */
+  String targetGroup() {
+    return target == null || !target.contains("/")
+        ? null
+        : target.substring(target.indexOf('/') + 1);
+  }
+
+  public String getTarget() {
+    return target;
+  }
+
+  public void setTarget(String target) {
+    this.target = target;
+  }
+
+  public String getTitle() {
+    return title;
+  }
+
+  public void setTitle(String title) {
+    this.title = title;
+  }
+
+  public String getSummary() {
+    return summary;
+  }
+
+  public void setSummary(String summary) {
+    this.summary = summary;
+  }
+
+  public String getDescription() {
+    return description;
+  }
+
+  public void setDescription(String description) {
+    this.description = description;
+  }
+
+  public String getImpact() {
+    return impact;
+  }
+
+  public void setImpact(String impact) {
+    this.impact = impact;
+  }
+
+  public String getRootCause() {
+    return rootCause;
+  }
+
+  public void setRootCause(String rootCause) {
+    this.rootCause = rootCause;
+  }
+
+  public String getRecommendations() {
+    return recommendations;
+  }
+
+  public void setRecommendations(String recommendations) {
+    this.recommendations = recommendations;
+  }
+
+  public Severity getSeverity() {
+    return severity;
+  }
+
+  public void setSeverity(Severity severity) {
+    this.severity = severity;
+  }
+
+  public BigDecimal getCvssScore() {
+    return cvssScore;
+  }
+
+  public void setCvssScore(BigDecimal cvssScore) {
+    this.cvssScore = cvssScore;
+  }
+
+  public String getProject() {
+    return project;
+  }
+
+  public void setProject(String project) {
+    this.project = project;
+  }
+
+  public LocalDateTime getDetectedAt() {
+    return detectedAt;
+  }
+
+  public void setDetectedAt(LocalDateTime detectedAt) {
+    this.detectedAt = detectedAt;
+  }
+
+  public LocalDateTime getOccurredAt() {
+    return occurredAt;
+  }
+
+  public void setOccurredAt(LocalDateTime occurredAt) {
+    this.occurredAt = occurredAt;
+  }
+
+  public List<String> getCategories() {
+    return categories;
+  }
+
+  public void setCategories(List<String> categories) {
+    this.categories = categories == null ? new ArrayList<>() : categories;
+  }
+}

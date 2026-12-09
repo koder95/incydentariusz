@@ -24,3 +24,8 @@ management:
   endpoint:
     health:
       show-details: always
+
+incydentariusz:
+  # Konto właściciela (ACME, KDR) i dane jak na makietach: organizacje, grupy, incydenty.
+  owner-email: ${INCYDENTARIUSZ_OWNER_EMAIL:owner@incydentariusz.local}
+  demo-data: ${INCYDENTARIUSZ_DEMO_DATA:true}

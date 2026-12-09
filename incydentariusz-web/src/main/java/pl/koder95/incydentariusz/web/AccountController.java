@@ -5,7 +5,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.web.mock.MockData;
+import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Option;
 import pl.koder95.incydentariusz.web.view.Views.Tab;
 
@@ -14,9 +16,13 @@ import pl.koder95.incydentariusz.web.view.Views.Tab;
 class AccountController {
 
   private final MockData data;
+  private final CategoryService categories;
+  private final ViewMapper views;
 
-  AccountController(MockData data) {
+  AccountController(MockData data, CategoryService categories, ViewMapper views) {
     this.data = data;
+    this.categories = categories;
+    this.views = views;
   }
 
   @GetMapping("/login")
@@ -39,7 +45,7 @@ class AccountController {
   @GetMapping("/taxonomy")
   String taxonomy(Model model) {
     model.addAttribute("pageTitle", "Kategorie incydentów");
-    model.addAttribute("categories", data.categories());
+    model.addAttribute("categories", views.categories(categories.tree()));
     return "taxonomy";
   }
 

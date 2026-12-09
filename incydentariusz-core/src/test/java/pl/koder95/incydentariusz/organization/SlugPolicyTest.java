@@ -26,7 +26,8 @@ class SlugPolicyTest {
   @BeforeEach
   void setUp() {
     policy =
-        new SlugPolicy(repository, new IncydentariuszProperties(null, List.of("ACME", " kdr ")));
+        new SlugPolicy(
+            repository, new IncydentariuszProperties(null, List.of("ACME", " kdr "), null, false));
     serviceOwner = user(1L, true);
     alice = user(2L, false);
     bob = user(3L, false);

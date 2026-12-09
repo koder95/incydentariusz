@@ -64,6 +64,13 @@ public class Incident {
   @Column(name = "description_md")
   private String descriptionMd;
 
+  @Column private String impact;
+
+  @Column(name = "root_cause")
+  private String rootCause;
+
+  @Column private String recommendations;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 16)
   private Severity severity;
@@ -127,6 +134,9 @@ public class Incident {
     this.title = details.title().strip();
     this.summary = details.summary();
     this.descriptionMd = details.descriptionMd();
+    this.impact = details.impact();
+    this.rootCause = details.rootCause();
+    this.recommendations = details.recommendations();
     this.severity = details.severity();
     this.cvssScore = details.cvssScore();
     this.detectedAt = details.detectedAt();
@@ -190,6 +200,18 @@ public class Incident {
 
   public String getDescriptionMd() {
     return descriptionMd;
+  }
+
+  public String getImpact() {
+    return impact;
+  }
+
+  public String getRootCause() {
+    return rootCause;
+  }
+
+  public String getRecommendations() {
+    return recommendations;
   }
 
   public Severity getSeverity() {

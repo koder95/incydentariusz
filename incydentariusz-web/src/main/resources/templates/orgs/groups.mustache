@@ -21,7 +21,8 @@
 </ul>
 
 <dialog id="new-group" class="modal" aria-labelledby="new-group-h">
-  <form method="post" action="/orgs/{{org.slug}}/groups" class="grid gap-4 p-6" data-mock="Makieta: tworzenie grup powstanie w kamieniu milowym 3.">
+  <form method="post" action="/orgs/{{org.slug}}/groups" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
     <h2 id="new-group-h">Nowa grupa incydentów</h2>
     <div class="field">
       <label for="g-slug" class="label">Slug</label>

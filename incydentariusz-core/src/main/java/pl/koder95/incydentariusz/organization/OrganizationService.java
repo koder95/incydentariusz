@@ -79,6 +79,20 @@ public class OrganizationService {
   }
 
   /**
+   * Oznacza organizację jako zweryfikowaną (potwierdzoną przez administratora) lub zdejmuje
+   * oznaczenie.
+   *
+   * @param slug slug organizacji
+   * @param verified czy organizacja jest zweryfikowana
+   * @return zmieniona organizacja
+   */
+  public Organization markVerified(String slug, boolean verified) {
+    Organization organization = get(slug);
+    organization.markVerified(verified);
+    return organization;
+  }
+
+  /**
    * Zmienia slug organizacji, dopóki nie ma ona incydentów.
    *
    * @param slug obecny slug

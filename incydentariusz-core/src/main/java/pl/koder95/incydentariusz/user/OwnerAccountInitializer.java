@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
@@ -15,6 +16,7 @@ import pl.koder95.incydentariusz.common.IncydentariuszProperties;
  * jeszcze go nie ma. Do tego konta należą organizacje ACME i KDR oraz ich zastrzeżone slugi.
  */
 @Component
+@Order(0)
 class OwnerAccountInitializer implements ApplicationRunner {
 
   private static final Logger log = LoggerFactory.getLogger(OwnerAccountInitializer.class);

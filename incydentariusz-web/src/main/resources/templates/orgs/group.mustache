@@ -9,9 +9,17 @@
     {{/group}}
     <p class="mt-2 text-sm muted">Identyfikatory w tej grupie: <span class="mono">{{idPattern}}</span></p>
   </div>
-  <form method="post" action="/orgs/{{org.slug}}/groups/{{group.slug}}/subscribe" data-mock="Makieta: subskrypcje powstaną w kamieniu milowym 5.">
+  <div class="flex flex-wrap gap-2">
+    {{#currentUser}}{{^group.archived}}
+    <form method="post" action="/orgs/{{org.slug}}/groups/{{group.slug}}/archive">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <button type="submit" class="btn-light">Archiwizuj</button>
+    </form>
+    {{/group.archived}}{{/currentUser}}
+    <form method="post" action="/orgs/{{org.slug}}/groups/{{group.slug}}/subscribe" data-mock="Makieta: subskrypcje powstaną w kamieniu milowym 5.">
     <button type="submit" class="btn-primary">Subskrybuj grupę</button>
   </form>
+  </div>
 </div>
 {{> partials/incident-list}}
 {{> layout/footer}}

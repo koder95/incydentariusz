@@ -87,6 +87,9 @@ databaseChangeLog:
               - column: { name: title, type: varchar(300), constraints: { nullable: false } }
               - column: { name: summary, type: varchar(1000) }
               - column: { name: description_md, type: text }
+              - column: { name: impact, type: text }
+              - column: { name: root_cause, type: text }
+              - column: { name: recommendations, type: text }
               - column: { name: severity, type: varchar(16), constraints: { nullable: false } }
               - column: { name: cvss_score, type: 'numeric(3,1)' }
               - column: { name: status, type: varchar(16), constraints: { nullable: false } }

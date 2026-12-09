@@ -11,9 +11,9 @@
     <section class="card" aria-labelledby="diag-h">
       <h2 id="diag-h" class="mb-4">Diagnoza</h2>
       <dl class="grid gap-4 sm:grid-cols-3">
-        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Wpływ</dt><dd class="mt-1 text-sm">{{impact}}</dd></div>
-        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Przyczyna źródłowa</dt><dd class="mt-1 text-sm">{{rootCause}}</dd></div>
-        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Rekomendacje</dt><dd class="mt-1 text-sm">{{recommendations}}</dd></div>
+        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Wpływ</dt><dd class="prose-md mt-1 text-sm">{{{impact}}}{{^impact}}<span class="muted">Brak.</span>{{/impact}}</dd></div>
+        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Przyczyna źródłowa</dt><dd class="prose-md mt-1 text-sm">{{{rootCause}}}{{^rootCause}}<span class="muted">Brak.</span>{{/rootCause}}</dd></div>
+        <div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Rekomendacje</dt><dd class="prose-md mt-1 text-sm">{{{recommendations}}}{{^recommendations}}<span class="muted">Brak.</span>{{/recommendations}}</dd></div>
       </dl>
     </section>
 
@@ -29,6 +29,7 @@
         </li>
         {{/timeline}}
       </ol>
+      {{^timeline.size}}<p class="text-sm muted">Wpisy osi czasu będzie można dodawać od kamienia milowego 7.</p>{{/timeline.size}}
     </section>
 
     <section class="card" aria-labelledby="ioc-h">
@@ -45,6 +46,7 @@
         </li>
         {{/iocs}}
       </ul>
+      {{^iocs.size}}<p class="text-sm muted">Brak wskaźników kompromitacji.</p>{{/iocs.size}}
     </section>
   </div>
 
@@ -80,6 +82,7 @@
     <section class="card" aria-labelledby="ref-h">
       <h2 id="ref-h" class="mb-3">Źródła</h2>
       <ul class="grid gap-2 text-sm">{{#references}}<li><a href="{{url}}" class="link break-all" rel="noopener noreferrer">{{label}}</a></li>{{/references}}</ul>
+      {{^references.size}}<p class="text-sm muted">Brak źródeł.</p>{{/references.size}}
     </section>
 
     {{#related.size}}
@@ -96,6 +99,7 @@
       <ol class="grid gap-3 text-sm">
         {{#revisions}}<li><span class="chip-default mr-1">r{{number}}</span>{{change}}<p class="text-xs muted">{{at}} · {{author}}</p></li>{{/revisions}}
       </ol>
+      {{^revisions.size}}<p class="text-sm muted">Historia zmian powstanie w kamieniu milowym 7.</p>{{/revisions.size}}
     </section>
   </aside>
 </div>

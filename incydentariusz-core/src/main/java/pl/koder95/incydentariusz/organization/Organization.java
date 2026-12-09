@@ -61,6 +61,10 @@ public class Organization {
     this.slug = Objects.requireNonNull(slug);
   }
 
+  void markVerified(boolean verified) {
+    this.verified = verified;
+  }
+
   void describe(String name, String website, String description) {
     this.name = Objects.requireNonNull(name);
     this.website = website;
