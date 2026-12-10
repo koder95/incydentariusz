@@ -23,8 +23,27 @@
         Obserwuj
       </button>
     </form>
-    <a href="/incidents/{{publicId}}/edit" class="btn-flat">Edytuj</a>
+    {{#currentUser}}<a href="/incidents/{{publicId}}/edit" class="btn-flat">Edytuj</a>{{/currentUser}}
   </div>
 </div>
+{{#transitions.size}}
+<div class="card mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+  <p class="text-sm muted">{{#isDraft}}Szkic widzą tylko zalogowani. Po weryfikacji opublikuj go albo usuń.{{/isDraft}}{{^isDraft}}Zmień status, gdy obsługa incydentu przejdzie do kolejnej fazy.{{/isDraft}}</p>
+  <div class="flex flex-wrap gap-2">
+    <form method="post" action="/incidents/{{publicId}}/status" class="flex flex-wrap gap-2">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <label for="new-status" class="sr-only">Nowy status</label>
+      <select id="new-status" name="status" class="select w-auto">{{#transitions}}<option value="{{value}}">{{label}}</option>{{/transitions}}</select>
+      <button type="submit" class="btn-primary">Zmień status</button>
+    </form>
+    {{#isDraft}}
+    <form method="post" action="/incidents/{{publicId}}/delete">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <button type="submit" class="btn-light text-danger">Usuń szkic</button>
+    </form>
+    {{/isDraft}}
+  </div>
+</div>
+{{/transitions.size}}
 {{/i}}
 {{> partials/tabs}}

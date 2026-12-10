@@ -38,6 +38,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-incydentariusz}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
+      INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:-informator@incydentariusz.local}
+      INCYDENTARIUSZ_ADMIN_PASSWORD: ${INCYDENTARIUSZ_ADMIN_PASSWORD:-informator-dev}
     ports:
       - "8080:8080"
     healthcheck:

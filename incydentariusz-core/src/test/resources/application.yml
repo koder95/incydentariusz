@@ -5,3 +5,7 @@ spring:
       ddl-auto: validate
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+incydentariusz:
+  main-informant-email: " Informator@Example.test "
+  owner-email: ignorowany@example.test # dawne ustawienie, nie może mieć wpływu
+  reserved-slugs: acme, kdr, konf

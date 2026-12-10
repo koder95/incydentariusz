@@ -1,0 +1,235 @@
+package pl.koder95.incydentariusz.web.view;
+
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.common.MarkdownRenderer;
+import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.organization.IncidentGroup;
+import pl.koder95.incydentariusz.organization.Organization;
+import pl.koder95.incydentariusz.taxonomy.Category;
+import pl.koder95.incydentariusz.taxonomy.CategoryService.CategoryNode;
+import pl.koder95.incydentariusz.web.view.Views.Group;
+import pl.koder95.incydentariusz.web.view.Views.Incident;
+import pl.koder95.incydentariusz.web.view.Views.IncidentDetail;
+import pl.koder95.incydentariusz.web.view.Views.Org;
+import pl.koder95.incydentariusz.web.view.Views.Project;
+import pl.koder95.incydentariusz.web.view.Views.RemediationReport;
+
+/**
+ * Zamienia encje modułu logiki na płaskie modele widoków: daty jako tekst w strefie serwisu,
+ * statusy jako {@link Chip}, Markdown jako bezpieczny HTML.
+ */
+@Component
+public class ViewMapper {
+
+  private static final DateTimeFormatter DISPLAY = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+
+  /** Format pola {@code <input type="datetime-local">}. */
+  private static final DateTimeFormatter INPUT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+
+  private final IncydentariuszProperties properties;
+  private final MarkdownRenderer markdown;
+
+  ViewMapper(IncydentariuszProperties properties, MarkdownRenderer markdown) {
+    this.properties = properties;
+    this.markdown = markdown;
+  }
+
+  /**
+   * Incydent na listę. Kategorie są puste, bo wyniki wyszukiwania ich nie pobierają.
+   *
+   * @param incident incydent z organizacją, grupą i projektem
+   * @return model wiersza listy
+   */
+  public Incident summary(pl.koder95.incydentariusz.incident.Incident incident) {
+    return incident(incident, List.of());
+  }
+
+  /**
+   * Incydent z kategoriami, na stronę szczegółów.
+   *
+   * @param incident incydent pobrany razem z kategoriami
+   * @return model nagłówka i szczegółów
+   */
+  public Incident full(pl.koder95.incydentariusz.incident.Incident incident) {
+    return incident(
+        incident, incident.getCategories().stream().map(Category::getName).sorted().toList());
+  }
+
+  private Incident incident(
+      pl.koder95.incydentariusz.incident.Incident incident, List<String> categories) {
+    Organization org = incident.getOwnerOrganization();
+    String affected =
+        incident.getProject() == null
+            ? org.getName()
+            : org.getName() + " / " + incident.getProject().getName();
+    return new Incident(
+        incident.getPublicId(),
+        incident.getTitle(),
+        incident.getSummary(),
+        Chip.of(incident.getSeverity()),
+        Chip.of(incident.getStatus()),
+        org.getSlug(),
+        org.getName(),
+        incident.getGroup().getSlug(),
+        incident.getGroup().getName(),
+        display(incident.getDetectedAt()),
+        display(incident.getUpdatedAt()),
+        categories,
+        List.of(affected),
+        0,
+        null);
+  }
+
+  /**
+   * Strona szczegółów incydentu. Oś czasu, IoC, źródła, CVE/CWE i historia zmian dochodzą w
+   * kolejnych kamieniach milowych, więc na razie są puste.
+   *
+   * @param incident incydent z kategoriami
+   * @return model szczegółów
+   */
+  public IncidentDetail detail(pl.koder95.incydentariusz.incident.Incident incident) {
+    String description = incident.getDescriptionMd();
+    return new IncidentDetail(
+        full(incident),
+        markdown.render(description == null ? incident.getSummary() : description),
+        markdown.render(incident.getImpact()),
+        markdown.render(incident.getRootCause()),
+        markdown.render(incident.getRecommendations()),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        new RemediationReport(
+            false,
+            null,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            false,
+            "Podpinanie CVE/CWE i raporty naprawcze powstaną w kamieniu milowym 6."));
+  }
+
+  /**
+   * Organizacja na listę i do nagłówka.
+   *
+   * @param org organizacja
+   * @param incidentCounts liczby incydentów według identyfikatora organizacji
+   * @param projectCount liczba projektów
+   * @param reserved czy slug organizacji jest zastrzeżony
+   * @return model organizacji
+   */
+  public Org org(
+      Organization org, Map<Long, Long> incidentCounts, int projectCount, boolean reserved) {
+    return new Org(
+        org.getSlug(),
+        org.getCode(),
+        org.getName(),
+        org.getDescription(),
+        org.getWebsite(),
+        org.isVerified(),
+        reserved,
+        count(incidentCounts, org.getId()),
+        projectCount,
+        null);
+  }
+
+  /**
+   * Grupa incydentów.
+   *
+   * @param group grupa
+   * @param incidentCounts liczby incydentów według identyfikatora grupy
+   * @return model grupy
+   */
+  public Group group(IncidentGroup group, Map<Long, Long> incidentCounts) {
+    return new Group(
+        group.getOrganization().getSlug(),
+        group.getSlug(),
+        group.getCode(),
+        group.getName(),
+        group.getDescription(),
+        count(incidentCounts, group.getId()),
+        group.isArchived());
+  }
+
+  /**
+   * Projekt organizacji.
+   *
+   * @param project projekt
+   * @param incidentCounts liczby incydentów według identyfikatora projektu
+   * @return model projektu
+   */
+  public Project project(
+      pl.koder95.incydentariusz.project.Project project, Map<Long, Long> incidentCounts) {
+    return new Project(
+        project.getOrganization().getSlug(),
+        project.getSlug(),
+        project.getName(),
+        project.getRepoUrl(),
+        count(incidentCounts, project.getId()));
+  }
+
+  /**
+   * Drzewo kategorii w postaci używanej przez szablony.
+   *
+   * @param nodes kategorie główne
+   * @return kategorie z podkategoriami
+   */
+  public List<Views.Category> categories(List<CategoryNode> nodes) {
+    return nodes.stream()
+        .map(n -> new Views.Category(n.slug(), n.name(), n.description(), categories(n.children())))
+        .toList();
+  }
+
+  /**
+   * Status jako opcja listy wyboru (np. dozwolone przejścia).
+   *
+   * @param status status
+   * @return opcja z polską etykietą
+   */
+  public Views.Option option(IncidentStatus status) {
+    return new Views.Option(status.name(), Chip.of(status).label(), false);
+  }
+
+  /**
+   * Chwila w formacie wyświetlanym, w strefie serwisu.
+   *
+   * @param instant chwila albo {@code null}
+   * @return np. {@code 28.11.2026 09:14} albo {@code null}
+   */
+  public String display(Instant instant) {
+    return instant == null ? null : DISPLAY.format(instant.atZone(properties.timeZone()));
+  }
+
+  /**
+   * Chwila w formacie pola {@code datetime-local}, w strefie serwisu.
+   *
+   * @param instant chwila albo {@code null}
+   * @return np. {@code 2026-11-28T09:14} albo pusty tekst
+   */
+  public String input(Instant instant) {
+    return instant == null ? "" : INPUT.format(instant.atZone(properties.timeZone()));
+  }
+
+  /**
+   * Wartość pola {@code datetime-local} jako chwila w strefie serwisu.
+   *
+   * @param local wartość pola albo {@code null}
+   * @return chwila albo {@code null}
+   */
+  public Instant instant(LocalDateTime local) {
+    return local == null ? null : local.atZone(properties.timeZone()).toInstant();
+  }
+
+  private static int count(Map<Long, Long> counts, Long id) {
+    return counts.getOrDefault(id, 0L).intValue();
+  }
+}

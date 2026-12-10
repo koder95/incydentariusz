@@ -2,10 +2,11 @@
 {{> partials/breadcrumbs}}
 <div class="mb-6">
   <h1>{{#editing}}Edycja incydentu{{/editing}}{{^editing}}Zgłoś incydent{{/editing}}</h1>
-  <p class="mt-1 muted">{{#editing}}Zmiany trafią do historii jako nowa rewizja.{{/editing}}{{^editing}}Zgłoszenie trafi do moderacji jako szkic; analityk opublikuje je po weryfikacji.{{/editing}}</p>
+  <p class="mt-1 muted">{{#editing}}Identyfikator, organizacja i grupa są niezmienne.{{/editing}}{{^editing}}Zgłoszenie zapisuje się jako szkic; po weryfikacji opublikuj je na stronie incydentu.{{/editing}}</p>
 </div>
+{{#formError}}<div class="alert-danger mb-6" role="alert">{{.}}</div>{{/formError}}
 
-<form method="post" action="/incidents{{#editing}}/{{idPreview}}{{/editing}}" class="grid gap-6 lg:grid-cols-3" data-mock="Makieta: zapis incydentu powstanie w kamieniu milowym 3.">
+<form method="post" action="/incidents{{#editing}}/{{idPreview}}{{/editing}}" class="grid gap-6 lg:grid-cols-3" data-incident-form>
   {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
   <div class="flex flex-col gap-6 lg:col-span-2">
     <fieldset class="card grid gap-4">
@@ -13,43 +14,53 @@
       <h2>Podstawowe informacje</h2>
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="field">
-          <label for="org" class="label">Organizacja (właściciel ID)</label>
-          <select id="org" name="org" class="select"{{#editing}} disabled{{/editing}}>{{#orgOptions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/orgOptions}}</select>
+          <label for="target" class="label">Organizacja i grupa incydentów</label>
+          <select id="target" name="target" class="select" data-id-target{{#editing}} disabled{{/editing}}>{{#targets}}<option value="{{value}}" data-id-prefix="{{idPrefix}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/targets}}</select>
         </div>
         <div class="field">
-          <label for="group" class="label">Grupa incydentów</label>
-          <select id="group" name="group" class="select"{{#editing}} disabled{{/editing}}>{{#groupOptions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/groupOptions}}</select>
+          <label for="project" class="label">Projekt <span class="muted">(opcjonalnie)</span></label>
+          <select id="project" name="project" class="select" data-project-select>
+            <option value="">Cała organizacja</option>
+            {{#projectGroups}}<optgroup label="{{orgName}}" data-org="{{orgSlug}}">{{#projects}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/projects}}</optgroup>{{/projectGroups}}
+          </select>
         </div>
       </div>
       <div class="surface-muted flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         <span class="text-sm muted">{{#editing}}Identyfikator (niezmienny){{/editing}}{{^editing}}Przyszły identyfikator{{/editing}}</span>
-        <span class="mono font-semibold">{{idPreview}}</span>
+        <span class="mono font-semibold" data-id-preview>{{idPreview}}</span>
       </div>
+      {{#form}}
       <div class="field">
         <label for="title" class="label">Tytuł</label>
-        <input id="title" name="title" class="input" maxlength="200" required value="{{#detail}}{{incident.title}}{{/detail}}" placeholder="Krótko: co się stało i gdzie">
+        <input id="title" name="title" class="input" maxlength="300" required value="{{title}}" placeholder="Krótko: co się stało i gdzie">
       </div>
       <div class="field">
         <label for="summary" class="label">Streszczenie</label>
-        <textarea id="summary" name="summary" class="textarea min-h-20" maxlength="500" required>{{#detail}}{{incident.summary}}{{/detail}}</textarea>
-        <p class="hint">Do 500 znaków, widoczne na listach i w powiadomieniach.</p>
+        <textarea id="summary" name="summary" class="textarea min-h-20" maxlength="1000">{{summary}}</textarea>
+        <p class="hint">Do 1000 znaków, widoczne na listach i w powiadomieniach.</p>
       </div>
-      <div class="grid gap-4 sm:grid-cols-3">
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="field">
           <label for="severity" class="label">Ważność</label>
           <select id="severity" name="severity" class="select">{{#severities}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/severities}}</select>
         </div>
         <div class="field">
+          <label for="cvss" class="label">CVSS <span class="muted">(0–10)</span></label>
+          <input id="cvss" name="cvssScore" type="number" min="0" max="10" step="0.1" class="input" value="{{cvssScore}}">
+        </div>
+        <div class="field">
           <label for="occurred" class="label">Wystąpienie</label>
-          <input id="occurred" name="occurredAt" type="datetime-local" class="input">
+          <input id="occurred" name="occurredAt" type="datetime-local" class="input" value="{{occurredAt}}">
         </div>
         <div class="field">
           <label for="detected" class="label">Wykrycie</label>
-          <input id="detected" name="detectedAt" type="datetime-local" class="input" required>
+          <input id="detected" name="detectedAt" type="datetime-local" class="input" required value="{{detectedAt}}">
         </div>
       </div>
+      {{/form}}
     </fieldset>
 
+    {{#form}}
     <fieldset class="card grid gap-4">
       <legend class="sr-only">Opis</legend>
       <div class="flex items-center justify-between gap-2">
@@ -57,37 +68,20 @@
         <span class="chip-default">Markdown</span>
       </div>
       <label for="description" class="sr-only">Opis w Markdown</label>
-      <textarea id="description" name="description" class="textarea min-h-48 font-mono" placeholder="### Przebieg&#10;- …">{{#detail}}{{incident.summary}}{{/detail}}</textarea>
-      <p class="hint">HTML jest usuwany; dozwolone nagłówki, listy, linki, kod.</p>
+      <textarea id="description" name="description" class="textarea min-h-48 font-mono" placeholder="### Przebieg&#10;- …">{{description}}</textarea>
+      <p class="hint">Surowy HTML jest wyświetlany jako tekst; dozwolone nagłówki, listy, linki, kod i tabele.</p>
     </fieldset>
 
     <fieldset class="card grid gap-4">
       <legend class="sr-only">Diagnoza</legend>
       <h2>Diagnoza</h2>
-      <div class="field"><label for="impact" class="label">Wpływ</label><textarea id="impact" name="impact" class="textarea min-h-20">{{#detail}}{{impact}}{{/detail}}</textarea></div>
-      <div class="field"><label for="rootCause" class="label">Przyczyna źródłowa</label><textarea id="rootCause" name="rootCause" class="textarea min-h-20">{{#detail}}{{rootCause}}{{/detail}}</textarea></div>
-      <div class="field"><label for="recommendations" class="label">Rekomendacje</label><textarea id="recommendations" name="recommendations" class="textarea min-h-20">{{#detail}}{{recommendations}}{{/detail}}</textarea></div>
+      <div class="field"><label for="impact" class="label">Wpływ</label><textarea id="impact" name="impact" class="textarea min-h-20">{{impact}}</textarea></div>
+      <div class="field"><label for="rootCause" class="label">Przyczyna źródłowa</label><textarea id="rootCause" name="rootCause" class="textarea min-h-20">{{rootCause}}</textarea></div>
+      <div class="field"><label for="recommendations" class="label">Rekomendacje</label><textarea id="recommendations" name="recommendations" class="textarea min-h-20">{{recommendations}}</textarea></div>
     </fieldset>
+    {{/form}}
 
-    <fieldset class="card grid gap-4">
-      <legend class="sr-only">Oś czasu</legend>
-      <div class="flex items-center justify-between"><h2>Oś czasu</h2><button type="button" class="btn-flat btn-sm">+ Wpis</button></div>
-      <div class="grid gap-3 sm:grid-cols-[auto_auto_1fr]">
-        <label class="sr-only" for="tl-at">Czas</label><input id="tl-at" name="timeline[0].at" type="datetime-local" class="input">
-        <label class="sr-only" for="tl-type">Faza</label><select id="tl-type" name="timeline[0].type" class="select">{{#timelineTypes}}<option value="{{value}}">{{label}}</option>{{/timelineTypes}}</select>
-        <label class="sr-only" for="tl-text">Opis</label><input id="tl-text" name="timeline[0].text" class="input" placeholder="Co się wydarzyło">
-      </div>
-    </fieldset>
-
-    <fieldset class="card grid gap-4">
-      <legend class="sr-only">Wskaźniki kompromitacji</legend>
-      <div class="flex items-center justify-between"><h2>Wskaźniki kompromitacji (IoC)</h2><button type="button" class="btn-flat btn-sm">+ IoC</button></div>
-      <div class="grid gap-3 sm:grid-cols-[auto_1fr_1fr]">
-        <label class="sr-only" for="ioc-type">Typ</label><select id="ioc-type" name="iocs[0].type" class="select">{{#iocTypes}}<option value="{{value}}">{{label}}</option>{{/iocTypes}}</select>
-        <label class="sr-only" for="ioc-value">Wartość</label><input id="ioc-value" name="iocs[0].value" class="input mono" placeholder="203.0.113.45">
-        <label class="sr-only" for="ioc-note">Notatka</label><input id="ioc-note" name="iocs[0].note" class="input" placeholder="Notatka">
-      </div>
-    </fieldset>
+    <div class="alert-primary">Oś czasu i wskaźniki kompromitacji (IoC) będzie można dodawać od kamienia milowego 7.</div>
   </div>
 
   <aside class="flex flex-col gap-6">
@@ -97,17 +91,19 @@
       <ul class="grid gap-3">
         {{#categories}}
         <li>
+          {{#children.size}}
           <p class="text-xs font-semibold uppercase muted">{{name}}</p>
           <ul class="mt-1 grid gap-1">
-            {{#children}}<li><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}">{{name}}</label></li>{{/children}}
-            {{^children}}<li><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}">{{name}}</label></li>{{/children}}
+            {{#children}}<li><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}"{{#checked}} checked{{/checked}}>{{name}}</label></li>{{/children}}
           </ul>
+          {{/children.size}}
+          {{^children.size}}<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}"{{#checked}} checked{{/checked}}>{{name}}</label>{{/children.size}}
         </li>
         {{/categories}}
       </ul>
     </fieldset>
     <div class="card sticky top-20 grid gap-2">
-      <button type="submit" class="btn-primary w-full">{{#editing}}Zapisz zmiany{{/editing}}{{^editing}}Wyślij do moderacji{{/editing}}</button>
+      <button type="submit" class="btn-primary w-full">{{#editing}}Zapisz zmiany{{/editing}}{{^editing}}Zapisz szkic{{/editing}}</button>
       <a href="{{#editing}}/incidents/{{idPreview}}{{/editing}}{{^editing}}/incidents{{/editing}}" class="btn-light w-full">Anuluj</a>
     </div>
   </aside>

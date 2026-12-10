@@ -1,0 +1,9 @@
+# Adres właściciela serwisu przestał być konfigurowalny. Bazy założone wcześniej mogą mieć inny.
+databaseChangeLog:
+  - changeSet:
+      id: 004-service-owner-email
+      author: incydentariusz
+      changes:
+        - sql:
+            sql: update app_user set email = 'kontakt@koder95.pl' where service_owner
+      rollback: []

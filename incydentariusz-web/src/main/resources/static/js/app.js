@@ -3,6 +3,7 @@
 //  - [data-dialog-open="id"]  otwiera <dialog id="id"> jako modal
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
 //  - form[data-mock]          makieta: blokuje wysłanie i pokazuje komunikat
+//  - form[data-incident-form] podgląd identyfikatora i filtr projektów wybranej organizacji
 (function () {
   function toast(message) {
     var el = document.createElement("div");
@@ -42,6 +43,32 @@
     if (event.key !== "Escape") return;
     document.querySelectorAll("details[data-dropdown][open]").forEach(function (details) {
       details.removeAttribute("open");
+    });
+  });
+
+  // Formularz incydentu: podgląd identyfikatora i projekty tylko wybranej organizacji.
+  function syncIncidentForm(form) {
+    var target = form.querySelector("[data-id-target]");
+    if (!target || target.selectedIndex < 0) return;
+    var option = target.options[target.selectedIndex];
+    var preview = form.querySelector("[data-id-preview]");
+    if (preview && !target.disabled) preview.textContent = option.getAttribute("data-id-prefix") + "____";
+    var org = option.value.split("/")[0];
+    var projects = form.querySelector("[data-project-select]");
+    if (!projects) return;
+    projects.querySelectorAll("optgroup[data-org]").forEach(function (group) {
+      var match = group.getAttribute("data-org") === org;
+      group.hidden = !match;
+      group.disabled = !match;
+    });
+    var chosen = projects.options[projects.selectedIndex];
+    if (chosen && chosen.parentElement.disabled) projects.value = "";
+  }
+
+  document.querySelectorAll("form[data-incident-form]").forEach(function (form) {
+    syncIncidentForm(form);
+    form.addEventListener("change", function (event) {
+      if (event.target.matches("[data-id-target]")) syncIncidentForm(form);
     });
   });
 

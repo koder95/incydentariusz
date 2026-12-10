@@ -16,9 +16,9 @@
     <button type="button" class="btn-light btn-icon lg:hidden" data-menu-toggle="mobile-menu" aria-controls="mobile-menu" aria-expanded="false" aria-label="Menu">
       <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
-    <a href="/" class="mr-2 flex items-center gap-2 font-bold tracking-tight">
+    <a href="/" class="mr-2 flex shrink-0 items-center gap-2 font-bold tracking-tight">
       <img src="/img/logo.svg" alt="" class="size-7">
-      <span class="hidden sm:inline">Incydentariusz</span>
+      <span class="hidden sm:inline lg:hidden xl:inline">Incydentariusz</span>
     </a>
     <div class="hidden items-center gap-1 lg:flex">
       <a href="/incidents" class="{{#nav.incidents}}nav-link-active{{/nav.incidents}}{{^nav.incidents}}nav-link{{/nav.incidents}}">Incydenty</a>
@@ -29,7 +29,7 @@
     </div>
     <form action="/incidents" method="get" class="ml-auto hidden md:block" role="search">
       <label for="global-search" class="sr-only">Szukaj incydentów</label>
-      <input id="global-search" name="q" type="search" class="input w-56 xl:w-72" placeholder="Szukaj: tytuł, INC-…, IoC, CVE">
+      <input id="global-search" name="q" type="search" class="input w-48 xl:w-72" placeholder="Szukaj: tytuł, INC-…, IoC, CVE">
     </form>
     <div class="ml-auto flex items-center gap-1 md:ml-2">
       <a href="/incidents" class="btn-light btn-icon md:hidden" aria-label="Szukaj">
@@ -88,3 +88,5 @@
   </div>
 </header>
 <main id="main" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
+{{#flash}}<div class="alert-success mb-6" role="status">{{.}}</div>{{/flash}}
+{{#flashError}}<div class="alert-danger mb-6" role="alert">{{.}}</div>{{/flashError}}

@@ -9,12 +9,6 @@ spring:
       cache: false
   liquibase:
     contexts: dev
-  # Tymczasowe konto do przeglądania makiet (do czasu kamienia milowego „Auth i role”).
-  security:
-    user:
-      name: admin
-      password: ${DEV_ADMIN_PASSWORD:admin}
-      roles: ADMIN
   web:
     resources:
       cache:
@@ -24,3 +18,9 @@ management:
   endpoint:
     health:
       show-details: always
+
+incydentariusz:
+  # Administrator lokalnej instancji i dane jak na makietach: organizacje, grupy, incydenty.
+  main-informant-email: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:informator@incydentariusz.local}
+  admin-password: ${INCYDENTARIUSZ_ADMIN_PASSWORD:informator-dev}
+  demo-data: ${INCYDENTARIUSZ_DEMO_DATA:true}

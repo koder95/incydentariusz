@@ -1,0 +1,41 @@
+# Konta użytkowników. Logowanie i role dochodzą w kamieniu milowym 4; tu jest tylko tabela,
+# do której odwołują się organizacje, zastrzeżone slugi i incydenty.
+databaseChangeLog:
+  - changeSet:
+      id: 001-app-user
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: app_user
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints: { primaryKey: true, primaryKeyName: pk_app_user }
+              - column:
+                  name: email
+                  type: varchar(254)
+                  constraints: { nullable: false, unique: true, uniqueConstraintName: uq_app_user_email }
+              - column: { name: display_name, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: password_hash, type: varchar(100) }
+              - column: { name: role, type: varchar(16), constraints: { nullable: false } }
+              - column:
+                  name: service_owner
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints: { nullable: false }
+              - column:
+                  name: enabled
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints: { nullable: false }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table app_user add constraint ck_app_user_role
+              check (role in ('READER', 'REPORTER', 'ANALYST', 'ADMIN'));
+              alter table app_user add constraint ck_app_user_email_lower
+              check (email = lower(email));
+              create unique index uq_app_user_service_owner on app_user (service_owner)
+              where service_owner;

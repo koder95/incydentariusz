@@ -38,6 +38,8 @@
         <spotless.version>3.12.0</spotless.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <node.version>v24.23.0</node.version>
+        <commonmark.version>0.33.0</commonmark.version>
+        <owasp-html-sanitizer.version>20261110.1</owasp-html-sanitizer.version>
     </properties>
 
     <dependencyManagement>
@@ -51,6 +53,16 @@
                 <groupId>pl.koder95</groupId>
                 <artifactId>incydentariusz-web</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.commonmark</groupId>
+                <artifactId>commonmark</artifactId>
+                <version>${commonmark.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
+                <artifactId>owasp-java-html-sanitizer</artifactId>
+                <version>${owasp-html-sanitizer.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>

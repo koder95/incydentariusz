@@ -1,35 +1,91 @@
 package pl.koder95.incydentariusz.web;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.Year;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.incident.Incident;
+import pl.koder95.incydentariusz.incident.IncidentDetails;
+import pl.koder95.incydentariusz.incident.IncidentId;
+import pl.koder95.incydentariusz.incident.IncidentQuery;
+import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
-import pl.koder95.incydentariusz.incident.IocType;
 import pl.koder95.incydentariusz.incident.Severity;
-import pl.koder95.incydentariusz.incident.TimelineEntryType;
+import pl.koder95.incydentariusz.organization.IncidentGroup;
+import pl.koder95.incydentariusz.organization.Organization;
+import pl.koder95.incydentariusz.organization.OrganizationService;
+import pl.koder95.incydentariusz.taxonomy.Category;
+import pl.koder95.incydentariusz.taxonomy.CategoryService;
+import pl.koder95.incydentariusz.taxonomy.CategoryService.CategoryNode;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
-import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.view.Chip;
+import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
-import pl.koder95.incydentariusz.web.view.Views.Incident;
 import pl.koder95.incydentariusz.web.view.Views.IncidentDetail;
 import pl.koder95.incydentariusz.web.view.Views.Option;
 import pl.koder95.incydentariusz.web.view.Views.Tab;
 
-/** Lista, szczegóły (z zakładkami CVE/CWE i raportu naprawczego) oraz formularz incydentu. */
+/** Lista, szczegóły (z zakładkami CVE/CWE i raportu naprawczego), formularz i zmiany statusu. */
 @Controller
 @RequestMapping("/incidents")
 class IncidentController {
 
-  private final MockData data;
+  /** Na razie jedna strona wyników; stronicowanie dojdzie z większą liczbą danych. */
+  static final int PAGE_SIZE = 50;
 
-  IncidentController(MockData data) {
-    this.data = data;
+  private static final Map<String, String> FIELD_LABELS =
+      Map.of(
+          "title", "tytuł",
+          "summary", "streszczenie",
+          "descriptionMd", "opis",
+          "impact", "wpływ",
+          "rootCause", "przyczyna źródłowa",
+          "recommendations", "rekomendacje",
+          "severity", "ważność",
+          "cvssScore", "ocena CVSS",
+          "detectedAt", "wykrycie");
+
+  private final IncidentService incidents;
+  private final OrganizationService organizations;
+  private final CategoryService categories;
+  private final ViewMapper views;
+  private final Clock clock;
+
+  IncidentController(
+      IncidentService incidents,
+      OrganizationService organizations,
+      CategoryService categories,
+      ViewMapper views,
+      Clock clock) {
+    this.incidents = incidents;
+    this.organizations = organizations;
+    this.categories = categories;
+    this.views = views;
+    this.clock = clock;
   }
 
   @GetMapping
@@ -40,45 +96,65 @@ class IncidentController {
       @RequestParam(required = false) String org,
       Model model) {
     // Wpisany pełny identyfikator prowadzi wprost do incydentu.
-    if (q != null && data.incident(q.trim()).isPresent()) {
-      return "redirect:/incidents/" + data.incident(q.trim()).get().publicId();
+    Optional<IncidentId> typed = IncidentId.tryParse(q);
+    if (typed.isPresent() && incidents.find(typed.get()).isPresent()) {
+      return "redirect:/incidents/" + typed.get().format();
     }
-    List<Incident> found = data.incidents(q, severity, status, org);
+    Severity severityFilter = parse(Severity.class, severity);
+    IncidentStatus statusFilter = parse(IncidentStatus.class, status);
+    if (statusFilter == IncidentStatus.DRAFT) {
+      statusFilter = null;
+    }
+    Page<Incident> found =
+        incidents.search(
+            IncidentQuery.builder()
+                .text(q)
+                .severity(severityFilter)
+                .status(statusFilter)
+                .organization(blankToNull(org))
+                .build(),
+            PageRequest.of(0, PAGE_SIZE));
     model.addAttribute("pageTitle", "Incydenty");
     model.addAttribute("q", q == null ? "" : q);
-    model.addAttribute("incidents", found);
-    model.addAttribute("count", found.size());
+    model.addAttribute("incidents", found.map(views::summary).getContent());
+    model.addAttribute("count", found.getTotalElements());
+    Severity selectedSeverity = severityFilter;
     model.addAttribute(
         "severities",
         Arrays.stream(Severity.values())
-            .map(s -> new Option(s.name(), Chip.of(s).label(), s.name().equals(severity)))
+            .map(s -> new Option(s.name(), Chip.of(s).label(), s == selectedSeverity))
             .toList());
+    IncidentStatus selectedStatus = statusFilter;
     model.addAttribute(
         "statuses",
         Arrays.stream(IncidentStatus.values())
             .filter(IncidentStatus::isPublic)
-            .map(s -> new Option(s.name(), Chip.of(s).label(), s.name().equals(status)))
+            .map(s -> new Option(s.name(), Chip.of(s).label(), s == selectedStatus))
             .toList());
     model.addAttribute(
         "orgOptions",
-        data.orgs().stream()
-            .map(o -> new Option(o.slug(), o.name(), o.slug().equals(org)))
+        organizations.list().stream()
+            .map(o -> new Option(o.getSlug(), o.getName(), o.getSlug().equals(org)))
             .toList());
     model.addAttribute(
-        "filtered", q != null && !q.isBlank() || severity != null || status != null || org != null);
+        "filtered",
+        q != null && !q.isBlank()
+            || severityFilter != null
+            || statusFilter != null
+            || blankToNull(org) != null);
     return "incidents/list";
   }
 
   @GetMapping("/{publicId}")
-  String detail(@PathVariable String publicId, Model model) {
-    IncidentDetail detail = prepare(publicId, "overview", model);
+  String detail(@PathVariable String publicId, Authentication auth, Model model) {
+    IncidentDetail detail = prepare(publicId, "overview", auth, model);
     model.addAttribute("pageTitle", detail.incident().publicId());
     return "incidents/detail";
   }
 
   @GetMapping("/{publicId}/vulnerabilities")
-  String vulnerabilities(@PathVariable String publicId, Model model) {
-    IncidentDetail detail = prepare(publicId, "vulnerabilities", model);
+  String vulnerabilities(@PathVariable String publicId, Authentication auth, Model model) {
+    IncidentDetail detail = prepare(publicId, "vulnerabilities", auth, model);
     model.addAttribute("pageTitle", "CVE / CWE · " + detail.incident().publicId());
     model.addAttribute(
         "remediationStatuses",
@@ -89,90 +165,240 @@ class IncidentController {
   }
 
   @GetMapping("/{publicId}/remediation")
-  String remediation(@PathVariable String publicId, Model model) {
-    IncidentDetail detail = prepare(publicId, "remediation", model);
+  String remediation(@PathVariable String publicId, Authentication auth, Model model) {
+    IncidentDetail detail = prepare(publicId, "remediation", auth, model);
     model.addAttribute("pageTitle", "Raport naprawczy · " + detail.incident().publicId());
     return "incidents/remediation";
   }
 
   @GetMapping("/new")
   String create(Model model) {
-    model.addAttribute("pageTitle", "Zgłoś incydent");
-    form(model, null);
-    return "incidents/form";
+    IncidentForm form = new IncidentForm();
+    form.setDetectedAt(LocalDateTime.now(clock).withSecond(0).withNano(0));
+    return form(model, form, null, null);
+  }
+
+  @PostMapping
+  String save(
+      @ModelAttribute("form") IncidentForm form,
+      BindingResult binding,
+      Model model,
+      RedirectAttributes redirect) {
+    if (binding.hasErrors()) {
+      return form(model, form, null, bindingMessage(binding));
+    }
+    try {
+      Incident created =
+          incidents.create(form.targetOrganization(), form.targetGroup(), details(form), null);
+      redirect.addFlashAttribute(
+          "flash", "Zapisano szkic " + created.getPublicId() + ". Opublikuj go po weryfikacji.");
+      return "redirect:/incidents/" + created.getPublicId();
+    } catch (DomainException | ConstraintViolationException e) {
+      return form(model, form, null, message(e));
+    }
   }
 
   @GetMapping("/{publicId}/edit")
   String edit(@PathVariable String publicId, Model model) {
-    IncidentDetail detail = data.detail(find(publicId));
-    model.addAttribute("pageTitle", "Edycja · " + detail.incident().publicId());
-    form(model, detail);
-    return "incidents/form";
+    Incident incident = incidents.get(id(publicId));
+    IncidentForm form = new IncidentForm();
+    form.setTitle(incident.getTitle());
+    form.setSummary(incident.getSummary());
+    form.setDescription(incident.getDescriptionMd());
+    form.setImpact(incident.getImpact());
+    form.setRootCause(incident.getRootCause());
+    form.setRecommendations(incident.getRecommendations());
+    form.setSeverity(incident.getSeverity());
+    form.setCvssScore(incident.getCvssScore());
+    form.setProject(incident.getProject() == null ? null : incident.getProject().getSlug());
+    form.setDetectedAt(local(incident.getDetectedAt()));
+    form.setOccurredAt(local(incident.getOccurredAt()));
+    form.setCategories(incident.getCategories().stream().map(Category::getSlug).toList());
+    return form(model, form, incident, null);
   }
 
-  private void form(Model model, IncidentDetail detail) {
-    Incident incident = detail == null ? null : detail.incident();
-    model.addAttribute("editing", detail != null);
-    model.addAttribute("detail", detail);
+  @PostMapping("/{publicId}")
+  String update(
+      @PathVariable String publicId,
+      @ModelAttribute("form") IncidentForm form,
+      BindingResult binding,
+      Model model,
+      RedirectAttributes redirect) {
+    IncidentId id = id(publicId);
+    if (binding.hasErrors()) {
+      return form(model, form, incidents.get(id), bindingMessage(binding));
+    }
+    try {
+      incidents.update(id, details(form));
+      redirect.addFlashAttribute("flash", "Zapisano zmiany.");
+      return "redirect:/incidents/" + id.format();
+    } catch (DomainException | ConstraintViolationException e) {
+      return form(model, form, incidents.get(id), message(e));
+    }
+  }
+
+  @PostMapping("/{publicId}/status")
+  String changeStatus(
+      @PathVariable String publicId,
+      @RequestParam String status,
+      @RequestParam(required = false) String back,
+      RedirectAttributes redirect) {
+    IncidentId id = id(publicId);
+    IncidentStatus target = parse(IncidentStatus.class, status);
+    try {
+      if (target == null) {
+        throw new DomainException("Nieznany status: " + status);
+      }
+      incidents.changeStatus(id, target);
+      redirect.addFlashAttribute(
+          "flash", "Status " + id.format() + ": " + Chip.of(target).label() + ".");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:" + safeBack(back, "/incidents/" + id.format());
+  }
+
+  @PostMapping("/{publicId}/delete")
+  String deleteDraft(
+      @PathVariable String publicId,
+      @RequestParam(required = false) String back,
+      RedirectAttributes redirect) {
+    IncidentId id = id(publicId);
+    try {
+      incidents.deleteDraft(id);
+      redirect.addFlashAttribute("flash", "Usunięto szkic " + id.format() + ".");
+      return "redirect:" + safeBack(back, "/incidents");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+      return "redirect:/incidents/" + id.format();
+    }
+  }
+
+  private String form(Model model, IncidentForm form, Incident editing, String error) {
+    boolean isEditing = editing != null;
+    model.addAttribute("form", form);
+    model.addAttribute("formError", error);
+    model.addAttribute("editing", isEditing);
     model.addAttribute(
-        "orgOptions",
-        data.orgs().stream()
+        "pageTitle", isEditing ? "Edycja · " + editing.getPublicId() : "Zgłoś incydent");
+
+    List<Organization> orgs =
+        isEditing ? List.of(editing.getOwnerOrganization()) : organizations.list();
+    String year = String.valueOf(Year.now(clock).getValue());
+    List<TargetOption> targets =
+        isEditing
+            ? List.of(
+                target(editing.getOwnerOrganization(), editing.getGroup(), year, null).select(true))
+            : orgs.stream()
+                .flatMap(o ->
+                    organizations.groups(o.getSlug()).stream()
+                        .filter(g -> !g.isArchived())
+                        .map(g -> target(o, g, year, form.getTarget())))
+                .toList();
+    if (!isEditing && form.getTarget() == null && !targets.isEmpty()) {
+      form.setTarget(targets.getFirst().value());
+      targets = targets.stream().map(t -> t.select(t.value().equals(form.getTarget()))).toList();
+    }
+    model.addAttribute("targets", targets);
+    model.addAttribute(
+        "idPreview",
+        isEditing
+            ? editing.getPublicId()
+            : targets.stream()
+                .filter(TargetOption::selected)
+                .findFirst()
+                .map(t -> t.idPrefix() + "____")
+                .orElse("INC-AAA-BBB-" + year + "-____"));
+    model.addAttribute(
+        "projectGroups",
+        orgs.stream()
             .map(o ->
-                new Option(
-                    o.slug(),
-                    o.code() + " – " + o.name(),
-                    incident != null
-                        ? o.slug().equals(incident.orgSlug())
-                        : "acme".equals(o.slug())))
-            .toList());
-    model.addAttribute(
-        "groupOptions",
-        data.groupsOf(incident != null ? incident.orgSlug() : "acme").stream()
-            .filter(g -> !g.archived())
-            .map(g ->
-                new Option(
-                    g.slug(),
-                    g.code() + " – " + g.name(),
-                    incident != null
-                        ? g.slug().equals(incident.groupSlug())
-                        : "web".equals(g.slug())))
+                new ProjectGroup(
+                    o.getSlug(),
+                    o.getName(),
+                    organizations.projects(o.getSlug()).stream()
+                        .map(p ->
+                            new Option(
+                                p.getSlug(), p.getName(), p.getSlug().equals(form.getProject())))
+                        .toList()))
+            .filter(g -> !g.projects().isEmpty())
             .toList());
     model.addAttribute(
         "severities",
         Arrays.stream(Severity.values())
-            .map(s ->
-                new Option(
-                    s.name(),
-                    Chip.of(s).label(),
-                    incident != null && Chip.of(s).equals(incident.severity())))
+            .map(s -> new Option(s.name(), Chip.of(s).label(), s == form.getSeverity()))
             .toList());
-    model.addAttribute(
-        "timelineTypes",
-        Arrays.stream(TimelineEntryType.values())
-            .map(t -> new Option(t.name(), Chip.of(t).label(), false))
-            .toList());
-    model.addAttribute(
-        "iocTypes",
-        Arrays.stream(IocType.values()).map(t -> new Option(t.name(), t.name(), false)).toList());
-    model.addAttribute("categories", data.categories());
-    model.addAttribute(
-        "idPreview", incident != null ? incident.publicId() : "INC-ACME-WEB-2026-____");
+    model.addAttribute("categories", choices(categories.tree(), form.getCategories()));
     model.addAttribute(
         "breadcrumbs",
-        incident == null
-            ? List.of(new Crumb("Incydenty", "/incidents"), new Crumb("Nowy", null))
-            : List.of(
+        isEditing
+            ? List.of(
                 new Crumb("Incydenty", "/incidents"),
-                new Crumb(incident.publicId(), "/incidents/" + incident.publicId()),
-                new Crumb("Edycja", null)));
+                new Crumb(editing.getPublicId(), "/incidents/" + editing.getPublicId()),
+                new Crumb("Edycja", null))
+            : List.of(new Crumb("Incydenty", "/incidents"), new Crumb("Nowy", null)));
+    return "incidents/form";
   }
 
-  private IncidentDetail prepare(String publicId, String activeTab, Model model) {
-    Incident incident = find(publicId);
-    IncidentDetail detail = data.detail(incident);
-    String base = "/incidents/" + incident.publicId();
+  private static TargetOption target(
+      Organization org, IncidentGroup group, String year, String selected) {
+    String value = org.getSlug() + "/" + group.getSlug();
+    return new TargetOption(
+        value,
+        org.getCode() + " / " + group.getCode() + " – " + group.getName(),
+        value.equals(selected),
+        "INC-" + org.getCode() + "-" + group.getCode() + "-" + year + "-");
+  }
+
+  private static List<CategoryChoice> choices(List<CategoryNode> nodes, List<String> checked) {
+    return nodes.stream()
+        .map(n ->
+            new CategoryChoice(
+                n.slug(), n.name(), checked.contains(n.slug()), choices(n.children(), checked)))
+        .toList();
+  }
+
+  private IncidentDetails details(IncidentForm form) {
+    return new IncidentDetails(
+        form.getTitle(),
+        form.getSummary(),
+        form.getDescription(),
+        form.getImpact(),
+        form.getRootCause(),
+        form.getRecommendations(),
+        form.getSeverity(),
+        form.getCvssScore(),
+        form.getProject(),
+        views.instant(form.getDetectedAt()),
+        views.instant(form.getOccurredAt()),
+        Set.copyOf(form.getCategories()));
+  }
+
+  private LocalDateTime local(Instant instant) {
+    String value = views.input(instant);
+    return value.isEmpty() ? null : LocalDateTime.parse(value);
+  }
+
+  private IncidentDetail prepare(
+      String publicId, String activeTab, Authentication auth, Model model) {
+    Incident incident = incidents.get(id(publicId));
+    boolean signedIn = signedIn(auth);
+    if (incident.getStatus() == IncidentStatus.DRAFT && !signedIn) {
+      throw new NotFoundException(publicId);
+    }
+    IncidentDetail detail = views.detail(incident);
+    String base = "/incidents/" + incident.getPublicId();
     model.addAttribute("detail", detail);
-    model.addAttribute("i", incident);
+    model.addAttribute("i", detail.incident());
+    model.addAttribute(
+        "transitions",
+        signedIn
+            ? incident.getStatus().allowedTransitions().stream()
+                .sorted()
+                .map(views::option)
+                .toList()
+            : List.of());
+    model.addAttribute("isDraft", incident.getStatus() == IncidentStatus.DRAFT);
     model.addAttribute(
         "tabs",
         List.of(
@@ -188,12 +414,79 @@ class IncidentController {
         "breadcrumbs",
         List.of(
             new Crumb("Incydenty", "/incidents"),
-            new Crumb(incident.orgName(), "/orgs/" + incident.orgSlug()),
-            new Crumb(incident.publicId(), null)));
+            new Crumb(detail.incident().orgName(), "/orgs/" + detail.incident().orgSlug()),
+            new Crumb(incident.getPublicId(), null)));
     return detail;
   }
 
-  private Incident find(String publicId) {
-    return data.incident(publicId).orElseThrow(() -> new NotFoundException(publicId));
+  private static IncidentId id(String publicId) {
+    return IncidentId.tryParse(publicId).orElseThrow(() -> new NotFoundException(publicId));
   }
+
+  private static boolean signedIn(Authentication auth) {
+    return auth != null
+        && auth.isAuthenticated()
+        && !(auth instanceof AnonymousAuthenticationToken);
+  }
+
+  private static <E extends Enum<E>> E parse(Class<E> type, String value) {
+    if (value == null || value.isBlank()) {
+      return null;
+    }
+    try {
+      return Enum.valueOf(type, value.strip().toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
+  }
+
+  private static String blankToNull(String value) {
+    return value == null || value.isBlank() ? null : value;
+  }
+
+  /** Powrót tylko na ścieżkę w obrębie serwisu (bez przekierowań na obce domeny). */
+  private static String safeBack(String back, String fallback) {
+    return back != null && back.startsWith("/") && !back.startsWith("//") ? back : fallback;
+  }
+
+  private static String bindingMessage(BindingResult binding) {
+    return "Popraw pola: "
+        + binding.getFieldErrors().stream()
+            .map(e -> FIELD_LABELS.getOrDefault(e.getField(), e.getField()))
+            .distinct()
+            .collect(Collectors.joining(", "))
+        + ".";
+  }
+
+  private static String message(RuntimeException e) {
+    if (e instanceof ConstraintViolationException violations) {
+      return "Popraw pola: "
+          + violations.getConstraintViolations().stream()
+              .map(IncidentController::field)
+              .distinct()
+              .sorted()
+              .collect(Collectors.joining(", "))
+          + ".";
+    }
+    return e.getMessage();
+  }
+
+  private static String field(ConstraintViolation<?> violation) {
+    String path = violation.getPropertyPath().toString();
+    String last = path.substring(path.lastIndexOf('.') + 1);
+    return FIELD_LABELS.getOrDefault(last, last);
+  }
+
+  /** Grupa incydentów do wyboru w formularzu; {@code idPrefix} służy podglądowi identyfikatora. */
+  record TargetOption(String value, String label, boolean selected, String idPrefix) {
+    TargetOption select(boolean selected) {
+      return new TargetOption(value, label, selected, idPrefix);
+    }
+  }
+
+  /** Projekty jednej organizacji (grupa opcji listy wyboru). */
+  record ProjectGroup(String orgSlug, String orgName, List<Option> projects) {}
+
+  /** Kategoria z zaznaczeniem w formularzu. */
+  record CategoryChoice(String code, String name, boolean checked, List<CategoryChoice> children) {}
 }
