@@ -40,7 +40,7 @@ class OrganizationServiceIT {
   @BeforeEach
   void setUp() {
     serviceOwner = users.findByServiceOwnerTrue().orElseThrow();
-    alice = TestData.user(users, Role.ANALYST);
+    alice = TestData.user(users, Role.READER);
     bob = TestData.user(users, Role.READER);
   }
 

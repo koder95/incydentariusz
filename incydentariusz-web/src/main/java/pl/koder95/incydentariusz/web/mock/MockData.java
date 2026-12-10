@@ -50,7 +50,6 @@ import pl.koder95.incydentariusz.web.view.Views.Subscription;
 import pl.koder95.incydentariusz.web.view.Views.SyncQueueItem;
 import pl.koder95.incydentariusz.web.view.Views.SyncState;
 import pl.koder95.incydentariusz.web.view.Views.TimelineEntry;
-import pl.koder95.incydentariusz.web.view.Views.User;
 import pl.koder95.incydentariusz.web.view.Views.VulnerabilityLink;
 
 /**
@@ -816,14 +815,6 @@ public class MockData {
             "XSS w formularzu kontaktowym",
             "reporter-7",
             "05.12.2026 08:02"));
-  }
-
-  public List<User> users() {
-    return List.of(
-        new User("admin", "admin@example.test", "ADMIN", "01.12.2026", true),
-        new User("j.analityk", "analityk@example.test", "ANALYST", "02.12.2026", true),
-        new User("reporter-7", "reporter@example.test", "REPORTER", "03.12.2026", true),
-        new User("anna.k", "anna@example.test", "READER", "04.12.2026", false));
   }
 
   public SyncState syncState() {

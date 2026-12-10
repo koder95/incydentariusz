@@ -77,7 +77,8 @@ class BuiltInAccountsInitializerTest {
   }
 
   private void start(String informantEmail, String password) {
-    var properties = new IncydentariuszProperties(informantEmail, password, List.of(), null, false);
+    var properties =
+        new IncydentariuszProperties(informantEmail, password, List.of(), null, false, null, null);
     new BuiltInAccountsInitializer(users, properties, encoder, Clock.systemUTC()).run(null);
   }
 }

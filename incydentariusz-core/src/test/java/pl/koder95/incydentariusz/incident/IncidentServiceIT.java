@@ -52,7 +52,7 @@ class IncidentServiceIT {
 
   @BeforeEach
   void setUp() {
-    analyst = TestData.user(users, Role.ANALYST);
+    analyst = TestData.user(users, Role.READER);
     org = uniqueSlug();
     organizations.create(org, "Organizacja testowa", analyst);
     organizations.createGroup(org, "web", "Aplikacje webowe", null);

@@ -26,6 +26,7 @@ public class OrganizationService {
   private final IncidentGroupRepository groups;
   private final ProjectRepository projects;
   private final IncidentRepository incidents;
+  private final MembershipRepository memberships;
   private final SlugPolicy slugPolicy;
   private final Clock clock;
 
@@ -34,8 +35,10 @@ public class OrganizationService {
       IncidentGroupRepository groups,
       ProjectRepository projects,
       IncidentRepository incidents,
+      MembershipRepository memberships,
       SlugPolicy slugPolicy,
       Clock clock) {
+    this.memberships = memberships;
     this.organizations = organizations;
     this.groups = groups;
     this.projects = projects;
@@ -45,7 +48,7 @@ public class OrganizationService {
   }
 
   /**
-   * Zakłada organizację; jej właścicielem zostaje {@code actor}.
+   * Zakłada organizację; jej właścicielem i pierwszym zarządcą zostaje {@code actor}.
    *
    * @param slug slug organizacji (2–16 liter lub cyfr)
    * @param name nazwa wyświetlana
@@ -59,8 +62,12 @@ public class OrganizationService {
     if (organizations.existsBySlug(normalized)) {
       throw new RuleViolationException("Slug „%s” jest już zajęty.".formatted(slug));
     }
-    return organizations.save(
-        new Organization(normalized, requireName(name), actor, clock.instant()));
+    Organization organization =
+        organizations.save(new Organization(normalized, requireName(name), actor, clock.instant()));
+    if (actor != null) {
+      memberships.save(new Membership(organization, actor, MemberRole.MANAGER, clock.instant()));
+    }
+    return organization;
   }
 
   /**

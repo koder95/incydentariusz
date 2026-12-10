@@ -1,6 +1,8 @@
 package pl.koder95.incydentariusz;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -20,7 +23,10 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -46,7 +52,17 @@ class PagesIT {
   static final String PHISHING = "INC-OR1-OPS-" + YEAR + "-0003";
   static final String DRAFT = "INC-ACME-WEB-" + YEAR + "-0043";
 
+  /** Konta z danych demonstracyjnych (hasło {@link #DEMO_PASSWORD}). */
+  static final String ANALYST = "analityk@incydentariusz.local";
+
+  static final String REPORTER = "zglaszajacy@incydentariusz.local";
+  static final String MANAGER = "zarzadca@incydentariusz.local";
+  static final String ADMIN = "informator@example.test";
+  static final String DEMO_PASSWORD = "demo-haslo-dev";
+
   @Autowired MockMvcTester mvc;
+
+  @MockitoBean JavaMailSender mailSender;
 
   static Stream<String> publicPages() {
     return Stream.of(
@@ -180,9 +196,70 @@ class PagesIT {
         .containsHeader("X-Content-Type-Options");
   }
 
+  @Test
+  void registrationNeedsConfirmedAddress() {
+    String email = "nowa.osoba@example.test";
+    assertThat(
+            mvc.post()
+                .uri("/register")
+                .with(csrf())
+                .param("displayName", "Nowa Osoba")
+                .param("email", email)
+                .param("password", "haslo-nowej-osoby"))
+        .hasRedirectedUrl("/register?sent=1");
+    assertThat(mvc.get().uri("/register?sent=1")).bodyText().contains("Sprawdź skrzynkę");
+
+    ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
+    verify(mailSender, atLeastOnce()).send(mail.capture());
+    assertThat(mail.getValue().getTo()).containsExactly(email);
+    String link =
+        mail.getValue()
+            .getText()
+            .lines()
+            .filter(l -> l.contains("token="))
+            .findFirst()
+            .orElseThrow()
+            .strip();
+    assertThat(link).startsWith("http://localhost:8080/register/confirm?token=");
+
+    assertThat(login(email, "haslo-nowej-osoby")).hasRedirectedUrl("/login?unconfirmed");
+    assertThat(login(email, "zle-haslo-osoby")).hasRedirectedUrl("/login?error");
+    assertThat(mvc.get().uri(link.substring("http://localhost:8080".length())))
+        .hasRedirectedUrl("/login?confirmed");
+    assertThat(login(email, "haslo-nowej-osoby")).hasRedirectedUrl("/");
+  }
+
+  @Test
+  void registrationRejectsWeakPasswordAndUnknownLinks() {
+    assertThat(
+            mvc.post()
+                .uri("/register")
+                .with(csrf())
+                .param("displayName", "Krótkie Hasło")
+                .param("email", "krotkie@example.test")
+                .param("password", "krotkie"))
+        .hasStatusOk()
+        .bodyText()
+        .contains("co najmniej 12 znaków", "value=\"krotkie@example.test\"");
+    assertThat(mvc.get().uri("/register/confirm?token=nieznany"))
+        .hasRedirectedUrl("/register")
+        .flash()
+        .containsKey("flashError");
+  }
+
+  @Test
+  void repeatedFailuresBlockLoginForAWhile() {
+    for (int i = 0; i < 5; i++) {
+      assertThat(login(ANALYST, "zle-haslo-" + i)).hasRedirectedUrl("/login?error");
+    }
+    assertThat(login(ANALYST, DEMO_PASSWORD)).hasRedirectedUrl("/login?blocked");
+    assertThat(mvc.get().uri("/login?blocked=1")).bodyText().contains("Za dużo nieudanych prób");
+  }
+
+  /** Analityk ACME: pełna obsługa incydentów ACME, nic poza nią. */
   @Nested
-  @WithMockUser(username = "analityk")
-  class SignedInUser {
+  @WithMockUser(username = ANALYST)
+  class AcmeAnalyst {
 
     @ParameterizedTest
     @ValueSource(
@@ -191,15 +268,23 @@ class PagesIT {
           "/incidents/new",
           "/account/notifications",
           "/account/subscriptions",
-          "/orgs/kdr/informants/new",
-          "/orgs/fbr/informants/new"
+          "/orgs/acme/members",
+          "/orgs/kdr/informants/new"
         })
     void accountPagesRender(String url) {
       assertThat(mvc.get().uri(url))
           .hasStatusOk()
           .bodyText()
-          .contains("Wyloguj", "Subskrypcje")
+          .contains("Wyloguj", "Subskrypcje", "Anna Analityk")
           .doesNotContain("Załóż konto</a>", "{{");
+    }
+
+    @Test
+    void reportFormOffersOnlyOwnOrganization() {
+      assertThat(mvc.get().uri("/incidents/new"))
+          .bodyText()
+          .contains("value=\"acme/web\"")
+          .doesNotContain("value=\"or1/ops\"", "value=\"kdr/sec\"");
     }
 
     @Test
@@ -215,11 +300,12 @@ class PagesIT {
     }
 
     @Test
-    void draftIsVisibleWithPublishAction() {
+    void draftIsVisibleWithPublishActionAndOnOrganizationPage() {
       assertThat(mvc.get().uri("/incidents/" + DRAFT))
           .hasStatusOk()
           .bodyText()
           .contains("Szkic", "Usuń szkic", "<option value=\"PUBLISHED\">Opublikowany</option>");
+      assertThat(mvc.get().uri("/orgs/acme")).bodyText().contains("Szkice", DRAFT);
     }
 
     @Test
@@ -251,7 +337,9 @@ class PagesIT {
               "Nieudana próba logowania &lt;b&gt;siłowego&lt;/b&gt;",
               "<h3>Przebieg</h3>",
               "&lt;script&gt;alert(1)&lt;/script&gt;",
-              "Szkic")
+              "Szkic",
+              "Zgłosił",
+              "Anna Analityk")
           .doesNotContain("<script>alert(1)</script>");
 
       assertThat(
@@ -274,14 +362,15 @@ class PagesIT {
 
       assertThat(mvc.get().uri(location).with(user("anonim").roles()))
           .bodyText()
-          .contains("Atak siłowy na konto serwisowe", "Rozwiązany");
+          .contains("Atak siłowy na konto serwisowe", "Rozwiązany")
+          .doesNotContain("Zmień status", "/edit\"");
     }
 
     @Test
     void invalidTransitionShowsErrorMessage() {
       MvcTestResult result =
           mvc.post()
-              .uri("/incidents/" + PHISHING + "/status")
+              .uri("/incidents/" + LOG4SHELL + "/status")
               .with(csrf())
               .param("status", "DRAFT")
               .exchange();
@@ -322,7 +411,104 @@ class PagesIT {
     }
 
     @Test
+    void otherOrganizationsAreOffLimits() {
+      assertThat(mvc.get().uri("/incidents/" + PHISHING))
+          .hasStatusOk()
+          .bodyText()
+          .doesNotContain("Zmień status", "/edit\"");
+      assertThat(mvc.get().uri("/incidents/" + PHISHING + "/edit")).hasStatus(403);
+      assertThat(
+              mvc.post()
+                  .uri("/incidents/" + PHISHING + "/status")
+                  .with(csrf())
+                  .param("status", "RESOLVED"))
+          .hasStatus(403);
+      assertThat(
+              mvc.post()
+                  .uri("/incidents")
+                  .with(csrf())
+                  .params(
+                      form(
+                          Map.of(
+                              "target", "or1/ops",
+                              "title", "Obcy incydent",
+                              "severity", "LOW",
+                              "detectedAt", YEAR + "-01-01T00:00"))))
+          .hasStatus(403);
+      assertThat(
+              mvc.post()
+                  .uri("/orgs/acme/groups")
+                  .with(csrf())
+                  .param("slug", "x1")
+                  .param("name", "X"))
+          .hasStatus(403);
+      assertThat(mvc.get().uri("/orgs/or1/members")).hasStatus(403);
+    }
+
+    @Test
+    void teamIsVisibleButOnlyManagersChangeIt() {
+      assertThat(mvc.get().uri("/orgs/acme/members"))
+          .bodyText()
+          .contains("Anna Analityk", "Analityk")
+          .doesNotContain("Dodaj do zespołu", ANALYST);
+      assertThat(mvc.get().uri("/orgs/acme/groups"))
+          .bodyText()
+          .doesNotContain("Nowa grupa</button>");
+    }
+
+    @Test
+    void adminIsForbiddenForNonAdmin() {
+      assertThat(mvc.get().uri("/admin")).hasStatus(403);
+    }
+  }
+
+  /** Zgłaszający OR1: tworzy i poprawia własne szkice, ale ich nie publikuje. */
+  @Nested
+  @WithMockUser(username = REPORTER)
+  class Or1Reporter {
+
+    @Test
+    void reportsAndEditsOwnDraftButCannotPublish() {
+      MvcTestResult created =
+          mvc.post()
+              .uri("/incidents")
+              .with(csrf())
+              .params(
+                  form(
+                      Map.of(
+                          "target", "or1/ops",
+                          "title", "Zgubiony laptop z dostępem do portalu",
+                          "severity", "MEDIUM",
+                          "detectedAt", YEAR + "-12-08T10:00")))
+              .exchange();
+      String location = created.getResponse().getRedirectedUrl();
+      assertThat(location).startsWith("/incidents/INC-OR1-OPS-" + YEAR + "-");
+
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("Edytuj", "Usuń szkic", "Zenon Zgłaszający")
+          .doesNotContain("Zmień status");
+      assertThat(mvc.get().uri(location + "/edit")).hasStatusOk();
+      assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "PUBLISHED"))
+          .hasStatus(403);
+      assertThat(mvc.post().uri(location + "/delete").with(csrf())).hasRedirectedUrl("/incidents");
+    }
+
+    @Test
+    void cannotSeeOtherOrganizationsDraftsNorEditPublished() {
+      assertThat(mvc.get().uri("/incidents/" + DRAFT)).hasStatus(404);
+      assertThat(mvc.get().uri("/incidents/" + PHISHING + "/edit")).hasStatus(403);
+    }
+  }
+
+  /** Zarządca MEDX: grupy i zespół organizacji. */
+  @Nested
+  @WithMockUser(username = MANAGER)
+  class MedxManager {
+
+    @Test
     void groupCanBeCreatedButNotWithReservedFormat() {
+      assertThat(mvc.get().uri("/orgs/medx/groups")).bodyText().contains("Nowa grupa</button>");
       assertThat(
               mvc.post()
                   .uri("/orgs/medx/groups")
@@ -343,13 +529,45 @@ class PagesIT {
     }
 
     @Test
-    void adminIsForbiddenForNonAdmin() {
-      assertThat(mvc.get().uri("/admin")).hasStatus(403);
+    void managesTeam() {
+      assertThat(
+              mvc.post()
+                  .uri("/orgs/medx/members")
+                  .with(csrf())
+                  .param("email", "Analityk@Incydentariusz.local")
+                  .param("role", "ANALYST"))
+          .hasRedirectedUrl("/orgs/medx/members");
+      assertThat(mvc.get().uri("/orgs/medx/members"))
+          .bodyText()
+          .contains("Dodaj do zespołu", "Anna Analityk", ANALYST);
+      assertThat(
+              mvc.post()
+                  .uri("/orgs/medx/members")
+                  .with(csrf())
+                  .param("email", "nikt@example.test")
+                  .param("role", "REPORTER"))
+          .flash()
+          .containsKey("flashError");
+    }
+  }
+
+  /** Konto bez zespołu: czyta, subskrybuje, ale nie zgłasza. */
+  @Nested
+  @WithMockUser(username = "czytelnik@example.test")
+  class Reader {
+
+    @Test
+    void reportFormExplainsTeamMembership() {
+      assertThat(mvc.get().uri("/incidents/new"))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Nie należysz do zespołu żadnej organizacji")
+          .doesNotContain("Zapisz szkic");
     }
   }
 
   @Nested
-  @WithMockUser(username = "admin", roles = "ADMIN")
+  @WithMockUser(username = ADMIN, roles = "ADMIN")
   class Admin {
 
     @ParameterizedTest
@@ -362,11 +580,19 @@ class PagesIT {
     }
 
     @Test
-    void moderationListsDraftsAndReservedSlugsComeFromDatabase() {
-      assertThat(mvc.get().uri("/admin")).bodyText().contains(DRAFT);
+    void moderationListsDraftsUsersAndReservedSlugsFromDatabase() {
+      assertThat(mvc.get().uri("/admin"))
+          .bodyText()
+          .contains(DRAFT, "Anna Analityk", "Właściciel serwisu", "Administrator");
       assertThat(mvc.get().uri("/admin/reserved-slugs"))
           .bodyText()
           .contains("ACME", "KDR", "Właściciel serwisu");
+    }
+
+    @Test
+    void administratorManagesEveryOrganization() {
+      assertThat(mvc.get().uri("/orgs/or1/members")).hasStatusOk().bodyText().contains("Dodaj");
+      assertThat(mvc.get().uri("/incidents/" + PHISHING + "/edit")).hasStatusOk();
     }
   }
 

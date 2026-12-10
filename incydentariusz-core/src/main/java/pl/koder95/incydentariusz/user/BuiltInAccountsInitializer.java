@@ -1,6 +1,5 @@
 package pl.koder95.incydentariusz.user;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
 import org.slf4j.Logger;
@@ -24,16 +23,12 @@ import pl.koder95.incydentariusz.common.IncydentariuszProperties;
  * </ul>
  *
  * <p>Hasło z {@code incydentariusz.admin-password} dostaje tylko jedno z nich: główny informator, a
- * gdy go nie wskazano (centrala), właściciel serwisu.
+ * gdy go nie wskazano (centrala), właściciel serwisu. Adresy kont wbudowanych są od razu
+ * potwierdzone.
  */
 @Component
 @Order(0)
 class BuiltInAccountsInitializer implements ApplicationRunner {
-
-  static final int MIN_PASSWORD_LENGTH = 12;
-
-  /** Ograniczenie algorytmu bcrypt. */
-  static final int MAX_PASSWORD_BYTES = 72;
 
   private static final Logger log = LoggerFactory.getLogger(BuiltInAccountsInitializer.class);
 
@@ -69,6 +64,7 @@ class BuiltInAccountsInitializer implements ApplicationRunner {
         .orElseGet(() -> {
           AppUser owner = findOrCreate(AppUser.SERVICE_OWNER_EMAIL, "Właściciel serwisu");
           owner.makeServiceOwner();
+          owner.verifyEmail(clock.instant());
           log.info("Założono konto właściciela serwisu.");
           return users.save(owner);
         });
@@ -77,6 +73,7 @@ class BuiltInAccountsInitializer implements ApplicationRunner {
   private AppUser ensureMainInformant(String email) {
     AppUser informant = findOrCreate(email.strip().toLowerCase(Locale.ROOT), "Główny informator");
     informant.makeAdministrator();
+    informant.verifyEmail(clock.instant());
     return users.save(informant);
   }
 
@@ -89,11 +86,9 @@ class BuiltInAccountsInitializer implements ApplicationRunner {
       }
       return;
     }
-    if (password.length() < MIN_PASSWORD_LENGTH
-        || password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+    if (!PasswordRules.isAcceptable(password)) {
       throw new IllegalStateException(
-          "INCYDENTARIUSZ_ADMIN_PASSWORD musi mieć co najmniej %d znaków i najwyżej %d bajty."
-              .formatted(MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES));
+          "INCYDENTARIUSZ_ADMIN_PASSWORD: " + PasswordRules.DESCRIPTION);
     }
     String current = administrator.getPasswordHash();
     if (current == null || !passwordEncoder.matches(password, current)) {

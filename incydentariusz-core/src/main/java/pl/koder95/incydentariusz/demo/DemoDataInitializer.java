@@ -14,6 +14,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
@@ -24,9 +25,12 @@ import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
+import pl.koder95.incydentariusz.organization.MemberRole;
+import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
+import pl.koder95.incydentariusz.user.Role;
 
 /**
  * Zakłada fikcyjne dane demonstracyjne przy pustej bazie, gdy {@code incydentariusz.demo-data} jest
@@ -41,11 +45,16 @@ class DemoDataInitializer implements ApplicationRunner {
 
   private static final Logger log = LoggerFactory.getLogger(DemoDataInitializer.class);
 
+  /** Hasło kont demonstracyjnych; dane demonstracyjne służą tylko do lokalnego rozwoju. */
+  static final String DEMO_PASSWORD = "demo-haslo-dev";
+
   private final OrganizationService organizations;
   private final IncidentService incidentService;
   private final IncidentRepository incidents;
   private final AppUserRepository users;
   private final JdbcClient jdbc;
+  private final MembershipService memberships;
+  private final PasswordEncoder passwordEncoder;
   private final IncydentariuszProperties properties;
   private final Clock clock;
 
@@ -55,6 +64,8 @@ class DemoDataInitializer implements ApplicationRunner {
       IncidentRepository incidents,
       AppUserRepository users,
       JdbcClient jdbc,
+      MembershipService memberships,
+      PasswordEncoder passwordEncoder,
       IncydentariuszProperties properties,
       Clock clock) {
     this.organizations = organizations;
@@ -62,6 +73,8 @@ class DemoDataInitializer implements ApplicationRunner {
     this.incidents = incidents;
     this.users = users;
     this.jdbc = jdbc;
+    this.memberships = memberships;
+    this.passwordEncoder = passwordEncoder;
     this.properties = properties;
     this.clock = clock;
   }
@@ -69,14 +82,32 @@ class DemoDataInitializer implements ApplicationRunner {
   @Override
   @Transactional
   public void run(ApplicationArguments args) {
-    if (incidents.count() > 0) {
+    if (incidents.count() == 0) {
+      AppUser owner = users.findByServiceOwnerTrue().orElse(null);
+      organizationsAndGroups(owner);
+      incidentsOfAcme(owner);
+      incidentsOfOthers(owner);
+      log.info("Założono dane demonstracyjne (incydentariusz.demo-data=true).");
+    }
+    team();
+  }
+
+  /** Konta zespołów organizacji (z hasłem {@link #DEMO_PASSWORD}) do sprawdzania uprawnień. */
+  private void team() {
+    member("analityk@incydentariusz.local", "Anna Analityk", "acme", MemberRole.ANALYST);
+    member("zglaszajacy@incydentariusz.local", "Zenon Zgłaszający", "or1", MemberRole.REPORTER);
+    member("zarzadca@incydentariusz.local", "Maria Zarządca", "medx", MemberRole.MANAGER);
+  }
+
+  private void member(String email, String name, String org, MemberRole role) {
+    if (users.findByEmail(email).isPresent()) {
       return;
     }
-    AppUser owner = users.findByServiceOwnerTrue().orElse(null);
-    organizationsAndGroups(owner);
-    incidentsOfAcme(owner);
-    incidentsOfOthers(owner);
-    log.info("Założono dane demonstracyjne (incydentariusz.demo-data=true).");
+    AppUser user = new AppUser(email, name, Role.READER, clock.instant());
+    user.changePasswordHash(passwordEncoder.encode(DEMO_PASSWORD));
+    user.verifyEmail(clock.instant());
+    users.save(user);
+    memberships.add(org, email, role);
   }
 
   private void organizationsAndGroups(AppUser owner) {

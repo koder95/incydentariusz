@@ -1,0 +1,96 @@
+package pl.koder95.incydentariusz.access;
+
+import java.util.Objects;
+import java.util.Optional;
+import org.springframework.stereotype.Component;
+import pl.koder95.incydentariusz.common.ForbiddenException;
+import pl.koder95.incydentariusz.incident.Incident;
+import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.organization.MemberRole;
+import pl.koder95.incydentariusz.organization.MembershipService;
+import pl.koder95.incydentariusz.organization.Organization;
+import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.user.Role;
+
+/**
+ * Kto co może zrobić z organizacjami i incydentami. Administrator instancji może wszystko; inni
+ * działają w organizacjach, do których należą, zgodnie ze swoją rolą. {@code null} oznacza
+ * niezalogowanego.
+ */
+@Component
+public class AccessPolicy {
+
+  private final MembershipService memberships;
+
+  AccessPolicy(MembershipService memberships) {
+    this.memberships = memberships;
+  }
+
+  /** Administrator instancji. */
+  public boolean isAdmin(AppUser user) {
+    return user != null && user.isEnabled() && user.getRole() == Role.ADMIN;
+  }
+
+  /** Czy konto należy do organizacji (dowolna rola) albo jest administratorem. */
+  public boolean isMember(AppUser user, Organization organization) {
+    return has(user, organization, MemberRole.REPORTER);
+  }
+
+  /** Zgłaszanie incydentów w organizacji. */
+  public boolean canReport(AppUser user, Organization organization) {
+    return has(user, organization, MemberRole.REPORTER);
+  }
+
+  /** Grupy, projekty i członkowie organizacji. */
+  public boolean canManage(AppUser user, Organization organization) {
+    return has(user, organization, MemberRole.MANAGER);
+  }
+
+  /** Szkice widzą członkowie organizacji; opublikowane incydenty są publiczne. */
+  public boolean canView(AppUser user, Incident incident) {
+    return incident.getStatus() != IncidentStatus.DRAFT
+        || isMember(user, incident.getOwnerOrganization());
+  }
+
+  /** Edycja: analityk organizacji albo autor własnego szkicu. */
+  public boolean canEdit(AppUser user, Incident incident) {
+    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST)
+        || isOwnDraft(user, incident);
+  }
+
+  /** Publikacja i zmiany statusu: analityk organizacji. */
+  public boolean canChangeStatus(AppUser user, Incident incident) {
+    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
+  }
+
+  /** Usunięcie szkicu: analityk organizacji albo autor szkicu. */
+  public boolean canDeleteDraft(AppUser user, Incident incident) {
+    return incident.getStatus() == IncidentStatus.DRAFT && canEdit(user, incident);
+  }
+
+  /** Rzuca {@link ForbiddenException}, gdy {@code allowed} jest fałszywe. */
+  public static void require(boolean allowed) {
+    if (!allowed) {
+      throw new ForbiddenException("Nie masz uprawnień do tej operacji.");
+    }
+  }
+
+  private boolean isOwnDraft(AppUser user, Incident incident) {
+    return incident.getStatus() == IncidentStatus.DRAFT
+        && user != null
+        && incident.getAuthor() != null
+        && Objects.equals(incident.getAuthor().getId(), user.getId())
+        && isMember(user, incident.getOwnerOrganization());
+  }
+
+  private boolean has(AppUser user, Organization organization, MemberRole needed) {
+    if (user == null || !user.isEnabled()) {
+      return false;
+    }
+    if (isAdmin(user)) {
+      return true;
+    }
+    Optional<MemberRole> role = memberships.roleOf(user, organization);
+    return role.isPresent() && role.get().includes(needed);
+  }
+}

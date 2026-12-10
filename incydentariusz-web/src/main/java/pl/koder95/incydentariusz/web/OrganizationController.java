@@ -1,7 +1,10 @@
 package pl.koder95.incydentariusz.web;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -10,47 +13,65 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.common.ForbiddenException;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatistics;
+import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
+import pl.koder95.incydentariusz.organization.MemberRole;
+import pl.koder95.incydentariusz.organization.Membership;
+import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.organization.SlugPolicy;
 import pl.koder95.incydentariusz.project.Project;
+import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.web.mock.MockData;
+import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
+import pl.koder95.incydentariusz.web.view.Views.Option;
 import pl.koder95.incydentariusz.web.view.Views.Org;
 import pl.koder95.incydentariusz.web.view.Views.Tab;
 
 /**
- * Organizacje (podmioty), ich grupy incydentów i projekty. Informatorzy i kreator ich rejestracji
- * korzystają jeszcze z danych przykładowych (kamień milowy 8).
+ * Organizacje (podmioty), ich grupy incydentów, projekty i zespoły. Informatorzy i kreator ich
+ * rejestracji korzystają jeszcze z danych przykładowych (kamień milowy 8).
  */
 @Controller
 class OrganizationController {
 
   private final OrganizationService organizations;
+  private final MembershipService memberships;
   private final IncidentService incidents;
   private final IncidentStatistics statistics;
   private final SlugPolicy slugPolicy;
+  private final AccessPolicy access;
+  private final CurrentAccount account;
   private final ViewMapper views;
   private final MockData data;
 
   OrganizationController(
       OrganizationService organizations,
+      MembershipService memberships,
       IncidentService incidents,
       IncidentStatistics statistics,
       SlugPolicy slugPolicy,
+      AccessPolicy access,
+      CurrentAccount account,
       ViewMapper views,
       MockData data) {
     this.organizations = organizations;
+    this.memberships = memberships;
     this.incidents = incidents;
     this.statistics = statistics;
     this.slugPolicy = slugPolicy;
+    this.access = access;
+    this.account = account;
     this.views = views;
     this.data = data;
   }
@@ -70,6 +91,15 @@ class OrganizationController {
     Map<Long, Long> perProject = statistics.perProject(organization);
     model.addAttribute("pageTitle", org.name());
     model.addAttribute("incidents", search(IncidentQuery.builder().organization(org.slug())));
+    model.addAttribute(
+        "drafts",
+        access.isMember(account.get(), organization)
+            ? search(
+                IncidentQuery.builder()
+                    .organization(org.slug())
+                    .includeDrafts(true)
+                    .status(IncidentStatus.DRAFT))
+            : List.of());
     model.addAttribute(
         "projects",
         organizations.projects(org.slug()).stream()
@@ -100,6 +130,7 @@ class OrganizationController {
       @RequestParam(required = false) String description,
       RedirectAttributes redirect) {
     Organization organization = organizations.get(slug);
+    AccessPolicy.require(access.canManage(account.get(), organization));
     try {
       IncidentGroup group =
           organizations.createGroup(organization.getSlug(), groupSlug, name, description);
@@ -120,6 +151,7 @@ class OrganizationController {
     model.addAttribute("pageTitle", g.name() + " · " + org.name());
     model.addAttribute("org", org);
     model.addAttribute("group", g);
+    model.addAttribute("canManage", access.canManage(account.get(), organization));
     model.addAttribute(
         "incidents", search(IncidentQuery.builder().organization(org.slug()).group(g.slug())));
     model.addAttribute("idPattern", "INC-" + org.code() + "-" + g.code() + "-YYYY-NNNN");
@@ -136,6 +168,7 @@ class OrganizationController {
   @PostMapping("/orgs/{slug}/groups/{group}/archive")
   String archiveGroup(
       @PathVariable String slug, @PathVariable String group, RedirectAttributes redirect) {
+    AccessPolicy.require(access.canManage(account.get(), organizations.get(slug)));
     IncidentGroup archived = organizations.archiveGroup(slug, group);
     redirect.addFlashAttribute(
         "flash",
@@ -144,6 +177,72 @@ class OrganizationController {
         + archived.getOrganization().getSlug()
         + "/groups/"
         + archived.getSlug();
+  }
+
+  @GetMapping("/orgs/{slug}/members")
+  String members(@PathVariable String slug, Model model) {
+    Organization organization = organizations.get(slug);
+    AppUser user = account.get();
+    if (!access.isMember(user, organization)) {
+      throw new ForbiddenException("Zespół widzą tylko członkowie organizacji.");
+    }
+    Org org = header(organization, model, "members");
+    boolean canManage = access.canManage(user, organization);
+    model.addAttribute("pageTitle", "Zespół · " + org.name());
+    model.addAttribute(
+        "members",
+        memberships.members(organization.getSlug()).stream()
+            .map(m -> member(m, user, canManage))
+            .toList());
+    model.addAttribute("roles", roleOptions(MemberRole.REPORTER));
+    return "orgs/members";
+  }
+
+  @PostMapping("/orgs/{slug}/members")
+  String addMember(
+      @PathVariable String slug,
+      @RequestParam(defaultValue = "") String email,
+      @RequestParam String role,
+      RedirectAttributes redirect) {
+    Organization organization = manageable(slug);
+    try {
+      Membership added = memberships.add(organization.getSlug(), email, memberRole(role));
+      redirect.addFlashAttribute(
+          "flash",
+          "%s: %s.".formatted(added.getUser().getDisplayName(), roleLabel(added.getRole())));
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/orgs/" + organization.getSlug() + "/members";
+  }
+
+  @PostMapping("/orgs/{slug}/members/{userId}/role")
+  String changeMemberRole(
+      @PathVariable String slug,
+      @PathVariable long userId,
+      @RequestParam String role,
+      RedirectAttributes redirect) {
+    Organization organization = manageable(slug);
+    try {
+      memberships.changeRole(organization.getSlug(), userId, memberRole(role));
+      redirect.addFlashAttribute("flash", "Zmieniono rolę.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/orgs/" + organization.getSlug() + "/members";
+  }
+
+  @PostMapping("/orgs/{slug}/members/{userId}/remove")
+  String removeMember(
+      @PathVariable String slug, @PathVariable long userId, RedirectAttributes redirect) {
+    Organization organization = manageable(slug);
+    try {
+      memberships.remove(organization.getSlug(), userId);
+      redirect.addFlashAttribute("flash", "Usunięto z zespołu.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/orgs/" + organization.getSlug() + "/members";
   }
 
   @GetMapping("/projects/{org}/{slug}")
@@ -185,19 +284,70 @@ class OrganizationController {
     return "orgs/informant-new";
   }
 
+  private Organization manageable(String slug) {
+    Organization organization = organizations.get(slug);
+    AccessPolicy.require(access.canManage(account.get(), organization));
+    return organization;
+  }
+
+  private Member member(Membership membership, AppUser viewer, boolean canManage) {
+    AppUser user = membership.getUser();
+    return new Member(
+        user.getId(),
+        user.getDisplayName(),
+        canManage ? user.getEmail() : null,
+        roleLabel(membership.getRole()),
+        canManage,
+        viewer != null && Objects.equals(viewer.getId(), user.getId()),
+        roleOptions(membership.getRole()));
+  }
+
+  private static List<Option> roleOptions(MemberRole selected) {
+    return Arrays.stream(MemberRole.values())
+        .map(r -> new Option(r.name(), roleLabel(r), r == selected))
+        .toList();
+  }
+
+  static String roleLabel(MemberRole role) {
+    return switch (role) {
+      case REPORTER -> "Zgłaszający";
+      case ANALYST -> "Analityk";
+      case MANAGER -> "Zarządca";
+    };
+  }
+
+  private static MemberRole memberRole(String value) {
+    try {
+      return MemberRole.valueOf(value);
+    } catch (IllegalArgumentException e) {
+      throw new DomainException("Nieznana rola: " + value);
+    }
+  }
+
   private Org header(Organization organization, Model model, String activeTab) {
     Org org = org(organization, statistics.perOrganization());
+    AppUser user = account.get();
     String base = "/orgs/" + org.slug();
     model.addAttribute("org", org);
-    model.addAttribute(
-        "tabs",
-        List.of(
-            new Tab("Przegląd", base, "overview".equals(activeTab), null),
-            new Tab(
-                "Grupy incydentów",
-                base + "/groups",
-                "groups".equals(activeTab),
-                organizations.groups(org.slug()).size())));
+    model.addAttribute("canManage", access.canManage(user, organization));
+    List<Tab> tabs =
+        new ArrayList<>(
+            List.of(
+                new Tab("Przegląd", base, "overview".equals(activeTab), null),
+                new Tab(
+                    "Grupy incydentów",
+                    base + "/groups",
+                    "groups".equals(activeTab),
+                    organizations.groups(org.slug()).size())));
+    if (access.isMember(user, organization)) {
+      tabs.add(
+          new Tab(
+              "Zespół",
+              base + "/members",
+              "members".equals(activeTab),
+              memberships.members(org.slug()).size()));
+    }
+    model.addAttribute("tabs", tabs);
     model.addAttribute(
         "breadcrumbs", List.of(new Crumb("Organizacje", "/orgs"), new Crumb(org.name(), null)));
     return org;
@@ -222,4 +372,18 @@ class OrganizationController {
         .map(views::summary)
         .getContent();
   }
+
+  /**
+   * Członek zespołu w widoku. Adres e-mail i przyciski zmian widzi tylko zarządca.
+   *
+   * @param self czy to konto oglądającego
+   */
+  record Member(
+      long id,
+      String name,
+      String email,
+      String role,
+      boolean editable,
+      boolean self,
+      List<Option> roles) {}
 }

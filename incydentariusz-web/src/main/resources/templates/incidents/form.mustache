@@ -2,9 +2,16 @@
 {{> partials/breadcrumbs}}
 <div class="mb-6">
   <h1>{{#editing}}Edycja incydentu{{/editing}}{{^editing}}Zgłoś incydent{{/editing}}</h1>
-  <p class="mt-1 muted">{{#editing}}Identyfikator, organizacja i grupa są niezmienne.{{/editing}}{{^editing}}Zgłoszenie zapisuje się jako szkic; po weryfikacji opublikuj je na stronie incydentu.{{/editing}}</p>
+  <p class="mt-1 muted">{{#editing}}Identyfikator, organizacja i grupa są niezmienne.{{/editing}}{{^editing}}Zgłoszenie zapisuje się jako szkic; analityk organizacji publikuje je po weryfikacji.{{/editing}}</p>
 </div>
 {{#formError}}<div class="alert-danger mb-6" role="alert">{{.}}</div>{{/formError}}
+{{#noTargets}}
+<div class="card py-10 text-center">
+  <p class="font-medium">Nie należysz do zespołu żadnej organizacji.</p>
+  <p class="mt-1 text-sm muted">Incydenty zgłaszają członkowie organizacji. Poproś jej zarządcę, aby dodał Cię do zespołu.</p>
+</div>
+{{/noTargets}}
+{{^noTargets}}
 
 <form method="post" action="/incidents{{#editing}}/{{idPreview}}{{/editing}}" class="grid gap-6 lg:grid-cols-3" data-incident-form>
   {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
@@ -108,4 +115,5 @@
     </div>
   </aside>
 </form>
+{{/noTargets}}
 {{> layout/footer}}

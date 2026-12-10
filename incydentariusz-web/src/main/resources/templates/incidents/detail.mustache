@@ -60,6 +60,7 @@
         <dt>Grupa</dt><dd><a href="/orgs/{{orgSlug}}/groups/{{groupSlug}}" class="link">{{groupName}}</a></dd>
         <dt>Kategorie</dt><dd class="flex flex-wrap gap-1">{{#categories}}<span class="chip-default">{{.}}</span>{{/categories}}</dd>
         <dt>Dotyczy</dt><dd><ul>{{#affected}}<li>{{.}}</li>{{/affected}}</ul></dd>
+        {{#authorName}}<dt>Zgłosił</dt><dd>{{.}}</dd>{{/authorName}}
       </dl>
       {{/incident}}
     </section>
