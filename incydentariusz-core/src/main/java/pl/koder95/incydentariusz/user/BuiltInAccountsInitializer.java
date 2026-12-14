@@ -59,15 +59,20 @@ class BuiltInAccountsInitializer implements ApplicationRunner {
   }
 
   private AppUser ensureServiceOwner() {
-    return users
-        .findByServiceOwnerTrue()
-        .orElseGet(() -> {
-          AppUser owner = findOrCreate(AppUser.SERVICE_OWNER_EMAIL, "Właściciel serwisu");
-          owner.makeServiceOwner();
-          owner.verifyEmail(clock.instant());
-          log.info("Założono konto właściciela serwisu.");
-          return users.save(owner);
-        });
+    AppUser owner =
+        users
+            .findByServiceOwnerTrue()
+            .orElseGet(() -> {
+              AppUser created = findOrCreate(AppUser.SERVICE_OWNER_EMAIL, "Właściciel serwisu");
+              created.makeServiceOwner();
+              log.info("Założono konto właściciela serwisu.");
+              return created;
+            });
+    // Adres jest stały i należy do właściciela; konta sprzed potwierdzania adresów też go dostają.
+    if (!owner.isEmailVerified()) {
+      owner.verifyEmail(clock.instant());
+    }
+    return users.save(owner);
   }
 
   private AppUser ensureMainInformant(String email) {

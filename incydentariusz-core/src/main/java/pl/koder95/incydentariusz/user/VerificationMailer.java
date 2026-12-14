@@ -47,7 +47,7 @@ class VerificationMailer {
 
         %s
 
-        Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość.
+        Jeśli to nie Ty zakładasz to konto, zignoruj tę wiadomość.
         """
             .formatted(request.displayName(), request.link()));
     try {

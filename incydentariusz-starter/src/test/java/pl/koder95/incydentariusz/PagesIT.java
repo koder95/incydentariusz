@@ -3,11 +3,15 @@ package pl.koder95.incydentariusz;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
+import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
+import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import java.time.Duration;
 import java.time.Year;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
@@ -25,10 +29,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -563,6 +571,71 @@ class PagesIT {
           .bodyText()
           .contains("Nie należysz do zespołu żadnej organizacji")
           .doesNotContain("Zapisz szkic");
+    }
+  }
+
+  /** Właściciel serwisu: bez klucza dostępu po samym haśle nie ma żadnych uprawnień. */
+  @Nested
+  class OwnerSecondFactor {
+
+    static final String OWNER = "kontakt@koder95.pl";
+
+    private RequestPostProcessor owner(String... factors) {
+      List<GrantedAuthority> authorities = new ArrayList<>();
+      authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+      for (String factor : factors) {
+        authorities.add(FactorGrantedAuthority.fromAuthority(factor));
+      }
+      return user(OWNER).authorities(authorities);
+    }
+
+    @Test
+    void passwordAloneLeadsToPasskeyStep() {
+      RequestPostProcessor halfway = owner(PASSWORD_AUTHORITY);
+      assertThat(mvc.get().uri("/admin").with(halfway))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .contains("/login");
+      assertThat(mvc.get().uri("/login").with(halfway)).hasRedirectedUrl("/login/passkey");
+      assertThat(mvc.get().uri("/login/passkey").with(halfway))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Dodaj klucz dostępu", OWNER, "/js/passkeys.js", "Anuluj i wyloguj");
+      assertThat(mvc.get().uri("/orgs/acme/members").with(halfway)).hasStatus(403);
+      assertThat(mvc.get().uri("/incidents/" + DRAFT).with(halfway)).hasStatus(404);
+    }
+
+    @Test
+    void firstPasskeyCanBeRegisteredAfterPassword() {
+      assertThat(
+              mvc.post()
+                  .uri("/webauthn/register/options")
+                  .with(owner(PASSWORD_AUTHORITY))
+                  .with(csrf()))
+          .hasStatusOk()
+          .bodyText()
+          .contains("\"challenge\"", "\"rp\"", "Incydentariusz");
+    }
+
+    @Test
+    void bothFactorsGiveFullAccess() {
+      RequestPostProcessor full = owner(PASSWORD_AUTHORITY, WEBAUTHN_AUTHORITY);
+      assertThat(mvc.get().uri("/admin").with(full)).hasStatusOk();
+      assertThat(mvc.get().uri("/orgs/acme/members").with(full)).hasStatusOk();
+      assertThat(mvc.get().uri("/login/passkey").with(full)).hasRedirectedUrl("/");
+    }
+
+    @Test
+    void otherAdministratorsNeedOnlyPassword() {
+      assertThat(
+              mvc.get()
+                  .uri("/admin")
+                  .with(
+                      user(ADMIN)
+                          .authorities(
+                              new SimpleGrantedAuthority("ROLE_ADMIN"),
+                              FactorGrantedAuthority.fromAuthority(PASSWORD_AUTHORITY))))
+          .hasStatusOk();
     }
   }
 

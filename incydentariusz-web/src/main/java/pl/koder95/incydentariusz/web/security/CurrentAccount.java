@@ -1,14 +1,17 @@
 package pl.koder95.incydentariusz.web.security;
 
 import java.util.Locale;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 
-/** Konto zalogowanego użytkownika z bazy; {@code null} dla niezalogowanych. */
+/**
+ * Konto zalogowanego użytkownika z bazy; {@code null} dla niezalogowanych i dla właściciela
+ * serwisu, który nie potwierdził jeszcze logowania kluczem dostępu (do tego czasu nie ma żadnych
+ * uprawnień).
+ */
 @Component
 public class CurrentAccount {
 
@@ -25,7 +28,7 @@ public class CurrentAccount {
 
   /** Konto dla podanego uwierzytelnienia albo {@code null}. */
   public AppUser of(Authentication auth) {
-    if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+    if (!SecondFactor.isSignedIn(auth) || !SecondFactor.isComplete(auth)) {
       return null;
     }
     return users.findByEmail(auth.getName().toLowerCase(Locale.ROOT)).orElse(null);

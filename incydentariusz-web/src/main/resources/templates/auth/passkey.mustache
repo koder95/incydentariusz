@@ -1,0 +1,30 @@
+{{> layout/header}}
+<div class="mx-auto w-full max-w-sm py-6 sm:py-12" data-passkey data-csrf-header="{{#csrf}}{{headerName}}{{/csrf}}" data-csrf-token="{{#csrf}}{{token}}{{/csrf}}">
+  <div class="mb-6 text-center">
+    <img src="/img/logo.svg" alt="" class="mx-auto size-12">
+    <h1 class="mt-4">{{pageTitle}}</h1>
+    <p class="mt-1 text-sm muted">Konto <strong>{{accountEmail}}</strong> wymaga drugiego składnika logowania.</p>
+  </div>
+  <div class="card grid gap-4">
+    {{#registered}}
+    <p class="text-sm">Hasło jest poprawne. Potwierdź logowanie kluczem dostępu (klucz sprzętowy, Windows Hello, Touch ID lub telefon).</p>
+    <button type="button" class="btn-primary w-full" data-passkey-authenticate>Potwierdź kluczem dostępu</button>
+    {{/registered}}
+    {{^registered}}
+    <p class="text-sm">To konto nie ma jeszcze klucza dostępu. Dodaj go teraz: od następnego logowania będzie wymagany razem z hasłem.</p>
+    <div class="field">
+      <label for="passkey-label" class="label">Nazwa klucza</label>
+      <input id="passkey-label" class="input" maxlength="100" value="Klucz główny" required data-passkey-label>
+      <p class="hint">Pozwala rozpoznać klucz, np. „YubiKey” albo „Laptop”.</p>
+    </div>
+    <button type="button" class="btn-primary w-full" data-passkey-register>Dodaj klucz dostępu</button>
+    {{/registered}}
+    <p class="hidden alert-danger" role="alert" data-passkey-error></p>
+  </div>
+  <form method="post" action="/logout" class="mt-4 text-center">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <button type="submit" class="link text-sm">Anuluj i wyloguj</button>
+  </form>
+</div>
+<script src="/js/passkeys.js" defer></script>
+{{> layout/footer}}

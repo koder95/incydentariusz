@@ -2,36 +2,53 @@ package pl.koder95.incydentariusz.web.security;
 
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
+import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URI;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.config.annotation.authorization.EnableMultiFactorAuthentication;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 
 /**
  * Bezpieczeństwo warstwy web. Strony do przeglądania rejestru są publiczne; konto jest potrzebne do
  * zgłaszania, edycji i ustawień konta; panel administracyjny wymaga roli ADMIN. Uprawnienia w
- * organizacjach sprawdzają kontrolery przez {@code AccessPolicy}.
+ * organizacjach sprawdzają kontrolery przez {@code AccessPolicy}. Właściciel serwisu loguje się
+ * hasłem i kluczem dostępu (WebAuthn), patrz {@link SecondFactor}.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableMultiFactorAuthentication(authorities = {PASSWORD_AUTHORITY, WEBAUTHN_AUTHORITY})
 public class WebSecurityConfiguration {
 
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity http, AbuseProtection protection)
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity http,
+      AbuseProtection protection,
+      Passkeys passkeys,
+      IncydentariuszProperties properties)
       throws Exception {
+    URI site = URI.create(properties.baseUrl());
     http.authorizeHttpRequests(auth ->
             auth.requestMatchers("/css/**", "/js/**", "/img/**", "/favicon.ico", "/error")
                 .permitAll()
@@ -58,6 +75,11 @@ public class WebSecurityConfiguration {
                 .permitAll()
                 .requestMatchers(POST, "/register")
                 .permitAll()
+                // Krok klucza dostępu: wystarczy hasło, bo tu dodaje się drugi składnik.
+                .requestMatchers(GET, "/login/passkey")
+                .access(AuthenticatedAuthorizationManager.authenticated())
+                .requestMatchers(POST, "/webauthn/register")
+                .access(firstPasskeyOrSecondFactor(passkeys))
                 .anyRequest()
                 .authenticated())
         .addFilterBefore(
@@ -67,6 +89,12 @@ public class WebSecurityConfiguration {
                 .successHandler(successHandler(protection))
                 .failureHandler(failureHandler(protection))
                 .permitAll())
+        .webAuthn(webAuthn ->
+            webAuthn
+                .rpName("Incydentariusz")
+                .rpId(site.getHost())
+                .allowedOrigins(origin(site))
+                .disableDefaultRegistrationPage(true))
         .logout(logout -> logout.logoutSuccessUrl("/?logout").permitAll())
         .headers(headers ->
             headers
@@ -80,12 +108,40 @@ public class WebSecurityConfiguration {
     return http.build();
   }
 
-  /** Udane logowanie zeruje licznik nieudanych prób konta. */
+  /**
+   * Pierwszy klucz dostępu można dodać po samym haśle. Kolejne, gdy klucz już istnieje, dopiero po
+   * potwierdzeniu istniejącym kluczem, żeby samo hasło nie wystarczyło do przejęcia konta.
+   */
+  private static AuthorizationManager<RequestAuthorizationContext> firstPasskeyOrSecondFactor(
+      Passkeys passkeys) {
+    return (authentication, context) -> {
+      Authentication auth = authentication.get();
+      boolean allowed =
+          SecondFactor.isSignedIn(auth)
+              && (SecondFactor.isComplete(auth) || passkeys.count(auth.getName()) == 0);
+      return new AuthorizationDecision(allowed);
+    };
+  }
+
+  /** Źródło (schemat, host, port) adresu serwisu, z którego przeglądarka wysyła klucze. */
+  private static String origin(URI site) {
+    String port = site.getPort() == -1 ? "" : ":" + site.getPort();
+    return site.getScheme() + "://" + site.getHost() + port;
+  }
+
+  /**
+   * Udane logowanie zeruje licznik nieudanych prób konta. Właściciel serwisu po haśle przechodzi do
+   * kroku klucza dostępu.
+   */
   private static AuthenticationSuccessHandler successHandler(AbuseProtection protection) {
     SavedRequestAwareAuthenticationSuccessHandler target =
         new SavedRequestAwareAuthenticationSuccessHandler();
     return (request, response, authentication) -> {
       protection.loginSucceeded(request);
+      if (SecondFactor.awaitsPasskey(authentication)) {
+        response.sendRedirect(request.getContextPath() + "/login/passkey");
+        return;
+      }
       target.onAuthenticationSuccess(request, response, authentication);
     };
   }

@@ -49,6 +49,8 @@ Dane demonstracyjne (profil `dev`) zakładają też zespoły organizacji, wszyst
 
 Nowe konta zakłada się na `/register`; link aktywacyjny trafia do Mailpit (http://localhost:8025).
 
+Konto właściciela serwisu (`kontakt@koder95.pl`) loguje się hasłem i kluczem dostępu (WebAuthn: klucz sprzętowy, Windows Hello, Touch ID, telefon). Przy pierwszym logowaniu hasłem serwis prosi o dodanie klucza; od tej pory bez niego konto nie ma żadnych uprawnień. Klucze są związane z domeną z `INCYDENTARIUSZ_BASE_URL`, więc ten adres musi się zgadzać z adresem, pod którym otwierany jest serwis.
+
 ## Build i testy
 
 ```bash

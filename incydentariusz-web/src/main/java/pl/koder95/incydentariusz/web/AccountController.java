@@ -2,6 +2,7 @@ package pl.koder95.incydentariusz.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import pl.koder95.incydentariusz.user.PasswordRules;
 import pl.koder95.incydentariusz.user.RegistrationService;
 import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.AbuseProtection;
+import pl.koder95.incydentariusz.web.security.SecondFactor;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Option;
 import pl.koder95.incydentariusz.web.view.Views.Tab;
@@ -48,7 +50,11 @@ class AccountController {
       @RequestParam(required = false) String blocked,
       @RequestParam(required = false) String unconfirmed,
       @RequestParam(required = false) String confirmed,
+      Authentication auth,
       Model model) {
+    if (SecondFactor.awaitsPasskey(auth)) {
+      return "redirect:/login/passkey";
+    }
     model.addAttribute("pageTitle", "Logowanie");
     model.addAttribute("loginError", error != null);
     model.addAttribute("loggedOut", logout != null);
