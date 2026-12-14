@@ -419,6 +419,75 @@ class PagesIT {
     }
 
     @Test
+    void hiddenDetailsAreVisibleOnlyToTeam() {
+      MvcTestResult created =
+          mvc.post()
+              .uri("/incidents")
+              .with(csrf())
+              .params(
+                  form(
+                      Map.of(
+                          "target", "acme/web",
+                          "title", "Wyciek kluczy w repozytorium",
+                          "summary", "Jawne podsumowanie wycieku.",
+                          "description", "Klucz zaszyfrowanyklucz42 trafił do historii.",
+                          "impact", "Dostęp do kopii zapasowych.",
+                          "severity", "HIGH",
+                          "detectedAt", YEAR + "-12-09T09:30",
+                          "hideDetails", "true")))
+              .exchange();
+      String location = created.getResponse().getRedirectedUrl();
+      assertThat(location).startsWith("/incidents/INC-ACME-WEB-" + YEAR + "-");
+      assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "PUBLISHED"))
+          .hasStatus3xxRedirection();
+
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("zaszyfrowanyklucz42", "Dostęp do kopii", "Szczegóły ukryte publicznie");
+      assertThat(mvc.get().uri(location + "/edit"))
+          .bodyText()
+          .contains("name=\"hideDetails\" value=\"true\" checked");
+
+      var outsider = user("ktos@example.test").roles();
+      assertThat(mvc.get().uri(location).with(outsider))
+          .hasStatusOk()
+          .bodyText()
+          .contains(
+              "Wyciek kluczy w repozytorium", "Jawne podsumowanie wycieku.", "Szczegóły ukryte.")
+          .doesNotContain("zaszyfrowanyklucz42", "Dostęp do kopii", "Diagnoza", "Oś czasu");
+      assertThat(mvc.get().uri(location + "/vulnerabilities").with(outsider))
+          .bodyText()
+          .doesNotContain("Podepnij CVE / CWE");
+      assertThat(mvc.get().uri(location + "/remediation").with(outsider))
+          .bodyText()
+          .doesNotContain("Szkic raportu");
+      assertThat(mvc.get().uri("/incidents?q=zaszyfrowanyklucz42").with(outsider))
+          .bodyText()
+          .doesNotContain("Wyciek kluczy w repozytorium");
+      assertThat(mvc.get().uri("/incidents?q=wycieku").with(outsider))
+          .bodyText()
+          .contains("Wyciek kluczy w repozytorium");
+
+      assertThat(
+              mvc.post()
+                  .uri(location)
+                  .with(csrf())
+                  .params(
+                      form(
+                          Map.of(
+                              "title", "Wyciek kluczy w repozytorium",
+                              "summary", "Jawne podsumowanie wycieku.",
+                              "description", "Klucz zaszyfrowanyklucz42 trafił do historii.",
+                              "severity", "HIGH",
+                              "detectedAt", YEAR + "-12-09T09:30"))))
+          .hasRedirectedUrl(location);
+      assertThat(mvc.get().uri(location).with(outsider))
+          .bodyText()
+          .contains("zaszyfrowanyklucz42")
+          .doesNotContain("Szczegóły ukryte");
+    }
+
+    @Test
     void otherOrganizationsAreOffLimits() {
       assertThat(mvc.get().uri("/incidents/" + PHISHING))
           .hasStatusOk()

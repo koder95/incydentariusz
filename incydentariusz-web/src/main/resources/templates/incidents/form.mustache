@@ -109,6 +109,15 @@
         {{/categories}}
       </ul>
     </fieldset>
+    <fieldset class="card">
+      <legend class="sr-only">Widoczność</legend>
+      <h2 class="mb-3">Widoczność</h2>
+      <label class="flex items-start gap-2 text-sm">
+        <input type="checkbox" class="checkbox mt-0.5" name="hideDetails" value="true"{{#form.hideDetails}} checked{{/form.hideDetails}}>
+        <span>Ukryj szczegóły przed osobami spoza organizacji
+          <span class="hint block">Publiczne zostaną identyfikator, tytuł, ważność, status, kategorie i podsumowanie. Opis, diagnozę, oś czasu, IoC, CVE/CWE i raport naprawczy zobaczy tylko zespół.</span></span>
+      </label>
+    </fieldset>
     <div class="card sticky top-20 grid gap-2">
       <button type="submit" class="btn-primary w-full">{{#editing}}Zapisz zmiany{{/editing}}{{^editing}}Zapisz szkic{{/editing}}</button>
       <a href="{{#editing}}/incidents/{{idPreview}}{{/editing}}{{^editing}}/incidents{{/editing}}" class="btn-light w-full">Anuluj</a>

@@ -52,6 +52,15 @@ public class AccessPolicy {
         || isMember(user, incident.getOwnerOrganization());
   }
 
+  /**
+   * Szczegóły incydentu (opis, diagnoza, oś czasu, IoC, CVE/CWE, raport naprawczy). Gdy organizacja
+   * je ukryła, widzą je tylko jej członkowie.
+   */
+  public boolean canSeeDetails(AppUser user, Incident incident) {
+    return canView(user, incident)
+        && (!incident.isDetailsHidden() || isMember(user, incident.getOwnerOrganization()));
+  }
+
   /** Edycja: analityk organizacji albo autor własnego szkicu. */
   public boolean canEdit(AppUser user, Incident incident) {
     return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST)

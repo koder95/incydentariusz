@@ -48,4 +48,10 @@
 </div>
 {{/showActions}}
 {{/i}}
+{{#detailsWithheld}}
+<div class="alert-warning mb-6" role="note"><span><strong>Szczegóły ukryte.</strong> Organizacja udostępnia publicznie tylko identyfikator, tytuł, ważność, status, kategorie i podsumowanie tego incydentu.</span></div>
+{{/detailsWithheld}}
+{{#detailsHiddenPublicly}}
+<div class="alert-primary mb-6" role="note"><span><strong>Szczegóły ukryte publicznie.</strong> Opis, diagnozę, oś czasu, IoC, CVE/CWE i raport naprawczy widzą tylko członkowie organizacji.</span></div>
+{{/detailsHiddenPublicly}}
 {{> partials/tabs}}

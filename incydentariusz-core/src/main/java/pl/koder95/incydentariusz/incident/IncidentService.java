@@ -124,6 +124,22 @@ public class IncidentService {
   }
 
   /**
+   * Ukrywa albo odsłania szczegóły incydentu przed osobami spoza organizacji.
+   *
+   * @param id identyfikator incydentu
+   * @param hidden czy ukryć szczegóły
+   * @return zmieniony incydent
+   */
+  public Incident hideDetails(IncidentId id, boolean hidden) {
+    Incident incident = get(id);
+    if (incident.isDetailsHidden() != hidden) {
+      incident.hideDetails(hidden);
+      incident.touch(clock.instant());
+    }
+    return incident;
+  }
+
+  /**
    * Usuwa szkic. Opublikowanych incydentów się nie usuwa, można je najwyżej odrzucić.
    *
    * @param id identyfikator szkicu
@@ -194,6 +210,10 @@ public class IncidentService {
             """
             select id from incident
             where search_vector @@ websearch_to_tsquery('simple', :text)
+              -- Ukryte szczegóły nie mogą wyciekać przez wyniki: tylko tytuł i podsumowanie.
+              and (not details_hidden
+                or to_tsvector('simple', title || ' ' || coalesce(summary, ''))
+                  @@ websearch_to_tsquery('simple', :text))
             order by ts_rank(search_vector, websearch_to_tsquery('simple', :text)) desc
             limit :limit
             """)

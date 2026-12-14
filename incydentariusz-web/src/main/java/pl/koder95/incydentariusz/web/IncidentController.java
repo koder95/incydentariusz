@@ -202,6 +202,7 @@ class IncidentController {
     try {
       Incident created =
           incidents.create(form.targetOrganization(), form.targetGroup(), details(form), user);
+      incidents.hideDetails(created.getIncidentId(), form.isHideDetails());
       redirect.addFlashAttribute(
           "flash", "Zapisano szkic " + created.getPublicId() + ". Opublikuj go po weryfikacji.");
       return "redirect:/incidents/" + created.getPublicId();
@@ -226,6 +227,7 @@ class IncidentController {
     form.setDetectedAt(local(incident.getDetectedAt()));
     form.setOccurredAt(local(incident.getOccurredAt()));
     form.setCategories(incident.getCategories().stream().map(Category::getSlug).toList());
+    form.setHideDetails(incident.isDetailsHidden());
     return form(model, form, incident, null);
   }
 
@@ -242,6 +244,8 @@ class IncidentController {
       return form(model, form, incident, bindingMessage(binding));
     }
     try {
+      // Najpierw ukrycie, żeby nowa treść ani przez chwilę nie była publiczna.
+      incidents.hideDetails(id, form.isHideDetails());
       incidents.update(id, details(form));
       redirect.addFlashAttribute("flash", "Zapisano zmiany.");
       return "redirect:/incidents/" + id.format();
@@ -401,7 +405,10 @@ class IncidentController {
   private IncidentDetail prepare(String publicId, String activeTab, Model model) {
     AppUser user = account.get();
     Incident incident = visible(id(publicId));
-    IncidentDetail detail = views.detail(incident);
+    boolean revealed = access.canSeeDetails(user, incident);
+    IncidentDetail detail = revealed ? views.detail(incident) : views.withheldDetail(incident);
+    model.addAttribute("detailsWithheld", !revealed);
+    model.addAttribute("detailsHiddenPublicly", revealed && incident.isDetailsHidden());
     String base = "/incidents/" + incident.getPublicId();
     model.addAttribute("detail", detail);
     model.addAttribute("i", detail.incident());

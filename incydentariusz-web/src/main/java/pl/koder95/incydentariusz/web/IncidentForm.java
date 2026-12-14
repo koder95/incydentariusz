@@ -34,6 +34,9 @@ public class IncidentForm {
 
   private List<String> categories = new ArrayList<>();
 
+  /** Szczegóły widoczne tylko dla członków organizacji. */
+  private boolean hideDetails;
+
   /** Slug organizacji z pola {@link #getTarget()} albo {@code null}. */
   String targetOrganization() {
     return target == null || !target.contains("/")
@@ -150,5 +153,13 @@ public class IncidentForm {
 
   public void setCategories(List<String> categories) {
     this.categories = categories == null ? new ArrayList<>() : categories;
+  }
+
+  public boolean isHideDetails() {
+    return hideDetails;
+  }
+
+  public void setHideDetails(boolean hideDetails) {
+    this.hideDetails = hideDetails;
   }
 }

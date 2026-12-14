@@ -4,10 +4,11 @@
 <div class="grid gap-6 lg:grid-cols-3">
   <div class="flex flex-col gap-6 lg:col-span-2">
     <section class="card" aria-labelledby="desc-h">
-      <h2 id="desc-h" class="mb-3">Opis</h2>
+      <h2 id="desc-h" class="mb-3">{{#detailsWithheld}}Podsumowanie{{/detailsWithheld}}{{^detailsWithheld}}Opis{{/detailsWithheld}}</h2>
       <div class="prose-md">{{{description}}}</div>
     </section>
 
+    {{^detailsWithheld}}
     <section class="card" aria-labelledby="diag-h">
       <h2 id="diag-h" class="mb-4">Diagnoza</h2>
       <dl class="grid gap-4 sm:grid-cols-3">
@@ -48,6 +49,7 @@
       </ul>
       {{^iocs.size}}<p class="text-sm muted">Brak wskaźników kompromitacji.</p>{{/iocs.size}}
     </section>
+    {{/detailsWithheld}}
   </div>
 
   <aside class="flex flex-col gap-6">
@@ -65,6 +67,7 @@
       {{/incident}}
     </section>
 
+    {{^detailsWithheld}}
     <section class="card" aria-labelledby="vuln-h">
       <div class="mb-3 flex items-center justify-between">
         <h2 id="vuln-h">CVE / CWE</h2>
@@ -85,6 +88,7 @@
       <ul class="grid gap-2 text-sm">{{#references}}<li><a href="{{url}}" class="link break-all" rel="noopener noreferrer">{{label}}</a></li>{{/references}}</ul>
       {{^references.size}}<p class="text-sm muted">Brak źródeł.</p>{{/references.size}}
     </section>
+    {{/detailsWithheld}}
 
     {{#related.size}}
     <section class="card" aria-labelledby="rel-h">

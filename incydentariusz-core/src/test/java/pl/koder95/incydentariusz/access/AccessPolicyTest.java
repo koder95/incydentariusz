@@ -72,6 +72,18 @@ class AccessPolicyTest {
   }
 
   @Test
+  void hiddenDetailsAreForMembersOnly() {
+    Incident hidden = incident(IncidentStatus.PUBLISHED, analyst);
+    when(hidden.isDetailsHidden()).thenReturn(true);
+    assertThat(policy.canView(null, hidden)).isTrue();
+    assertThat(policy.canSeeDetails(null, hidden)).isFalse();
+    assertThat(policy.canSeeDetails(outsider, hidden)).isFalse();
+    assertThat(policy.canSeeDetails(reporter, hidden)).isTrue();
+    assertThat(policy.canSeeDetails(admin, hidden)).isTrue();
+    assertThat(policy.canSeeDetails(null, incident(IncidentStatus.PUBLISHED, analyst))).isTrue();
+  }
+
+  @Test
   void disabledAccountLosesRights() {
     AppUser blocked = user(6, Role.ADMIN);
     when(blocked.isEnabled()).thenReturn(false);

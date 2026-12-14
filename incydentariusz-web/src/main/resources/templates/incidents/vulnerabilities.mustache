@@ -1,5 +1,6 @@
 {{> layout/header}}
 {{> partials/incident-head}}
+{{^detailsWithheld}}
 {{#detail}}
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
   <p class="text-sm muted">Podpięte CVE i CWE wraz ze stanem naprawy. Szczegóły naprawy są publiczne dopiero po opublikowaniu raportu.</p>
@@ -81,4 +82,5 @@
     </div>
   </form>
 </dialog>
+{{/detailsWithheld}}
 {{> layout/footer}}

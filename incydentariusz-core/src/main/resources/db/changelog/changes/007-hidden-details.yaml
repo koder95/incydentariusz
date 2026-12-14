@@ -1,0 +1,15 @@
+# Ukrywanie szczegółów opublikowanego incydentu przed osobami spoza organizacji.
+databaseChangeLog:
+  - changeSet:
+      id: 007-hidden-details
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: incident
+            columns:
+              - column:
+                  name: details_hidden
+                  type: boolean
+                  defaultValueBoolean: false
+                  remarks: Opis, diagnoza, oś czasu, IoC, CVE/CWE i raport widzą tylko członkowie organizacji.
+                  constraints: { nullable: false }
