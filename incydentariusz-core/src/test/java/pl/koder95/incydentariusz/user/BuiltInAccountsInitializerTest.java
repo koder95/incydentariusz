@@ -46,6 +46,14 @@ class BuiltInAccountsInitializerTest {
   }
 
   @Test
+  void builtInAccountsHaveConfirmedAddresses() {
+    assertThat(owner.isEmailVerified()).isFalse();
+    start(INFORMANT, PASSWORD);
+    assertThat(owner.isEmailVerified()).isTrue();
+    assertThat(informant.isEmailVerified()).isTrue();
+  }
+
+  @Test
   void centralSetsServiceOwnerPassword() {
     start(" ", PASSWORD);
     assertThat(encoder.matches(PASSWORD, owner.getPasswordHash())).isTrue();
@@ -77,7 +85,8 @@ class BuiltInAccountsInitializerTest {
   }
 
   private void start(String informantEmail, String password) {
-    var properties = new IncydentariuszProperties(informantEmail, password, List.of(), null, false);
+    var properties =
+        new IncydentariuszProperties(informantEmail, password, List.of(), null, false, null, null);
     new BuiltInAccountsInitializer(users, properties, encoder, Clock.systemUTC()).run(null);
   }
 }

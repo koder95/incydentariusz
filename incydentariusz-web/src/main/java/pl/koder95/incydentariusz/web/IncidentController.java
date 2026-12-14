@@ -15,8 +15,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -27,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
@@ -41,7 +40,9 @@ import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.taxonomy.Category;
 import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.taxonomy.CategoryService.CategoryNode;
+import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
+import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
@@ -73,6 +74,8 @@ class IncidentController {
   private final OrganizationService organizations;
   private final CategoryService categories;
   private final ViewMapper views;
+  private final AccessPolicy access;
+  private final CurrentAccount account;
   private final Clock clock;
 
   IncidentController(
@@ -80,7 +83,11 @@ class IncidentController {
       OrganizationService organizations,
       CategoryService categories,
       ViewMapper views,
+      AccessPolicy access,
+      CurrentAccount account,
       Clock clock) {
+    this.access = access;
+    this.account = account;
     this.incidents = incidents;
     this.organizations = organizations;
     this.categories = categories;
@@ -97,7 +104,8 @@ class IncidentController {
       Model model) {
     // Wpisany pełny identyfikator prowadzi wprost do incydentu.
     Optional<IncidentId> typed = IncidentId.tryParse(q);
-    if (typed.isPresent() && incidents.find(typed.get()).isPresent()) {
+    if (typed.isPresent()
+        && incidents.find(typed.get()).filter(i -> access.canView(account.get(), i)).isPresent()) {
       return "redirect:/incidents/" + typed.get().format();
     }
     Severity severityFilter = parse(Severity.class, severity);
@@ -146,15 +154,15 @@ class IncidentController {
   }
 
   @GetMapping("/{publicId}")
-  String detail(@PathVariable String publicId, Authentication auth, Model model) {
-    IncidentDetail detail = prepare(publicId, "overview", auth, model);
+  String detail(@PathVariable String publicId, Model model) {
+    IncidentDetail detail = prepare(publicId, "overview", model);
     model.addAttribute("pageTitle", detail.incident().publicId());
     return "incidents/detail";
   }
 
   @GetMapping("/{publicId}/vulnerabilities")
-  String vulnerabilities(@PathVariable String publicId, Authentication auth, Model model) {
-    IncidentDetail detail = prepare(publicId, "vulnerabilities", auth, model);
+  String vulnerabilities(@PathVariable String publicId, Model model) {
+    IncidentDetail detail = prepare(publicId, "vulnerabilities", model);
     model.addAttribute("pageTitle", "CVE / CWE · " + detail.incident().publicId());
     model.addAttribute(
         "remediationStatuses",
@@ -165,8 +173,8 @@ class IncidentController {
   }
 
   @GetMapping("/{publicId}/remediation")
-  String remediation(@PathVariable String publicId, Authentication auth, Model model) {
-    IncidentDetail detail = prepare(publicId, "remediation", auth, model);
+  String remediation(@PathVariable String publicId, Model model) {
+    IncidentDetail detail = prepare(publicId, "remediation", model);
     model.addAttribute("pageTitle", "Raport naprawczy · " + detail.incident().publicId());
     return "incidents/remediation";
   }
@@ -184,12 +192,17 @@ class IncidentController {
       BindingResult binding,
       Model model,
       RedirectAttributes redirect) {
+    AppUser user = account.get();
+    if (form.targetOrganization() != null) {
+      AccessPolicy.require(access.canReport(user, organizations.get(form.targetOrganization())));
+    }
     if (binding.hasErrors()) {
       return form(model, form, null, bindingMessage(binding));
     }
     try {
       Incident created =
-          incidents.create(form.targetOrganization(), form.targetGroup(), details(form), null);
+          incidents.create(form.targetOrganization(), form.targetGroup(), details(form), user);
+      incidents.hideDetails(created.getIncidentId(), form.isHideDetails());
       redirect.addFlashAttribute(
           "flash", "Zapisano szkic " + created.getPublicId() + ". Opublikuj go po weryfikacji.");
       return "redirect:/incidents/" + created.getPublicId();
@@ -200,7 +213,7 @@ class IncidentController {
 
   @GetMapping("/{publicId}/edit")
   String edit(@PathVariable String publicId, Model model) {
-    Incident incident = incidents.get(id(publicId));
+    Incident incident = editable(id(publicId));
     IncidentForm form = new IncidentForm();
     form.setTitle(incident.getTitle());
     form.setSummary(incident.getSummary());
@@ -214,6 +227,7 @@ class IncidentController {
     form.setDetectedAt(local(incident.getDetectedAt()));
     form.setOccurredAt(local(incident.getOccurredAt()));
     form.setCategories(incident.getCategories().stream().map(Category::getSlug).toList());
+    form.setHideDetails(incident.isDetailsHidden());
     return form(model, form, incident, null);
   }
 
@@ -225,10 +239,13 @@ class IncidentController {
       Model model,
       RedirectAttributes redirect) {
     IncidentId id = id(publicId);
+    Incident incident = editable(id);
     if (binding.hasErrors()) {
-      return form(model, form, incidents.get(id), bindingMessage(binding));
+      return form(model, form, incident, bindingMessage(binding));
     }
     try {
+      // Najpierw ukrycie, żeby nowa treść ani przez chwilę nie była publiczna.
+      incidents.hideDetails(id, form.isHideDetails());
       incidents.update(id, details(form));
       redirect.addFlashAttribute("flash", "Zapisano zmiany.");
       return "redirect:/incidents/" + id.format();
@@ -244,6 +261,7 @@ class IncidentController {
       @RequestParam(required = false) String back,
       RedirectAttributes redirect) {
     IncidentId id = id(publicId);
+    AccessPolicy.require(access.canChangeStatus(account.get(), visible(id)));
     IncidentStatus target = parse(IncidentStatus.class, status);
     try {
       if (target == null) {
@@ -264,6 +282,7 @@ class IncidentController {
       @RequestParam(required = false) String back,
       RedirectAttributes redirect) {
     IncidentId id = id(publicId);
+    AccessPolicy.require(access.canDeleteDraft(account.get(), visible(id)));
     try {
       incidents.deleteDraft(id);
       redirect.addFlashAttribute("flash", "Usunięto szkic " + id.format() + ".");
@@ -282,8 +301,11 @@ class IncidentController {
     model.addAttribute(
         "pageTitle", isEditing ? "Edycja · " + editing.getPublicId() : "Zgłoś incydent");
 
+    AppUser user = account.get();
     List<Organization> orgs =
-        isEditing ? List.of(editing.getOwnerOrganization()) : organizations.list();
+        isEditing
+            ? List.of(editing.getOwnerOrganization())
+            : organizations.list().stream().filter(o -> access.canReport(user, o)).toList();
     String year = String.valueOf(Year.now(clock).getValue());
     List<TargetOption> targets =
         isEditing
@@ -300,6 +322,7 @@ class IncidentController {
       targets = targets.stream().map(t -> t.select(t.value().equals(form.getTarget()))).toList();
     }
     model.addAttribute("targets", targets);
+    model.addAttribute("noTargets", targets.isEmpty());
     model.addAttribute(
         "idPreview",
         isEditing
@@ -379,26 +402,32 @@ class IncidentController {
     return value.isEmpty() ? null : LocalDateTime.parse(value);
   }
 
-  private IncidentDetail prepare(
-      String publicId, String activeTab, Authentication auth, Model model) {
-    Incident incident = incidents.get(id(publicId));
-    boolean signedIn = signedIn(auth);
-    if (incident.getStatus() == IncidentStatus.DRAFT && !signedIn) {
-      throw new NotFoundException(publicId);
-    }
-    IncidentDetail detail = views.detail(incident);
+  private IncidentDetail prepare(String publicId, String activeTab, Model model) {
+    AppUser user = account.get();
+    Incident incident = visible(id(publicId));
+    boolean revealed = access.canSeeDetails(user, incident);
+    IncidentDetail detail = revealed ? views.detail(incident) : views.withheldDetail(incident);
+    model.addAttribute("detailsWithheld", !revealed);
+    model.addAttribute("detailsHiddenPublicly", revealed && incident.isDetailsHidden());
     String base = "/incidents/" + incident.getPublicId();
     model.addAttribute("detail", detail);
     model.addAttribute("i", detail.incident());
     model.addAttribute(
         "transitions",
-        signedIn
+        access.canChangeStatus(user, incident)
             ? incident.getStatus().allowedTransitions().stream()
                 .sorted()
                 .map(views::option)
                 .toList()
             : List.of());
+    model.addAttribute("canEdit", access.canEdit(user, incident));
+    model.addAttribute(
+        "authorName", incident.getAuthor() == null ? null : incident.getAuthor().getDisplayName());
+    model.addAttribute("canDelete", access.canDeleteDraft(user, incident));
     model.addAttribute("isDraft", incident.getStatus() == IncidentStatus.DRAFT);
+    model.addAttribute(
+        "showActions",
+        access.canChangeStatus(user, incident) || access.canDeleteDraft(user, incident));
     model.addAttribute(
         "tabs",
         List.of(
@@ -423,10 +452,20 @@ class IncidentController {
     return IncidentId.tryParse(publicId).orElseThrow(() -> new NotFoundException(publicId));
   }
 
-  private static boolean signedIn(Authentication auth) {
-    return auth != null
-        && auth.isAuthenticated()
-        && !(auth instanceof AnonymousAuthenticationToken);
+  /** Incydent widoczny dla bieżącego użytkownika; cudzy szkic udaje, że go nie ma (404). */
+  private Incident visible(IncidentId id) {
+    Incident incident = incidents.get(id);
+    if (!access.canView(account.get(), incident)) {
+      throw new NotFoundException(id.format());
+    }
+    return incident;
+  }
+
+  /** Incydent, który bieżący użytkownik może edytować (inaczej 403). */
+  private Incident editable(IncidentId id) {
+    Incident incident = visible(id);
+    AccessPolicy.require(access.canEdit(account.get(), incident));
+    return incident;
   }
 
   private static <E extends Enum<E>> E parse(Class<E> type, String value) {

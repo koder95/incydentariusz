@@ -1,10 +1,23 @@
 {{> layout/header}}
 {{> partials/org-head}}
 <div class="grid gap-6 lg:grid-cols-3">
-  <section class="lg:col-span-2" aria-labelledby="inc-h">
-    <h2 id="inc-h" class="mb-3">Incydenty</h2>
-    {{> partials/incident-list}}
-  </section>
+  <div class="flex flex-col gap-6 lg:col-span-2">
+    {{#drafts.size}}
+    <section aria-labelledby="drafts-h">
+      <h2 id="drafts-h" class="mb-1">Szkice</h2>
+      <p class="mb-3 text-sm muted">Widzą je tylko członkowie organizacji, dopóki analityk ich nie opublikuje.</p>
+      <ul class="grid gap-2">
+        {{#drafts}}
+        <li><a href="/incidents/{{publicId}}" class="card card-hover flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between"><span class="font-medium">{{title}}</span><span class="id-tag">{{publicId}}</span></a></li>
+        {{/drafts}}
+      </ul>
+    </section>
+    {{/drafts.size}}
+    <section aria-labelledby="inc-h">
+      <h2 id="inc-h" class="mb-3">Incydenty</h2>
+      {{> partials/incident-list}}
+    </section>
+  </div>
   <aside class="flex flex-col gap-6">
     {{#org}}
     <section class="card" aria-labelledby="about-h">
@@ -23,7 +36,7 @@
     <section class="card" aria-labelledby="infs-h">
       <div class="mb-3 flex items-center justify-between gap-2">
         <h2 id="infs-h">Informatorzy</h2>
-        {{#currentUser}}<a href="/orgs/{{org.slug}}/informants/new" class="btn-flat btn-sm">Zarejestruj</a>{{/currentUser}}
+        {{#canManage}}<a href="/orgs/{{org.slug}}/informants/new" class="btn-flat btn-sm">Zarejestruj</a>{{/canManage}}
       </div>
       {{#informants.size}}
       <ul class="grid gap-2">{{#informants}}<li class="flex items-center justify-between gap-2 text-sm"><a href="/informants/{{code}}" class="mono hover:text-primary">{{code}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/informants}}</ul>

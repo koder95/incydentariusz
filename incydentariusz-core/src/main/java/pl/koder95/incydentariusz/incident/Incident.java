@@ -94,6 +94,9 @@ public class Incident {
   @Column(name = "published_at")
   private Instant publishedAt;
 
+  @Column(name = "details_hidden", nullable = false)
+  private boolean detailsHidden;
+
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "author_id", updatable = false)
   private AppUser author;
@@ -160,6 +163,10 @@ public class Incident {
       resolvedAt = null;
     }
     status = target;
+  }
+
+  void hideDetails(boolean hidden) {
+    this.detailsHidden = hidden;
   }
 
   void touch(Instant now) {
@@ -240,6 +247,15 @@ public class Incident {
 
   public Instant getPublishedAt() {
     return publishedAt;
+  }
+
+  /**
+   * Czy szczegóły (opis, diagnoza, oś czasu, IoC, CVE/CWE, raport naprawczy) są ukryte przed
+   * osobami spoza organizacji. Tytuł, ważność, status, kategorie i podsumowanie pozostają
+   * publiczne.
+   */
+  public boolean isDetailsHidden() {
+    return detailsHidden;
   }
 
   public AppUser getAuthor() {

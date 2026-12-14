@@ -1,0 +1,282 @@
+# Incydentariusz — wymagania
+
+Dokument jest źródłem prawdy o tym, **co** serwis ma robić i **jakich reguł** pilnować. Służy ludziom i agentom (AI) pracującym nad kodem. Jak budować i uruchamiać projekt, opisuje [README](../README.md), a zasady pracy w repozytorium [AGENTS.md](../AGENTS.md).
+
+Oznaczenia stanu: ✅ zrobione · 🟡 częściowo (widok na danych przykładowych) · ⬜ do zrobienia. Numer w nawiasie to kamień milowy (KM), w którym wymaganie jest realizowane.
+
+Identyfikatory wymagań (`R-…`) są stałe. Przy zmianie wymagania zmień jego treść, nie numer. Nowe wymagania dostają kolejny wolny numer w swojej sekcji.
+
+---
+
+## 1. Cel i zakres
+
+Serwis do **publikowania, dokumentowania i diagnozowania incydentów bezpieczeństwa**, wzorowany na bazach podatności (CVE/NVD, GitHub Security Advisories, CWE).
+
+- Każdy incydent ma publiczny identyfikator, ocenę ważności, status, oś czasu, wskaźniki kompromitacji (IoC), klasyfikację i powiązania z organizacjami i projektami.
+- Subskrybenci śledzą wybrane organizacje, projekty i grupy incydentów i dostają powiadomienia (w aplikacji i e-mailem).
+- Ta sama aplikacja działa jako **centralny rejestr** albo jako **instancja informatora** zsynchronizowana z centralą (federacja, KM 8).
+
+Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek złośliwego oprogramowania.
+
+## 2. Słownik
+
+| Pojęcie | Znaczenie |
+|---|---|
+| Organizacja (podmiot) | Właściciel incydentów. Ma slug (np. `acme`), który wchodzi do identyfikatora incydentu. |
+| Grupa incydentów | Kategoria incydentów w obrębie organizacji (np. `web`). Slug grupy wchodzi do identyfikatora. |
+| Projekt | System lub produkt organizacji, którego dotyczy incydent. Nie wchodzi do identyfikatora. |
+| Członek zespołu | Konto z rolą w organizacji: zgłaszający, analityk albo zarządca. |
+| Właściciel serwisu | Konto `kontakt@koder95.pl`, właściciel slugów ACME i KDR oraz kluczy centrali. |
+| Główny informator | Administrator instancji wskazany przez `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL`. |
+| Informator | Instancja zarejestrowana w centrali, z numerem `INF-NNNN` (KM 8). |
+| Szkic | Incydent w statusie `DRAFT`, widoczny tylko dla zespołu organizacji. |
+
+## 3. Identyfikator incydentu
+
+- **R-ID-1** ✅ Format `INC-AAA-BBB-YYYY-NNNN`:
+  - `AAA` to slug organizacji-właściciela;
+  - `BBB` to slug grupy incydentów;
+  - `YYYY` to rok utworzenia;
+  - `NNNN` to kolejny numer w obrębie trójki (organizacja, grupa, rok), dopełniany zerami do 4 cyfr; od 10000 rośnie bez obcinania.
+
+  Przykład: `INC-ACME-WEB-2026-0042`.
+- **R-ID-2** ✅ Slugi organizacji i grup pasują do `[a-z0-9]{2,16}`: bez myślników, żeby identyfikator dało się jednoznacznie rozbić.
+  - W identyfikatorze są pisane wielkimi literami.
+  - W URL wielkość liter jest bez znaczenia.
+  - Slugi projektów i kategorii mogą zawierać myślniki (`[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?`).
+- **R-ID-3** ✅ Numer jest nadawany atomowo w transakcji tworzenia, bez luk i duplikatów przy równoległych zgłoszeniach (`INSERT … ON CONFLICT … DO UPDATE … RETURNING`).
+- **R-ID-4** ✅ Identyfikator jest niezmienny.
+  - Po pierwszym incydencie nie wolno zmienić slugu organizacji ani grupy; grupę można tylko zarchiwizować.
+  - Incydentu nie przenosi się między grupami.
+- **R-ID-5** ✅ Wpisanie identyfikatora w wyszukiwarkę przekierowuje wprost do incydentu, jeśli użytkownik może go zobaczyć.
+
+## 4. Konta i uwierzytelnianie
+
+- **R-AUTH-1** ✅ Rejestracja jest otwarta.
+  - Nowe konto ma rolę czytelnika i jest nieaktywne do potwierdzenia adresu linkiem z e-maila.
+  - Link jest ważny 24 h; w bazie przechowywany jest tylko skrót SHA-256 tokenu.
+- **R-AUTH-2** ✅ Ponowna rejestracja niepotwierdzonego adresu tylko wysyła link ponownie (najwyżej raz na 5 min) i **nie zmienia hasła ani nazwy**. Rejestracja potwierdzonego adresu nic nie robi.
+  - Odpowiedź jest zawsze taka sama, więc nie zdradza, czy konto istnieje.
+- **R-AUTH-3** ✅ Wymogi hasła: co najmniej 12 znaków i najwyżej 72 bajty (ograniczenie bcrypt).
+  - Hasła są przechowywane jako skrót (bcrypt z prefiksem algorytmu).
+- **R-AUTH-4** ✅ Logowanie niepotwierdzonym kontem pokazuje osobny komunikat, ale dopiero po poprawnym haśle (bez wyliczania kont).
+- **R-AUTH-5** ✅ Limity prób:
+  - 5 nieudanych logowań na konto w 15 min;
+  - 20 nieudanych logowań na adres IP w 15 min;
+  - 5 rejestracji na adres IP na godzinę.
+
+  Udane logowanie zeruje licznik konta. Stan limitów jest w pamięci jednej instancji.
+- **R-AUTH-6** ✅ Właściciel serwisu ma stały adres `kontakt@koder95.pl`, którego nie da się skonfigurować. Konto powstaje przy starcie z potwierdzonym adresem.
+- **R-AUTH-7** ✅ `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL` zakłada przy starcie konto administratora instancji. To konto nie ma praw do slugów ACME/KDR.
+- **R-AUTH-8** ✅ `INCYDENTARIUSZ_ADMIN_PASSWORD` ustawia hasło przy każdym starcie: głównemu informatorowi, a gdy go nie wskazano (centrala), właścicielowi serwisu.
+  - Puste nie zmienia hasła.
+  - Hasło niespełniające R-AUTH-3 zatrzymuje start, a komunikat błędu nie zawiera hasła.
+- **R-AUTH-9** ✅ Właściciel serwisu loguje się **hasłem i kluczem dostępu (WebAuthn)** w tej samej sesji.
+  - Po samym haśle trafia na `/login/passkey` i nie ma żadnych uprawnień (także na stronach publicznych jest traktowany jak gość).
+  - Pierwszy klucz można dodać po samym haśle. Każdy kolejny tylko po potwierdzeniu istniejącym kluczem.
+  - Pozostałe konta nie wymagają drugiego składnika.
+- **R-AUTH-10** ✅ Klucze WebAuthn są związane z domeną i źródłem z `INCYDENTARIUSZ_BASE_URL`.
+
+## 5. Role i uprawnienia
+
+Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, może wszystko). Role w organizacji (członkostwo) budują się na sobie: `REPORTER` < `ANALYST` < `MANAGER`.
+
+| Działanie | Gość | Czytelnik | Zgłaszający | Analityk | Zarządca | Admin |
+|---|---|---|---|---|---|---|
+| Opublikowane incydenty (nagłówek, podsumowanie) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Ukryte szczegóły (R-INC-8) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Szkice organizacji | — | — | ✓ | ✓ | ✓ | ✓ |
+| Zgłoszenie incydentu (szkic) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Edycja i usunięcie **własnego** szkicu | — | — | ✓ | ✓ | ✓ | ✓ |
+| Edycja dowolnego incydentu organizacji | — | — | — | ✓ | ✓ | ✓ |
+| Publikacja i zmiany statusu | — | — | — | ✓ | ✓ | ✓ |
+| Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
+| Panel `/admin` | — | — | — | — | — | ✓ |
+
+- **R-ROLE-1** ✅ Uprawnienia w organizacjach sprawdza jedno miejsce: `AccessPolicy` (moduł core). Kontrolery nie powielają tych reguł.
+- **R-ROLE-2** ✅ Cudzy szkic odpowiada **404** (nie zdradza, że istnieje). Brak uprawnień do istniejącego zasobu daje **403**.
+- **R-ROLE-3** ✅ Do zespołu można dodać tylko konto z potwierdzonym adresem.
+  - Organizacja zawsze ma co najmniej jednego zarządcę: nie da się usunąć ani zdegradować ostatniego.
+- **R-ROLE-4** ✅ Twórca organizacji zostaje jej zarządcą.
+- **R-ROLE-5** ✅ Wyłączone konto traci wszystkie uprawnienia.
+
+## 6. Organizacje, grupy, projekty, zastrzeżone slugi
+
+- **R-ORG-1** ✅ Organizacja ma slug, nazwę, stronę WWW, opis, znacznik weryfikacji i właściciela.
+- **R-ORG-2** ✅ Slugi `acme` i `kdr` należą do właściciela serwisu. Chroni je tabela `reserved_slug` oraz lista z konfiguracji (`INCYDENTARIUSZ_RESERVED_SLUGS`), więc działa to także bez centrali.
+  - Porównanie bez względu na wielkość liter.
+  - Zastrzeżenia dodaje i zdejmuje tylko administrator.
+- **R-ORG-3** ✅ Grupy incydentów są własne dla każdej organizacji; slug grupy jest unikalny w organizacji. Zarchiwizowana grupa nie przyjmuje nowych incydentów.
+- **R-ORG-4** ⬜ (KM 8) Slug grupy `inf` jest zastrzeżony dla incydentów samej instancji informatora.
+
+## 7. Incydenty
+
+- **R-INC-1** 🟡 Pola:
+  - tytuł (do 300 znaków, wymagany);
+  - podsumowanie (do 1000);
+  - opis w Markdownie (do 100 000);
+  - wpływ, przyczyna źródłowa, rekomendacje (Markdown, do 10 000 każde);
+  - ważność;
+  - opcjonalna ocena CVSS 0,0–10,0;
+  - projekt;
+  - chwila wykrycia (wymagana) i wystąpienia (nie później niż wykrycie);
+  - kategorie;
+  - załączniki (dostępne jedynie dla organizacji, formaty dokumentów);
+  - autor.
+- **R-INC-2** ✅ Ważność: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFORMATIONAL`.
+- **R-INC-3** ✅ Statusy i dozwolone przejścia:
+
+  | Z | Do |
+  |---|---|
+  | `DRAFT` | `PUBLISHED` |
+  | `PUBLISHED` | `INVESTIGATING`, `MITIGATED`, `RESOLVED`, `REJECTED` |
+  | `INVESTIGATING` | `MITIGATED`, `RESOLVED`, `REJECTED` |
+  | `MITIGATED` | `INVESTIGATING`, `RESOLVED` |
+  | `RESOLVED`, `REJECTED` | `INVESTIGATING` |
+
+  Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści.
+- **R-INC-4** ✅ Usunąć można tylko szkic. Opublikowany incydent można najwyżej odrzucić (`REJECTED`).
+- **R-INC-5** ✅ Markdown jest renderowany do bezpiecznego HTML.
+  - commonmark z sanityzacją OWASP;
+  - surowy HTML jest wyświetlany jako tekst;
+  - dozwolone nagłówki, listy, linki, kod i tabele.
+- **R-INC-6** ✅ Lista incydentów:
+  - filtry: ważność, status, organizacja, grupa, projekt, kategoria, zakres dat;
+  - wyszukiwanie pełnotekstowe w PostgreSQL (`websearch_to_tsquery`, wagi: tytuł A, podsumowanie B, opis C);
+  - strona ma 50 pozycji; wyszukiwanie zwraca najwyżej 1000 dopasowań.
+- **R-INC-7** ✅ Zapisywany jest autor incydentu (pokazywany jako „Zgłosił”).
+- **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
+  - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
+  - **Ukryte są:** opis, diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła i raport naprawczy.
+  - Ukryta treść **nie może trafić do odpowiedzi HTTP** (jest usuwana z modelu widoku w kontrolerze, nie tylko w szablonie). Dotyczy to także przyszłego API i kanału Atom (KM 7).
+  - Wyszukiwarka dopasowuje ukryte incydenty tylko po tytule i podsumowaniu.
+  - Przy edycji ukrycie zapisuje się **przed** nową treścią.
+- **R-INC-9** ⬜ (KM 7) Historia zmian (`incident_revision`: kolejne rewizje ze snapshotem treści, autorem i czasem).
+- **R-INC-10** ⬜ (KM 7) Dodatkowe dotknięte organizacje i projekty (`incident_affected`).
+
+## 8. Diagnoza (KM 7)
+
+- **R-DIAG-1** 🟡 Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma czas, treść w Markdownie i autora.
+- **R-DIAG-2** 🟡 IoC typów `IP`, `DOMAIN`, `URL`, `FILE_HASH`, `IDENTITY`, `FILE`, `OTHER`, z wartością i notatką.
+- **R-DIAG-3** ⬜ Wyszukiwanie po IoC (`/incidents?ioc=…`) i powiązane incydenty (wspólne IoC, kategorie, podmioty) w szczegółach incydentu.
+
+## 9. CVE / CWE i raporty naprawcze (KM 6)
+
+- **R-VULN-1** 🟡 Lokalne katalogi:
+  - CVE: ręcznie albo z NVD API 2.0 (opcjonalny klucz API; odświeżanie w tle tylko podpiętych wpisów);
+  - CWE: import z XML MITRE, okresowo i ręcznie z panelu.
+- **R-VULN-2** ⬜ Podpinanie CVE/CWE do incydentu z autouzupełnianiem. Przy CVE system podpowiada powiązane CWE.
+- **R-VULN-3** ⬜ Statusy naprawy: `SUSPECTED` → `CONFIRMED` → `REMEDIATED`, albo `NOT_AFFECTED` / `RISK_ACCEPTED`. Przy `REMEDIATED` wymagana jest wersja naprawcza albo notatka.
+- **R-VULN-4** ⬜ Raport naprawczy można opublikować, gdy:
+  - incydent jest `MITIGATED` lub `RESOLVED`;
+  - żaden wpis CVE/CWE nie ma statusu `SUSPECTED`.
+
+  Do publikacji szczegóły naprawy widzą tylko analitycy organizacji (ochrona niezałatanych luk).
+- **R-VULN-5** 🟡 `/cve/{id}` i `/cwe/{id}` pokazują incydenty z danym wpisem i stan ich naprawy.
+
+## 10. Subskrypcje i powiadomienia (KM 5)
+
+- **R-SUB-1** 🟡 Konto subskrybuje organizację, projekt albo grupę incydentów, z progiem ważności. Kanały:
+  - w aplikacji;
+  - e-mail natychmiast;
+  - dzienny digest.
+- **R-SUB-2** ⬜ Te zdarzenia tworzą powiadomienia po zatwierdzeniu transakcji (`AFTER_COMMIT`):
+  - publikacja incydentu;
+  - zmiana statusu;
+  - nowy wpis osi czasu;
+  - publikacja raportu naprawczego.
+
+  Jedna osoba dostaje jedno powiadomienie na zdarzenie, nawet przy kilku pasujących subskrypcjach.
+- **R-SUB-3** ⬜ E-maile wychodzą przez outbox z ponawianiem i limitem prób. Każdy zawiera podpisany link wypisu.
+- **R-SUB-4** 🟡 Licznik nieprzeczytanych w nawigacji; oznaczanie jako przeczytane.
+- **R-SUB-5** ⬜ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) osobom spoza organizacji ani szkiców.
+
+## 11. Federacja: centrala i informatorzy (KM 8)
+
+- **R-FED-1** ⬜ Tryb `incydentariusz.mode`: `CENTRAL` albo `INFORMANT`.
+- **R-FED-2** ⬜ Rejestracja informatora w centrali, w tej kolejności:
+  1. organizacja operatora;
+  2. grupa `INF` w tej organizacji;
+  3. informator z numerem `INF-NNNN` i tokenem `inf_…` (256 bitów, pokazywany raz; w bazie tylko SHA-256, z możliwością rotacji i unieważnienia).
+- **R-FED-3** ⬜ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`.
+- **R-FED-4** ⬜ Synchronizacja dwukierunkowa (`/api/federation/v1`):
+  - **wysyłanie (informator → centrala):** przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
+  - **pobieranie (centrala → informator):** kanał zmian od kursora;
+  - szkice nigdy nie opuszczają instancji;
+  - centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora.
+- **R-FED-5** ⬜ Zaufanie wyłącznie do oficjalnej centrali właściciela:
+  - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
+  - klucz publiczny klucza głównego jest wbudowany w aplikację;
+  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem.
+  - Centrala bez ważnego klucza roboczego nie startuje w trybie `CENTRAL`.
+- **R-FED-6** ⬜ Rekordy pobrane z centrali są lokalnie tylko do odczytu i oznaczone źródłem (`INF-NNNN`).
+- **R-FED-7** ⬜ Ukryte szczegóły (R-INC-8) są synchronizowane razem z flagą i chronione w centrali tak samo jak lokalnie.
+
+## 12. Interfejs
+
+- **R-UI-1** ✅ Renderowanie po stronie serwera (Mustache). Styl w rodzaju HeroUI na Tailwind CSS v4: zaokrąglone karty, chipy, tryb jasny i ciemny. Bez frameworka JS.
+- **R-UI-2** ✅ Responsywność: 375, 768 i 1280 px. Na wąskich ekranach tabele zamieniają się w karty.
+- **R-UI-3** ✅ Interfejs i komunikaty są **po polsku**, w języku neutralnym płciowo (np. „zakładasz”, nie „zakładałeś”).
+- **R-UI-4** ✅ Dostępność: etykiety pól, `aria-*` dla sekcji i komunikatów, link „Przejdź do treści”.
+- **R-UI-5** ✅ Strony błędów 403, 404 i 500 w stylu serwisu.
+- **R-UI-6** ⬜ (KM 7) Kanał Atom `/feeds/incidents.atom` i JSON API `/api/v1/incidents` tylko do odczytu, z poszanowaniem R-INC-8 i R-ROLE-2.
+
+## 13. Bezpieczeństwo (przekrojowo)
+
+- **R-SEC-1** ✅ CSRF w każdym formularzu POST.
+- **R-SEC-2** ✅ Nagłówki:
+  - CSP: `default-src 'self'`, bez skryptów inline;
+  - `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`.
+
+  Skrypty JS tylko jako pliki statyczne.
+- **R-SEC-3** ✅ Sekrety tylko w zmiennych środowiskowych, nigdy w repozytorium. `.env` jest w `.gitignore`.
+- **R-SEC-4** ✅ Tokeny (aktywacja konta, w przyszłości informatorów i wypisu) są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją.
+- **R-SEC-5** ✅ Treść od użytkowników jest zawsze escapowana albo sanityzowana (R-INC-5). Żaden szablon nie wstawia niesanityzowanego HTML.
+
+## 14. Wymagania techniczne
+
+- **R-TECH-1** ✅ Java 21, Spring Boot 4.2, Spring Security 7.2, PostgreSQL 17, Liquibase, Docker.
+- **R-TECH-2** ✅ Moduły Maven:
+  - `pl.koder95:incydentariusz` (katalog `incydentariusz-core`): **tylko logika**, bez zależności od warstwy web;
+  - `incydentariusz-web`: kontrolery, szablony, bezpieczeństwo;
+  - `incydentariusz-starter`: uruchamialna aplikacja.
+
+  Granice pilnuje `maven-enforcer-plugin` i test ArchUnit.
+- **R-TECH-3** ✅ Schemat bazy wyłącznie z Liquibase (`ddl-auto: validate`). Po jednym pliku zmian na etap w `db/changelog/changes/NNN-nazwa.yaml`. **Zmian już wykonanych się nie edytuje**, bo zmienia to sumę kontrolną; każda poprawka to nowy changeset.
+- **R-TECH-4** ✅ Testy:
+  - jednostkowe (`*Test`);
+  - integracyjne na Testcontainers (`*IT`, pomijane bez Dockera);
+  - stron w MockMvc (`PagesIT`).
+
+  Każda nowa reguła dostępu ma test przypadku dozwolonego i zabronionego.
+- **R-TECH-5** ✅ Formatowanie google-java-format (Spotless); CI uruchamia `./mvnw -B verify` i build obrazu Dockera.
+
+## 15. Kamienie milowe
+
+| KM | Zakres | Stan |
+|---|---|---|
+| 1 | Szkielet, Docker, CI | ✅ |
+| 2 | Design system, makiety wszystkich widoków | ✅ |
+| 3 | Model danych, organizacje, grupy, zastrzeżone slugi, generator ID, incydenty, wyszukiwanie | ✅ |
+| 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
+| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ⬜ |
+| 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ⬜ |
+| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny | ⬜ |
+| 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
+
+Widoki z KM 5–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
+- CVE/CWE;
+- informatorzy;
+- subskrypcje, powiadomienia;
+- stan synchronizacji.
+
+Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` traci odpowiednie metody.
+
+## 16. Kryteria akceptacji (scenariusze końcowe)
+
+1. Rejestracja → potwierdzenie linkiem z Mailpit → zarządca dodaje konto do zespołu → konto zgłasza szkic → analityk publikuje → incydent jest publiczny.
+2. Analityk ukrywa szczegóły opublikowanego incydentu. Gość widzi tylko nagłówek i podsumowanie, a wyszukanie słowa z opisu nie zwraca incydentu.
+3. Właściciel serwisu po haśle nie ma uprawnień do czasu potwierdzenia kluczem dostępu.
+4. (KM 5) Subskrybent organizacji dostaje powiadomienie w aplikacji i e-mail po publikacji incydentu jej projektu.
+5. (KM 6) CVE z NVD z podpowiedzianym CWE → `REMEDIATED` z wersją → incydent `RESOLVED` → publikacja raportu. Przy wpisie `SUSPECTED` publikacja jest odrzucana.
+6. (KM 8) Incydent organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Instancja z obcym kluczem centrali jest odrzucana.

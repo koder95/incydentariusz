@@ -1,0 +1,92 @@
+# Kamień milowy 4: role w organizacjach, potwierdzanie adresu e-mail.
+databaseChangeLog:
+  - changeSet:
+      id: 005-instance-roles
+      author: incydentariusz
+      comment: Rola konta dotyczy już tylko instancji; zgłaszający i analitycy są członkami organizacji.
+      changes:
+        - sql:
+            sql: >-
+              update app_user set role = 'READER' where role in ('REPORTER', 'ANALYST');
+              alter table app_user drop constraint ck_app_user_role;
+              alter table app_user add constraint ck_app_user_role check (role in ('READER', 'ADMIN'));
+        - addColumn:
+            tableName: app_user
+            columns:
+              - column: { name: email_verified_at, type: timestamp with time zone }
+      rollback: []
+
+  - changeSet:
+      id: 005-organization-member
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: organization_member
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints: { primaryKey: true, primaryKeyName: pk_organization_member }
+              - column:
+                  name: organization_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_member_organization
+                    references: organization(id)
+                    deleteCascade: true
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_member_user
+                    references: app_user(id)
+                    deleteCascade: true
+              - column: { name: role, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: organization_member
+            columnNames: organization_id, user_id
+            constraintName: uq_member_organization_user
+        - createIndex:
+            tableName: organization_member
+            indexName: ix_member_user
+            columns:
+              - column: { name: user_id }
+        - sql:
+            sql: >-
+              alter table organization_member add constraint ck_member_role
+              check (role in ('REPORTER', 'ANALYST', 'MANAGER'));
+              insert into organization_member (organization_id, user_id, role, created_at)
+              select id, owner_user_id, 'MANAGER', created_at from organization
+              where owner_user_id is not null;
+
+  - changeSet:
+      id: 005-email-verification
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: email_verification
+            remarks: Jednorazowe linki potwierdzające adres; w bazie tylko skrót SHA-256 tokenu.
+            columns:
+              - column:
+                  name: token_hash
+                  type: varchar(64)
+                  constraints: { primaryKey: true, primaryKeyName: pk_email_verification }
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_email_verification_user
+                    references: app_user(id)
+                    deleteCascade: true
+              - column: { name: expires_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createIndex:
+            tableName: email_verification
+            indexName: ix_email_verification_user
+            columns:
+              - column: { name: user_id }

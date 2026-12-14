@@ -1,0 +1,52 @@
+{{> layout/header}}
+{{> partials/org-head}}
+<div class="grid gap-6 lg:grid-cols-3">
+  <section class="lg:col-span-2" aria-labelledby="members-h">
+    <h2 id="members-h" class="mb-1">Zespół</h2>
+    <p class="mb-3 text-sm muted">Zgłaszający tworzą szkice, analitycy edytują i publikują incydenty, zarządcy prowadzą grupy i zespół.</p>
+    <ul class="grid gap-3">
+      {{#members}}
+      <li class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <p class="font-medium">{{name}}{{#self}} <span class="chip-default">Ty</span>{{/self}}</p>
+          {{#email}}<p class="truncate text-xs muted">{{.}}</p>{{/email}}
+        </div>
+        {{#editable}}
+        <div class="flex flex-wrap items-center gap-2">
+          <form method="post" action="/orgs/{{org.slug}}/members/{{id}}/role" class="flex gap-2">
+            {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+            <label for="role-{{id}}" class="sr-only">Rola: {{name}}</label>
+            <select id="role-{{id}}" name="role" class="select w-auto">{{#roles}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/roles}}</select>
+            <button type="submit" class="btn-flat btn-sm">Zmień</button>
+          </form>
+          <form method="post" action="/orgs/{{org.slug}}/members/{{id}}/remove">
+            {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+            <button type="submit" class="btn-light btn-sm text-danger">Usuń</button>
+          </form>
+        </div>
+        {{/editable}}
+        {{^editable}}<span class="chip-default">{{role}}</span>{{/editable}}
+      </li>
+      {{/members}}
+    </ul>
+  </section>
+  {{#canManage}}
+  <aside>
+    <form method="post" action="/orgs/{{org.slug}}/members" class="card grid gap-4">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <h2>Dodaj do zespołu</h2>
+      <div class="field">
+        <label for="m-email" class="label">E-mail konta</label>
+        <input id="m-email" name="email" type="email" class="input" required>
+        <p class="hint">Osoba musi mieć potwierdzone konto w serwisie.</p>
+      </div>
+      <div class="field">
+        <label for="m-role" class="label">Rola</label>
+        <select id="m-role" name="role" class="select">{{#roles}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/roles}}</select>
+      </div>
+      <button type="submit" class="btn-primary">Dodaj</button>
+    </form>
+  </aside>
+  {{/canManage}}
+</div>
+{{> layout/footer}}

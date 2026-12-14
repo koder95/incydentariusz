@@ -23,27 +23,35 @@
         Obserwuj
       </button>
     </form>
-    {{#currentUser}}<a href="/incidents/{{publicId}}/edit" class="btn-flat">Edytuj</a>{{/currentUser}}
+    {{#canEdit}}<a href="/incidents/{{publicId}}/edit" class="btn-flat">Edytuj</a>{{/canEdit}}
   </div>
 </div>
-{{#transitions.size}}
+{{#showActions}}
 <div class="card mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-  <p class="text-sm muted">{{#isDraft}}Szkic widzą tylko zalogowani. Po weryfikacji opublikuj go albo usuń.{{/isDraft}}{{^isDraft}}Zmień status, gdy obsługa incydentu przejdzie do kolejnej fazy.{{/isDraft}}</p>
+  <p class="text-sm muted">{{#isDraft}}Szkic widzą tylko członkowie organizacji. Po weryfikacji analityk go publikuje.{{/isDraft}}{{^isDraft}}Zmień status, gdy obsługa incydentu przejdzie do kolejnej fazy.{{/isDraft}}</p>
   <div class="flex flex-wrap gap-2">
+    {{#transitions.size}}
     <form method="post" action="/incidents/{{publicId}}/status" class="flex flex-wrap gap-2">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
       <label for="new-status" class="sr-only">Nowy status</label>
       <select id="new-status" name="status" class="select w-auto">{{#transitions}}<option value="{{value}}">{{label}}</option>{{/transitions}}</select>
       <button type="submit" class="btn-primary">Zmień status</button>
     </form>
-    {{#isDraft}}
+    {{/transitions.size}}
+    {{#canDelete}}
     <form method="post" action="/incidents/{{publicId}}/delete">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
       <button type="submit" class="btn-light text-danger">Usuń szkic</button>
     </form>
-    {{/isDraft}}
+    {{/canDelete}}
   </div>
 </div>
-{{/transitions.size}}
+{{/showActions}}
 {{/i}}
+{{#detailsWithheld}}
+<div class="alert-warning mb-6" role="note"><span><strong>Szczegóły ukryte.</strong> Organizacja udostępnia publicznie tylko identyfikator, tytuł, ważność, status, kategorie i podsumowanie tego incydentu.</span></div>
+{{/detailsWithheld}}
+{{#detailsHiddenPublicly}}
+<div class="alert-primary mb-6" role="note"><span><strong>Szczegóły ukryte publicznie.</strong> Opis, diagnozę, oś czasu, IoC, CVE/CWE i raport naprawczy widzą tylko członkowie organizacji.</span></div>
+{{/detailsHiddenPublicly}}
 {{> partials/tabs}}

@@ -4,6 +4,8 @@ Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeńst
 
 **Stos:** Spring Boot 4 · Mustache · PostgreSQL 17 · Liquibase · Tailwind CSS v4 · Docker
 
+Wymagania i reguły domeny: [docs/WYMAGANIA.md](docs/WYMAGANIA.md) · zasady pracy w repozytorium (także dla agentów AI): [AGENTS.md](AGENTS.md)
+
 ## Moduły
 
 | Katalog | Artefakt Maven | Zawartość |
@@ -39,6 +41,18 @@ docker compose up -d postgres mailpit
 
 Logowanie lokalne (profil `dev`, także w Dockerze): `informator@incydentariusz.local`, hasło `informator-dev`.
 
+Dane demonstracyjne (profil `dev`) zakładają też zespoły organizacji, wszystkie z hasłem `demo-haslo-dev`:
+
+| Konto | Rola |
+|---|---|
+| `analityk@incydentariusz.local` | analityk w ACME (publikuje i zmienia status incydentów) |
+| `zglaszajacy@incydentariusz.local` | zgłaszający w OR1 (tworzy i poprawia własne szkice) |
+| `zarzadca@incydentariusz.local` | zarządca MEDX (grupy incydentów i skład zespołu) |
+
+Nowe konta zakłada się na `/register`; link aktywacyjny trafia do Mailpit (http://localhost:8025).
+
+Konto właściciela serwisu (`kontakt@koder95.pl`) loguje się hasłem i kluczem dostępu (WebAuthn: klucz sprzętowy, Windows Hello, Touch ID, telefon). Przy pierwszym logowaniu hasłem serwis prosi o dodanie klucza; od tej pory bez niego konto nie ma żadnych uprawnień. Klucze są związane z domeną z `INCYDENTARIUSZ_BASE_URL`, więc ten adres musi się zgadzać z adresem, pod którym otwierany jest serwis.
+
 ## Build i testy
 
 ```bash
@@ -58,4 +72,6 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL` | — | e-mail głównego informatora; przy starcie powstaje dla niego konto administratora tej instancji|
 | `INCYDENTARIUSZ_ADMIN_PASSWORD` | — | hasło administratora (12 znaków do 72 bajtów): głównego informatora, a gdy go nie wskazano (centrala), właściciela serwisu `kontakt@koder95.pl`. Ustawiane przy każdym starcie; puste nie zmienia hasła |
 | `INCYDENTARIUSZ_RESERVED_SLUGS` | `acme,kdr` | slugi organizacji zastrzeżone dla właściciela serwisu |
+| `INCYDENTARIUSZ_BASE_URL` | `http://localhost:8080` | publiczny adres serwisu: linki aktywacyjne w e-mailach i domena kluczy dostępu (WebAuthn) |
+| `INCYDENTARIUSZ_MAIL_FROM` | `Incydentariusz <no-reply@incydentariusz.local>` | nadawca wiadomości (aktywacja konta, powiadomienia) |
 | `SPRING_PROFILES_ACTIVE` | — | `dev` lub `prod` |

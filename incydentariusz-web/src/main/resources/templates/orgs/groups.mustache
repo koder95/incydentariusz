@@ -2,7 +2,7 @@
 {{> partials/org-head}}
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
   <p class="text-sm muted">Grupa wyznacza drugi człon identyfikatora: <span class="mono">INC-{{org.code}}-<strong>GRUPA</strong>-RRRR-NNNN</span>. Slugu nie można zmienić po pierwszym incydencie.</p>
-  {{#currentUser}}<button type="button" class="btn-primary" data-dialog-open="new-group">Nowa grupa</button>{{/currentUser}}
+  {{#canManage}}<button type="button" class="btn-primary" data-dialog-open="new-group">Nowa grupa</button>{{/canManage}}
 </div>
 <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
   {{#groups}}

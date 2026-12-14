@@ -1,0 +1,45 @@
+# Kamień milowy 4: klucze dostępu (WebAuthn) jako drugi składnik logowania właściciela serwisu.
+# Schemat odpowiada zapytaniom JdbcPublicKeyCredentialUserEntityRepository i
+# JdbcUserCredentialRepository ze Spring Security (moduł spring-security-webauthn).
+databaseChangeLog:
+  - changeSet:
+      id: 006-webauthn
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: user_entities
+            remarks: Konto po stronie WebAuthn; name to adres e-mail konta, id to losowy uchwyt użytkownika.
+            columns:
+              - column: { name: id, type: varchar(1000), constraints: { primaryKey: true, primaryKeyName: pk_user_entities } }
+              - column: { name: name, type: varchar(254), constraints: { nullable: false, unique: true, uniqueConstraintName: uq_user_entities_name } }
+              - column: { name: display_name, type: varchar(200) }
+        - createTable:
+            tableName: user_credentials
+            remarks: Zarejestrowane klucze dostępu (tylko klucz publiczny).
+            columns:
+              - column: { name: credential_id, type: varchar(1000), constraints: { primaryKey: true, primaryKeyName: pk_user_credentials } }
+              - column:
+                  name: user_entity_user_id
+                  type: varchar(1000)
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_user_credentials_user_entity
+                    references: user_entities(id)
+                    deleteCascade: true
+              - column: { name: public_key, type: bytea, constraints: { nullable: false } }
+              - column: { name: signature_count, type: bigint }
+              - column: { name: uv_initialized, type: boolean }
+              - column: { name: backup_eligible, type: boolean, constraints: { nullable: false } }
+              - column: { name: authenticator_transports, type: varchar(1000) }
+              - column: { name: public_key_credential_type, type: varchar(100) }
+              - column: { name: backup_state, type: boolean, constraints: { nullable: false } }
+              - column: { name: attestation_object, type: bytea }
+              - column: { name: attestation_client_data_json, type: bytea }
+              - column: { name: created, type: timestamp }
+              - column: { name: last_used, type: timestamp }
+              - column: { name: label, type: varchar(1000), constraints: { nullable: false } }
+        - createIndex:
+            tableName: user_credentials
+            indexName: ix_user_credentials_user_entity
+            columns:
+              - column: { name: user_entity_user_id }

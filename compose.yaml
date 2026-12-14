@@ -40,6 +40,8 @@ services:
       MAIL_PORT: 1025
       INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:-informator@incydentariusz.local}
       INCYDENTARIUSZ_ADMIN_PASSWORD: ${INCYDENTARIUSZ_ADMIN_PASSWORD:-informator-dev}
+      INCYDENTARIUSZ_BASE_URL: ${INCYDENTARIUSZ_BASE_URL:-http://localhost:8080}
+      INCYDENTARIUSZ_MAIL_FROM: ${INCYDENTARIUSZ_MAIL_FROM:-Incydentariusz <no-reply@incydentariusz.local>}
     ports:
       - "8080:8080"
     healthcheck:

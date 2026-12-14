@@ -3,6 +3,7 @@ package pl.koder95.incydentariusz.web;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,15 +12,19 @@ import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.organization.ReservedSlugService;
+import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.user.AppUserRepository;
+import pl.koder95.incydentariusz.user.Role;
 import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.ModerationItem;
 import pl.koder95.incydentariusz.web.view.Views.ReservedSlug;
 import pl.koder95.incydentariusz.web.view.Views.Tab;
+import pl.koder95.incydentariusz.web.view.Views.User;
 
 /**
- * Panel administracyjny: moderacja szkiców i zastrzeżone slugi z bazy; użytkownicy i synchronizacja
- * korzystają jeszcze z danych przykładowych (kamienie milowe 4 i 8).
+ * Panel administracyjny: moderacja szkiców, konta i zastrzeżone slugi z bazy; synchronizacja
+ * korzysta jeszcze z danych przykładowych (kamień milowy 8).
  */
 @Controller
 @RequestMapping("/admin")
@@ -27,16 +32,19 @@ class AdminController {
 
   private final IncidentService incidents;
   private final ReservedSlugService reservedSlugs;
+  private final AppUserRepository users;
   private final ViewMapper views;
   private final MockData data;
 
   AdminController(
       IncidentService incidents,
       ReservedSlugService reservedSlugs,
+      AppUserRepository users,
       ViewMapper views,
       MockData data) {
     this.incidents = incidents;
     this.reservedSlugs = reservedSlugs;
+    this.users = users;
     this.views = views;
     this.data = data;
   }
@@ -45,7 +53,7 @@ class AdminController {
   String moderation(Model model) {
     model.addAttribute("pageTitle", "Moderacja");
     model.addAttribute("queue", queue());
-    model.addAttribute("users", data.users());
+    model.addAttribute("users", users());
     tabs(model, "moderation");
     return "admin/moderation";
   }
@@ -78,6 +86,25 @@ class AdminController {
                 i.getAuthor() == null ? "—" : i.getAuthor().getDisplayName(),
                 views.display(i.getCreatedAt())))
         .getContent();
+  }
+
+  private List<User> users() {
+    return users.findAll(Sort.by("createdAt", "id")).stream().map(this::user).toList();
+  }
+
+  private User user(AppUser user) {
+    String role = user.getRole() == Role.ADMIN ? "Administrator" : "Czytelnik";
+    if (user.isServiceOwner()) {
+      role = "Właściciel serwisu";
+    } else if (!user.isEmailVerified()) {
+      role += " (niepotwierdzony)";
+    }
+    return new User(
+        user.getDisplayName(),
+        user.getEmail(),
+        role,
+        views.display(user.getCreatedAt()),
+        user.isEnabled());
   }
 
   private List<ReservedSlug> slugs() {

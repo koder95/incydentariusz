@@ -41,6 +41,9 @@ public class AppUser {
   @Column(name = "service_owner", nullable = false)
   private boolean serviceOwner;
 
+  @Column(name = "email_verified_at")
+  private Instant emailVerifiedAt;
+
   @Column(nullable = false)
   private boolean enabled = true;
 
@@ -60,6 +63,13 @@ public class AppUser {
   public void makeServiceOwner() {
     this.serviceOwner = true;
     this.role = Role.ADMIN;
+  }
+
+  /** Potwierdza adres e-mail (od tej chwili konto może się logować). */
+  public void verifyEmail(Instant at) {
+    if (emailVerifiedAt == null) {
+      emailVerifiedAt = Objects.requireNonNull(at);
+    }
   }
 
   /** Ustawia skrót hasła (nigdy hasło jawne). */
@@ -94,6 +104,14 @@ public class AppUser {
 
   public boolean isServiceOwner() {
     return serviceOwner;
+  }
+
+  public boolean isEmailVerified() {
+    return emailVerifiedAt != null;
+  }
+
+  public Instant getEmailVerifiedAt() {
+    return emailVerifiedAt;
   }
 
   public boolean isEnabled() {

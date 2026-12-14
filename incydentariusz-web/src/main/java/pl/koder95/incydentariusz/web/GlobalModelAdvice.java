@@ -1,14 +1,15 @@
 package pl.koder95.incydentariusz.web;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import java.util.Locale;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.user.Role;
 import pl.koder95.incydentariusz.web.mock.MockData;
+import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Views.Instance;
 
 /** Dane wspólne dla layoutu: zalogowany użytkownik, token CSRF, aktywna sekcja nawigacji. */
@@ -16,23 +17,27 @@ import pl.koder95.incydentariusz.web.view.Views.Instance;
 public class GlobalModelAdvice {
 
   private final MockData data;
+  private final CurrentAccount account;
 
-  GlobalModelAdvice(MockData data) {
+  GlobalModelAdvice(MockData data, CurrentAccount account) {
     this.data = data;
+    this.account = account;
   }
 
   /** Zalogowany użytkownik albo {@code null} (w szablonie: {@code {{#currentUser}}}). */
   @ModelAttribute("currentUser")
   CurrentUser currentUser() {
-    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-    if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+    AppUser user = account.get();
+    if (user == null) {
       return null;
     }
-    boolean admin =
-        auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-    String name = auth.getName();
+    String name = user.getDisplayName();
     return new CurrentUser(
-        name, name.substring(0, 1).toUpperCase(), admin, data.unreadNotificationCount());
+        name,
+        user.getEmail(),
+        name.substring(0, 1).toUpperCase(Locale.ROOT),
+        user.getRole() == Role.ADMIN,
+        data.unreadNotificationCount());
   }
 
   /**
@@ -78,7 +83,7 @@ public class GlobalModelAdvice {
     return data.instance();
   }
 
-  public record CurrentUser(String name, String initial, boolean admin, int unread) {
+  public record CurrentUser(String name, String email, String initial, boolean admin, int unread) {
     public boolean hasUnread() {
       return unread > 0;
     }

@@ -93,6 +93,28 @@ public class ViewMapper {
    * @param incident incydent z kategoriami
    * @return model szczegółów
    */
+  /**
+   * Szczegóły incydentu bez treści ukrytej przed osobami spoza organizacji: zostaje nagłówek i
+   * podsumowanie, a opis, diagnoza i listy są puste. Ukryta treść w ogóle nie trafia do szablonu.
+   */
+  public IncidentDetail withheldDetail(pl.koder95.incydentariusz.incident.Incident incident) {
+    IncidentDetail full = detail(incident);
+    return new IncidentDetail(
+        full.incident(),
+        markdown.render(incident.getSummary()),
+        null,
+        null,
+        null,
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        new RemediationReport(
+            false, null, null, List.of(), List.of(), List.of(), false, "Szczegóły są ukryte."));
+  }
+
   public IncidentDetail detail(pl.koder95.incydentariusz.incident.Incident incident) {
     String description = incident.getDescriptionMd();
     return new IncidentDetail(
