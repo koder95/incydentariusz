@@ -4,6 +4,8 @@ Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeńst
 
 **Stos:** Spring Boot 4 · Mustache · PostgreSQL 17 · Liquibase · Tailwind CSS v4 · Docker
 
+Wymagania i reguły domeny: [docs/WYMAGANIA.md](docs/WYMAGANIA.md) · zasady pracy w repozytorium (także dla agentów AI): [AGENTS.md](AGENTS.md)
+
 ## Moduły
 
 | Katalog | Artefakt Maven | Zawartość |
