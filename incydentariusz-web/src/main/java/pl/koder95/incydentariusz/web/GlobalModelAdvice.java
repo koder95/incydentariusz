@@ -6,6 +6,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import pl.koder95.incydentariusz.notification.NotificationService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.Role;
 import pl.koder95.incydentariusz.web.mock.MockData;
@@ -18,10 +19,12 @@ public class GlobalModelAdvice {
 
   private final MockData data;
   private final CurrentAccount account;
+  private final NotificationService notifications;
 
-  GlobalModelAdvice(MockData data, CurrentAccount account) {
+  GlobalModelAdvice(MockData data, CurrentAccount account, NotificationService notifications) {
     this.data = data;
     this.account = account;
+    this.notifications = notifications;
   }
 
   /** Zalogowany użytkownik albo {@code null} (w szablonie: {@code {{#currentUser}}}). */
@@ -37,7 +40,7 @@ public class GlobalModelAdvice {
         user.getEmail(),
         name.substring(0, 1).toUpperCase(Locale.ROOT),
         user.getRole() == Role.ADMIN,
-        data.unreadNotificationCount());
+        (int) Math.min(notifications.unreadCount(user), Integer.MAX_VALUE));
   }
 
   /**

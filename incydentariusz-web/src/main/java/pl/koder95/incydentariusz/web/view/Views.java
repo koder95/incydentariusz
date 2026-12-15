@@ -133,11 +133,45 @@ public final class Views {
       String baseUrl,
       boolean reservedNumber) {}
 
+  /**
+   * Powiadomienie w skrzynce.
+   *
+   * @param url adres, który oznacza powiadomienie jako przeczytane i prowadzi do incydentu
+   */
   public record Notification(
-      String incidentId, String title, String event, String at, boolean unread, Chip severity) {}
+      String url,
+      String incidentId,
+      String title,
+      String event,
+      String status,
+      String at,
+      boolean unread,
+      Chip severity) {}
 
+  /**
+   * Przycisk subskrypcji celu.
+   *
+   * @param url adres celu; formularz wysyła na {@code url/subscribe} albo {@code url/unsubscribe}
+   * @param following czy zalogowane konto już subskrybuje
+   * @param label napis przycisku, gdy nie subskrybuje
+   * @param followingLabel napis przycisku, gdy subskrybuje
+   */
+  public record Follow(String url, boolean following, String label, String followingLabel) {}
+
+  /**
+   * Subskrypcja na liście w ustawieniach konta.
+   *
+   * @param url strona celu; {@code null}, gdy celu już nie ma
+   * @param severities opcje progu ważności (pierwsza: wszystkie)
+   * @param channels opcje kanału
+   */
   public record Subscription(
-      String targetType, String targetLabel, String url, String minSeverity, String channel) {}
+      long id,
+      String targetType,
+      String targetLabel,
+      String url,
+      List<Option> severities,
+      List<Option> channels) {}
 
   public record Category(String code, String name, String description, List<Category> children) {}
 

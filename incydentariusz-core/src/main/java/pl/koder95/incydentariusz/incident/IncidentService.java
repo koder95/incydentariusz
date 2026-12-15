@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -51,6 +52,7 @@ public class IncidentService {
   private final CategoryRepository categories;
   private final JdbcClient jdbc;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   IncidentService(
       IncidentRepository incidents,
@@ -58,13 +60,15 @@ public class IncidentService {
       OrganizationService organizations,
       CategoryRepository categories,
       JdbcClient jdbc,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher events) {
     this.incidents = incidents;
     this.idGenerator = idGenerator;
     this.organizations = organizations;
     this.categories = categories;
     this.jdbc = jdbc;
     this.clock = clock;
+    this.events = events;
   }
 
   /**
@@ -116,10 +120,27 @@ public class IncidentService {
    * @throws RuleViolationException gdy przejście jest niedozwolone
    */
   public Incident changeStatus(IncidentId id, IncidentStatus target) {
+    return changeStatus(id, target, null);
+  }
+
+  /**
+   * Zmienia status incydentu i powiadamia subskrybentów (po zatwierdzeniu transakcji).
+   *
+   * @param id identyfikator incydentu
+   * @param target status docelowy
+   * @param actor konto zmieniające status; nie dostaje powiadomienia o własnej zmianie
+   * @return zmieniony incydent
+   * @throws RuleViolationException gdy przejście jest niedozwolone
+   */
+  public Incident changeStatus(IncidentId id, IncidentStatus target, AppUser actor) {
     Incident incident = get(id);
+    IncidentStatus previous = incident.getStatus();
     Instant now = clock.instant();
     incident.changeStatus(target, now);
     incident.touch(now);
+    events.publishEvent(
+        new IncidentStatusChanged(
+            incident.getId(), previous, target, actor == null ? null : actor.getId()));
     return incident;
   }
 

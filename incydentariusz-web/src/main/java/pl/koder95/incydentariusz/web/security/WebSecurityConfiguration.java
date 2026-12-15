@@ -29,6 +29,7 @@ import org.springframework.security.web.authentication.ExceptionMappingAuthentic
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 
 /**
@@ -71,9 +72,10 @@ public class WebSecurityConfiguration {
                     "/informants/**",
                     "/taxonomy",
                     "/register",
-                    "/register/confirm")
+                    "/register/confirm",
+                    "/unsubscribe")
                 .permitAll()
-                .requestMatchers(POST, "/register")
+                .requestMatchers(POST, "/register", "/unsubscribe")
                 .permitAll()
                 // Krok klucza dostępu: wystarczy hasło, bo tu dodaje się drugi składnik.
                 .requestMatchers(GET, "/login/passkey")
@@ -82,6 +84,11 @@ public class WebSecurityConfiguration {
                 .access(firstPasskeyOrSecondFactor(passkeys))
                 .anyRequest()
                 .authenticated())
+        // Wypis linkiem z e-maila (RFC 8058): klient poczty wysyła POST bez sesji i tokenu CSRF;
+        // uprawnieniem jest losowy token subskrypcji w treści żądania.
+        .csrf(csrf ->
+            csrf.ignoringRequestMatchers(
+                PathPatternRequestMatcher.withDefaults().matcher(POST, "/unsubscribe")))
         .addFilterBefore(
             new LoginThrottleFilter(protection), UsernamePasswordAuthenticationFilter.class)
         .formLogin(form ->

@@ -1,0 +1,23 @@
+{{> layout/header}}
+<div class="mx-auto max-w-md">
+  <div class="card grid gap-4 p-6 text-center">
+    {{#done}}
+    {{#target}}<h1>Wypisano</h1><p class="muted">Nie dostaniesz już powiadomień z subskrypcji: <strong>{{target}}</strong>.</p>{{/target}}
+    {{^target}}<h1>Nic do zrobienia</h1><p class="muted">Ta subskrypcja już nie istnieje albo link jest nieprawidłowy.</p>{{/target}}
+    <a href="/account/subscriptions" class="btn-flat">Pozostałe subskrypcje</a>
+    {{/done}}
+    {{^done}}
+    {{#target}}
+    <h1>Wypisać się?</h1>
+    <p class="muted">Przestaniesz dostawać powiadomienia z subskrypcji: <strong>{{target}}</strong>.</p>
+    <form method="post" action="/unsubscribe">
+      <input type="hidden" name="token" value="{{token}}">
+      <button type="submit" class="btn-primary w-full">Wypisz mnie</button>
+    </form>
+    {{/target}}
+    {{^target}}<h1>Nieprawidłowy link</h1><p class="muted">Ta subskrypcja już nie istnieje albo link jest nieprawidłowy.</p>
+    <a href="/account/subscriptions" class="btn-flat">Twoje subskrypcje</a>{{/target}}
+    {{/done}}
+  </div>
+</div>
+{{> layout/footer}}

@@ -1,23 +1,39 @@
 {{> layout/header}}
 <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-  <div><h1>Twoje konto</h1><p class="mt-1 muted">Powiadomienia o obserwowanych organizacjach, projektach i grupach.</p></div>
-  <form method="post" action="/account/notifications/read-all" data-mock="Makieta: oznaczanie powiadomień powstanie w kamieniu milowym 5.">
+  <div><h1>Twoje konto</h1><p class="mt-1 muted">Powiadomienia o obserwowanych organizacjach, projektach, grupach i incydentach.</p></div>
+  {{#hasUnread}}
+  <form method="post" action="/account/notifications/read-all">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
     <button type="submit" class="btn-flat">Oznacz wszystkie jako przeczytane</button>
   </form>
+  {{/hasUnread}}
 </div>
 {{> partials/tabs}}
 <ul class="grid grid-cols-1 gap-3">
   {{#notifications}}
   <li>
-    <a href="/incidents/{{incidentId}}" class="card card-hover flex items-start gap-3 p-4{{^unread}} opacity-70{{/unread}}">
+    <a href="{{url}}" class="card card-hover flex items-start gap-3 p-4{{^unread}} opacity-70{{/unread}}">
       <span class="mt-1.5 size-2.5 shrink-0 rounded-full {{#unread}}bg-primary{{/unread}}{{^unread}}bg-transparent{{/unread}}" aria-hidden="true"></span>
       <div class="min-w-0 flex-1">
-        <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{event}}</span>{{#severity}}{{> partials/chip}}{{/severity}}{{#unread}}<span class="sr-only">(nieprzeczytane)</span>{{/unread}}</div>
+        <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{event}}: {{status}}</span>{{#severity}}{{> partials/chip}}{{/severity}}{{#unread}}<span class="sr-only">(nieprzeczytane)</span>{{/unread}}</div>
         <p class="mt-1 truncate text-sm">{{title}}</p>
         <p class="mt-1 text-xs muted"><span class="mono">{{incidentId}}</span> · {{at}}</p>
       </div>
     </a>
   </li>
   {{/notifications}}
+  {{^notifications}}
+  <li class="card p-6 text-center">
+    <p class="font-medium">Brak powiadomień</p>
+    <p class="mt-1 text-sm muted">Pojawią się tu, gdy coś się zmieni w tym, co subskrybujesz.</p>
+    <a href="/account/subscriptions" class="btn-flat mt-4">Subskrypcje</a>
+  </li>
+  {{/notifications}}
 </ul>
+{{#notifications.0}}
+<nav class="mt-6 flex justify-between" aria-label="Strony powiadomień">
+  <span>{{#newerPage}}<a href="/account/notifications?page={{newerPage}}" class="btn-light">Nowsze</a>{{/newerPage}}</span>
+  <span>{{#olderPage}}<a href="/account/notifications?page={{olderPage}}" class="btn-light">Starsze</a>{{/olderPage}}</span>
+</nav>
+{{/notifications.0}}
 {{> layout/footer}}

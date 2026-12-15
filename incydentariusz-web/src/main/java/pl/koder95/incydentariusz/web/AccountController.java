@@ -1,7 +1,6 @@
 package pl.koder95.incydentariusz.web;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,30 +12,24 @@ import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.user.PasswordRules;
 import pl.koder95.incydentariusz.user.RegistrationService;
-import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.AbuseProtection;
 import pl.koder95.incydentariusz.web.security.SecondFactor;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
-import pl.koder95.incydentariusz.web.view.Views.Option;
-import pl.koder95.incydentariusz.web.view.Views.Tab;
 
 /** Logowanie, rejestracja, kategorie oraz ustawienia konta: subskrypcje i powiadomienia. */
 @Controller
 class AccountController {
 
-  private final MockData data;
   private final CategoryService categories;
   private final ViewMapper views;
   private final RegistrationService registration;
   private final AbuseProtection protection;
 
   AccountController(
-      MockData data,
       CategoryService categories,
       ViewMapper views,
       RegistrationService registration,
       AbuseProtection protection) {
-    this.data = data;
     this.categories = categories;
     this.views = views;
     this.registration = registration;
@@ -115,43 +108,5 @@ class AccountController {
     model.addAttribute("pageTitle", "Kategorie incydentów");
     model.addAttribute("categories", views.categories(categories.tree()));
     return "taxonomy";
-  }
-
-  @GetMapping("/account/subscriptions")
-  String subscriptions(Model model) {
-    model.addAttribute("pageTitle", "Subskrypcje");
-    model.addAttribute("subscriptions", data.subscriptions());
-    model.addAttribute(
-        "channels",
-        List.of(
-            new Option("IN_APP", "Tylko w aplikacji", false),
-            new Option("EMAIL_INSTANT", "E-mail natychmiast", true),
-            new Option("EMAIL_DIGEST", "Dzienny digest e-mail", false)));
-    tabs(model, true);
-    return "account/subscriptions";
-  }
-
-  @GetMapping("/account/notifications")
-  String notifications(Model model) {
-    model.addAttribute("pageTitle", "Powiadomienia");
-    model.addAttribute("notifications", data.notifications());
-    tabs(model, false);
-    return "account/notifications";
-  }
-
-  private void tabs(Model model, boolean subscriptions) {
-    model.addAttribute(
-        "tabs",
-        List.of(
-            new Tab(
-                "Powiadomienia",
-                "/account/notifications",
-                !subscriptions,
-                data.unreadNotificationCount()),
-            new Tab(
-                "Subskrypcje",
-                "/account/subscriptions",
-                subscriptions,
-                data.subscriptions().size())));
   }
 }

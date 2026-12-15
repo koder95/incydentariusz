@@ -13,7 +13,7 @@ Identyfikatory wymagań (`R-…`) są stałe. Przy zmianie wymagania zmień jego
 Serwis do **publikowania, dokumentowania i diagnozowania incydentów bezpieczeństwa**, wzorowany na bazach podatności (CVE/NVD, GitHub Security Advisories, CWE).
 
 - Każdy incydent ma publiczny identyfikator, ocenę ważności, status, oś czasu, wskaźniki kompromitacji (IoC), klasyfikację i powiązania z organizacjami i projektami.
-- Subskrybenci śledzą wybrane organizacje, projekty i grupy incydentów i dostają powiadomienia (w aplikacji i e-mailem).
+- Subskrybenci śledzą wybrane organizacje, projekty, grupy incydentów i pojedyncze incydenty i dostają powiadomienia (w aplikacji i e-mailem).
 - Ta sama aplikacja działa jako **centralny rejestr** albo jako **instancja informatora** zsynchronizowana z centralą (federacja, KM 8).
 
 Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek złośliwego oprogramowania.
@@ -176,20 +176,22 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 10. Subskrypcje i powiadomienia (KM 5)
 
-- **R-SUB-1** 🟡 Konto subskrybuje organizację, projekt albo grupę incydentów, z progiem ważności. Kanały:
-  - w aplikacji;
-  - e-mail natychmiast;
-  - dzienny digest.
-- **R-SUB-2** ⬜ Te zdarzenia tworzą powiadomienia po zatwierdzeniu transakcji (`AFTER_COMMIT`):
-  - publikacja incydentu;
-  - zmiana statusu;
-  - nowy wpis osi czasu;
-  - publikacja raportu naprawczego.
+- **R-SUB-1** ✅ Konto subskrybuje organizację, projekt, grupę incydentów albo pojedynczy incydent („Obserwuj”). Każda subskrypcja ma próg ważności (domyślnie wszystkie) i kanał:
+  - tylko w aplikacji;
+  - e-mail od razu;
+  - e-mail raz dziennie (podsumowanie o 7:00 w strefie serwisu, tylko gdy coś się wydarzyło).
 
-  Jedna osoba dostaje jedno powiadomienie na zdarzenie, nawet przy kilku pasujących subskrypcjach.
-- **R-SUB-3** ⬜ E-maile wychodzą przez outbox z ponawianiem i limitem prób. Każdy zawiera podpisany link wypisu.
-- **R-SUB-4** 🟡 Licznik nieprzeczytanych w nawigacji; oznaczanie jako przeczytane.
-- **R-SUB-5** ⬜ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) osobom spoza organizacji ani szkiców.
+  Nowa subskrypcja dostaje domyślny kanał konta (ustawienia w `/account/subscriptions`). Gość zamiast przycisku subskrypcji dostaje link do logowania. Incydentu, którego konto nie widzi (cudzy szkic), nie da się obserwować (404).
+- **R-SUB-2** 🟡 Te zdarzenia tworzą powiadomienia po zatwierdzeniu transakcji (`AFTER_COMMIT`):
+  - ✅ publikacja incydentu;
+  - ✅ zmiana statusu;
+  - ⬜ nowy wpis osi czasu (KM 7);
+  - ⬜ publikacja raportu naprawczego (KM 6).
+
+  Pasują subskrypcje organizacji-właściciela, projektu, grupy i samego incydentu. Jedna osoba dostaje jedno powiadomienie na zdarzenie, nawet przy kilku pasujących subskrypcjach; liczy się wtedy najsilniejszy kanał (e-mail od razu > raz dziennie > w aplikacji). Powiadomienia nie dostają: autor zmiany, konta wyłączone i niepotwierdzone, subskrypcje z progiem wyższym niż ważność incydentu.
+- **R-SUB-3** ✅ E-maile trafiają do kolejki (`outbox_email`) w tej samej transakcji co powiadomienie. Wysyła je zadanie cykliczne (`for update skip locked`, więc kilka instancji nie wyśle wiadomości dwa razy). Nieudaną wysyłkę ponawia po 1 min, 5 min, 30 min i 2 h; po 5 próbach wiadomość dostaje status `FAILED`. Każdy e-mail ma link wypisu z losowym tokenem subskrypcji oraz nagłówki `List-Unsubscribe` i `List-Unsubscribe-Post` (wypis jednym kliknięciem, RFC 8058). `GET /unsubscribe` tylko pyta o potwierdzenie (skanery poczty otwierają linki); wypisuje `POST` bez logowania i bez tokenu CSRF.
+- **R-SUB-4** ✅ Licznik nieprzeczytanych w nawigacji. Kliknięcie powiadomienia oznacza je jako przeczytane i prowadzi do incydentu; jest też „Oznacz wszystkie jako przeczytane”. Cudze powiadomienia i subskrypcje dają 404.
+- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji.
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
@@ -259,15 +261,14 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 2 | Design system, makiety wszystkich widoków | ✅ |
 | 3 | Model danych, organizacje, grupy, zastrzeżone slugi, generator ID, incydenty, wyszukiwanie | ✅ |
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
-| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ⬜ |
+| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu i raportów dochodzą w KM 6–7) |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ⬜ |
 | 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
-Widoki z KM 5–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
+Widoki z KM 6–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
 - CVE/CWE;
 - informatorzy;
-- subskrypcje, powiadomienia;
 - stan synchronizacji.
 
 Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` traci odpowiednie metody.

@@ -1,0 +1,114 @@
+# Kamień milowy 5: subskrypcje, powiadomienia i kolejka e-maili.
+databaseChangeLog:
+  - changeSet:
+      id: 008-notification-channel
+      author: incydentariusz
+      comment: Domyślny kanał nowych subskrypcji konta.
+      changes:
+        - addColumn:
+            tableName: app_user
+            columns:
+              - column:
+                  name: notification_channel
+                  type: varchar(16)
+                  defaultValue: IN_APP
+                  constraints: { nullable: false }
+        - sql:
+            sql: >-
+              alter table app_user add constraint ck_app_user_notification_channel
+              check (notification_channel in ('IN_APP', 'EMAIL_INSTANT', 'EMAIL_DIGEST'));
+
+  - changeSet:
+      id: 008-subscription
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: subscription
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_subscription } }
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_subscription_user, references: app_user(id), deleteCascade: true }
+              - column: { name: target_type, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: target_id, type: bigint, constraints: { nullable: false } }
+              - column: { name: min_severity, type: varchar(16), remarks: "Najniższa ważność, o której powiadamiać; null = wszystkie." }
+              - column: { name: channel, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: unsubscribe_token, type: varchar(64), remarks: "Losowy token linku wypisu w e-mailach.", constraints: { nullable: false, unique: true, uniqueConstraintName: uq_subscription_unsubscribe_token } }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: subscription
+            columnNames: user_id, target_type, target_id
+            constraintName: uq_subscription_target
+        - createIndex:
+            tableName: subscription
+            indexName: ix_subscription_target
+            columns:
+              - column: { name: target_type }
+              - column: { name: target_id }
+        - sql:
+            sql: >-
+              alter table subscription add constraint ck_subscription_target_type
+              check (target_type in ('ORGANIZATION', 'PROJECT', 'INCIDENT_GROUP', 'INCIDENT'));
+              alter table subscription add constraint ck_subscription_channel
+              check (channel in ('IN_APP', 'EMAIL_INSTANT', 'EMAIL_DIGEST'));
+              alter table subscription add constraint ck_subscription_min_severity
+              check (min_severity in ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFORMATIONAL'));
+
+  - changeSet:
+      id: 008-notification
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: notification
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_notification } }
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_notification_user, references: app_user(id), deleteCascade: true }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_notification_incident, references: incident(id), deleteCascade: true }
+              - column: { name: event_type, type: varchar(24), constraints: { nullable: false } }
+              - column: { name: status, type: varchar(16), remarks: "Status incydentu po zdarzeniu.", constraints: { nullable: false } }
+              - column: { name: channel, type: varchar(16), remarks: "Najsilniejszy kanał spośród pasujących subskrypcji.", constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: read_at, type: timestamp with time zone }
+              - column: { name: digested_at, type: timestamp with time zone, remarks: "Kiedy trafiło do dziennego podsumowania e-mail." }
+        - createIndex:
+            tableName: notification
+            indexName: ix_notification_user
+            columns:
+              - column: { name: user_id }
+              - column: { name: created_at, descending: true }
+        - sql:
+            sql: >-
+              create index ix_notification_pending_digest on notification (user_id)
+              where channel = 'EMAIL_DIGEST' and digested_at is null;
+
+  - changeSet:
+      id: 008-outbox-email
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: outbox_email
+            remarks: Wiadomości do wysłania; worker ponawia nieudane próby z rosnącą przerwą.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_outbox_email } }
+              - column: { name: recipient, type: varchar(254), constraints: { nullable: false } }
+              - column: { name: subject, type: varchar(300), constraints: { nullable: false } }
+              - column: { name: body, type: text, constraints: { nullable: false } }
+              - column: { name: unsubscribe_url, type: varchar(500) }
+              - column: { name: status, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: attempts, type: int, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: next_attempt_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: last_error, type: varchar(1000) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: sent_at, type: timestamp with time zone }
+        - sql:
+            sql: >-
+              alter table outbox_email add constraint ck_outbox_email_status
+              check (status in ('PENDING', 'SENT', 'FAILED'));
+              create index ix_outbox_email_pending on outbox_email (next_attempt_at) where status = 'PENDING';

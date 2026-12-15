@@ -16,9 +16,7 @@
       <button type="submit" class="btn-light">Archiwizuj</button>
     </form>
     {{/group.archived}}{{/canManage}}
-    <form method="post" action="/orgs/{{org.slug}}/groups/{{group.slug}}/subscribe" data-mock="Makieta: subskrypcje powstaną w kamieniu milowym 5.">
-    <button type="submit" class="btn-primary">Subskrybuj grupę</button>
-  </form>
+    {{> partials/follow}}
   </div>
 </div>
 {{> partials/incident-list}}

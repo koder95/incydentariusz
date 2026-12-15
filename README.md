@@ -74,4 +74,6 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `INCYDENTARIUSZ_RESERVED_SLUGS` | `acme,kdr` | slugi organizacji zastrzeżone dla właściciela serwisu |
 | `INCYDENTARIUSZ_BASE_URL` | `http://localhost:8080` | publiczny adres serwisu: linki aktywacyjne w e-mailach i domena kluczy dostępu (WebAuthn) |
 | `INCYDENTARIUSZ_MAIL_FROM` | `Incydentariusz <no-reply@incydentariusz.local>` | nadawca wiadomości (aktywacja konta, powiadomienia) |
+| `INCYDENTARIUSZ_MAIL_OUTBOX_INTERVAL` | `PT30S` | przerwa między przebiegami wysyłki kolejki e-maili (ISO-8601) |
+| `INCYDENTARIUSZ_MAIL_DIGEST_CRON` | `0 0 7 * * *` | kiedy wysyłać dzienne podsumowania powiadomień (cron Springa, strefa serwisu) |
 | `SPRING_PROFILES_ACTIVE` | — | `dev` lub `prod` |

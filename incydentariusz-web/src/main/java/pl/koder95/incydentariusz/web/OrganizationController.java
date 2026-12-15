@@ -28,6 +28,7 @@ import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.organization.SlugPolicy;
 import pl.koder95.incydentariusz.project.Project;
+import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
@@ -54,6 +55,7 @@ class OrganizationController {
   private final CurrentAccount account;
   private final ViewMapper views;
   private final MockData data;
+  private final SubscriptionService subscriptions;
 
   OrganizationController(
       OrganizationService organizations,
@@ -64,7 +66,8 @@ class OrganizationController {
       AccessPolicy access,
       CurrentAccount account,
       ViewMapper views,
-      MockData data) {
+      MockData data,
+      SubscriptionService subscriptions) {
     this.organizations = organizations;
     this.memberships = memberships;
     this.incidents = incidents;
@@ -74,6 +77,7 @@ class OrganizationController {
     this.account = account;
     this.views = views;
     this.data = data;
+    this.subscriptions = subscriptions;
   }
 
   @GetMapping("/orgs")
@@ -151,6 +155,8 @@ class OrganizationController {
     model.addAttribute("pageTitle", g.name() + " · " + org.name());
     model.addAttribute("org", org);
     model.addAttribute("group", g);
+    model.addAttribute(
+        "follow", SubscriptionController.group(subscriptions, account.get(), incidentGroup));
     model.addAttribute("canManage", access.canManage(account.get(), organization));
     model.addAttribute(
         "incidents", search(IncidentQuery.builder().organization(org.slug()).group(g.slug())));
@@ -255,6 +261,8 @@ class OrganizationController {
     model.addAttribute("org", org);
     model.addAttribute("project", view);
     model.addAttribute(
+        "follow", SubscriptionController.project(subscriptions, account.get(), project));
+    model.addAttribute(
         "incidents", search(IncidentQuery.builder().organization(org.slug()).project(view.slug())));
     model.addAttribute(
         "breadcrumbs",
@@ -330,6 +338,8 @@ class OrganizationController {
     String base = "/orgs/" + org.slug();
     model.addAttribute("org", org);
     model.addAttribute("canManage", access.canManage(user, organization));
+    model.addAttribute(
+        "follow", SubscriptionController.organization(subscriptions, user, organization));
     List<Tab> tabs =
         new ArrayList<>(
             List.of(

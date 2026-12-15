@@ -1,0 +1,12 @@
+{{#follow}}
+{{#currentUser}}
+<form method="post" action="{{url}}/{{#following}}unsubscribe{{/following}}{{^following}}subscribe{{/following}}">
+  {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+  {{#following}}<button type="submit" class="btn-bordered" title="Kliknij, aby zrezygnować">
+    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+    {{followingLabel}}<span class="sr-only"> (kliknij, aby zrezygnować)</span></button>{{/following}}
+  {{^following}}<button type="submit" class="btn-primary">{{label}}</button>{{/following}}
+</form>
+{{/currentUser}}
+{{^currentUser}}<a href="/login" class="btn-primary" title="Zaloguj się, aby subskrybować">{{label}}</a>{{/currentUser}}
+{{/follow}}

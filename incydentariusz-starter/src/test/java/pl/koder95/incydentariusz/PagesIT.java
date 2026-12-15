@@ -9,10 +9,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Pageable;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.core.GrantedAuthority;
@@ -39,6 +42,19 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import pl.koder95.incydentariusz.incident.Incident;
+import pl.koder95.incydentariusz.incident.IncidentDetails;
+import pl.koder95.incydentariusz.incident.IncidentId;
+import pl.koder95.incydentariusz.incident.IncidentService;
+import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.notification.NotificationRepository;
+import pl.koder95.incydentariusz.organization.OrganizationService;
+import pl.koder95.incydentariusz.subscription.SubscriptionRepository;
+import pl.koder95.incydentariusz.subscription.SubscriptionService;
+import pl.koder95.incydentariusz.subscription.SubscriptionTarget;
+import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.user.AppUserRepository;
 
 /**
  * Renderuje strony na prawdziwej bazie z danymi demonstracyjnymi i sprawdza formularze. Kompilator
@@ -48,7 +64,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     properties = {
       "incydentariusz.demo-data=true",
       "incydentariusz.main-informant-email=informator@example.test",
-      "incydentariusz.admin-password=haslo-testowe-1"
+      "incydentariusz.admin-password=haslo-testowe-1",
+      "incydentariusz.scheduling.enabled=false"
     })
 @AutoConfigureMockMvc
 @Import(PagesIT.Postgres.class)
@@ -71,6 +88,13 @@ class PagesIT {
   @Autowired MockMvcTester mvc;
 
   @MockitoBean JavaMailSender mailSender;
+
+  @Autowired IncidentService incidentService;
+  @Autowired AppUserRepository users;
+  @Autowired SubscriptionRepository subscriptionRepository;
+  @Autowired NotificationRepository notificationRepository;
+  @Autowired SubscriptionService subscriptionService;
+  @Autowired OrganizationService organizationService;
 
   static Stream<String> publicPages() {
     return Stream.of(
@@ -262,6 +286,30 @@ class PagesIT {
     }
     assertThat(login(ANALYST, DEMO_PASSWORD)).hasRedirectedUrl("/login?blocked");
     assertThat(mvc.get().uri("/login?blocked=1")).bodyText().contains("Za dużo nieudanych prób");
+  }
+
+  @Test
+  void anonymousFollowLeadsToLogin() {
+    assertThat(mvc.get().uri("/orgs/acme"))
+        .bodyText()
+        .contains("href=\"/login\" class=\"btn-primary\" title=\"Zaloguj się, aby subskrybować\"");
+    assertThat(mvc.post().uri("/orgs/acme/subscribe").with(csrf()))
+        .hasStatus3xxRedirection()
+        .redirectedUrl()
+        .endsWith("/login");
+  }
+
+  @Test
+  void unsubscribeLinkWithUnknownTokenChangesNothing() {
+    assertThat(mvc.get().uri("/unsubscribe?token=nieznany"))
+        .hasStatusOk()
+        .bodyText()
+        .contains("Nieprawidłowy link");
+    // Wypis jednym kliknięciem z klienta poczty: bez sesji i bez tokenu CSRF.
+    assertThat(mvc.post().uri("/unsubscribe").param("token", "nieznany"))
+        .hasStatusOk()
+        .bodyText()
+        .contains("Nic do zrobienia");
   }
 
   /** Analityk ACME: pełna obsługa incydentów ACME, nic poza nią. */
@@ -582,6 +630,101 @@ class PagesIT {
   @Nested
   @WithMockUser(username = MANAGER)
   class MedxManager {
+
+    @Test
+    void followsOrganizationGetsNotifiedAndUnsubscribesByEmailLink() {
+      assertThat(mvc.post().uri("/orgs/acme/subscribe").with(csrf()))
+          .hasRedirectedUrl("/orgs/acme");
+      assertThat(mvc.get().uri("/orgs/acme")).bodyText().contains("Subskrybujesz");
+      assertThat(mvc.get().uri("/account/subscriptions"))
+          .bodyText()
+          .contains("Organizacja", "href=\"/orgs/acme\"", "Wszystkie ważności");
+
+      AppUser analyst = users.findByEmail(ANALYST).orElseThrow();
+      Incident incident =
+          incidentService.create(
+              "acme",
+              "web",
+              new IncidentDetails(
+                  "Powiadomienie o nowym incydencie",
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  Severity.HIGH,
+                  null,
+                  null,
+                  Instant.now(),
+                  null,
+                  Set.of()),
+              analyst);
+      incidentService.changeStatus(
+          IncidentId.parse(incident.getPublicId()), IncidentStatus.PUBLISHED, analyst);
+
+      assertThat(mvc.get().uri("/account/notifications"))
+          .bodyText()
+          .contains("Nowy incydent: Opublikowany", "Powiadomienie o nowym incydencie")
+          .contains("Oznacz wszystkie jako przeczytane");
+      AppUser manager = users.findByEmail(MANAGER).orElseThrow();
+      long notificationId =
+          notificationRepository
+              .findByUserIdOrderByCreatedAtDescIdDesc(manager.getId(), Pageable.ofSize(1))
+              .getContent()
+              .getFirst()
+              .getId();
+      assertThat(mvc.get().uri("/account/notifications/" + notificationId))
+          .hasRedirectedUrl("/incidents/" + incident.getPublicId());
+      assertThat(mvc.post().uri("/account/notifications/read-all").with(csrf()))
+          .hasRedirectedUrl("/account/notifications");
+
+      String token =
+          subscriptionRepository.findByUserIdOrderByCreatedAtDesc(manager.getId()).stream()
+              .filter(s -> s.getTargetType() == SubscriptionTarget.ORGANIZATION)
+              .findFirst()
+              .orElseThrow()
+              .getUnsubscribeToken();
+      assertThat(mvc.get().uri("/unsubscribe?token=" + token))
+          .bodyText()
+          .contains("Wypisać się?", "ACME");
+      assertThat(mvc.get().uri("/orgs/acme")).bodyText().contains("Subskrybujesz");
+      assertThat(mvc.post().uri("/unsubscribe").param("token", token))
+          .bodyText()
+          .contains("Wypisano", "ACME");
+      assertThat(mvc.get().uri("/orgs/acme")).bodyText().doesNotContain("Subskrybujesz");
+    }
+
+    @Test
+    void followsAndUnfollowsProjectGroupAndIncident() {
+      for (String url :
+          List.of("/projects/acme/shop", "/orgs/acme/groups/web", "/incidents/" + LOG4SHELL)) {
+        assertThat(mvc.post().uri(url + "/subscribe").with(csrf())).hasRedirectedUrl(url);
+        assertThat(mvc.get().uri(url)).bodyText().contains("action=\"" + url + "/unsubscribe\"");
+      }
+      assertThat(mvc.get().uri("/account/subscriptions"))
+          .bodyText()
+          .contains("Projekt", "Grupa incydentów", "Incydent", LOG4SHELL);
+      for (String url :
+          List.of("/projects/acme/shop", "/orgs/acme/groups/web", "/incidents/" + LOG4SHELL)) {
+        assertThat(mvc.post().uri(url + "/unsubscribe").with(csrf())).hasRedirectedUrl(url);
+      }
+      assertThat(mvc.get().uri("/account/subscriptions"))
+          .bodyText()
+          .contains("Nic jeszcze nie subskrybujesz");
+    }
+
+    @Test
+    void cannotFollowSomeoneElsesDraftOrTouchOtherSubscriptions() {
+      assertThat(mvc.post().uri("/incidents/" + DRAFT + "/subscribe").with(csrf())).hasStatus(404);
+      AppUser analyst = users.findByEmail(ANALYST).orElseThrow();
+      long foreign =
+          subscriptionService
+              .follow(
+                  analyst, SubscriptionTarget.ORGANIZATION, organizationService.get("kdr").getId())
+              .getId();
+      assertThat(mvc.post().uri("/account/subscriptions/" + foreign + "/remove").with(csrf()))
+          .hasStatus(404);
+    }
 
     @Test
     void groupCanBeCreatedButNotWithReservedFormat() {

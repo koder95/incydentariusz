@@ -41,6 +41,18 @@ public enum IncidentStatus {
    *
    * @return {@code true} dla każdego statusu poza {@link #DRAFT}
    */
+  /** Polska nazwa do wyświetlenia (strony, e-maile). */
+  public String label() {
+    return switch (this) {
+      case DRAFT -> "Szkic";
+      case PUBLISHED -> "Opublikowany";
+      case INVESTIGATING -> "W analizie";
+      case MITIGATED -> "Złagodzony";
+      case RESOLVED -> "Rozwiązany";
+      case REJECTED -> "Odrzucony";
+    };
+  }
+
   public boolean isPublic() {
     return this != DRAFT;
   }
