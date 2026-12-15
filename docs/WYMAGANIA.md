@@ -153,6 +153,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Ukryta treść **nie może trafić do odpowiedzi HTTP** (jest usuwana z modelu widoku w kontrolerze, nie tylko w szablonie). Dotyczy to także przyszłego API i kanału Atom (KM 7).
   - Wyszukiwarka dopasowuje ukryte incydenty tylko po tytule i podsumowaniu.
   - Przy edycji ukrycie zapisuje się **przed** nową treścią.
+  - Osoby spoza organizacji nie dostają informacji, że szczegóły ukryto: strona wygląda jak incydent, który ma tylko podsumowanie. Komunikat „Szczegóły ukryte publicznie” widzi tylko zespół.
 - **R-INC-9** ⬜ (KM 7) Historia zmian (`incident_revision`: kolejne rewizje ze snapshotem treści, autorem i czasem).
 - **R-INC-10** ⬜ (KM 7) Dodatkowe dotknięte organizacje i projekty (`incident_affected`).
 
@@ -233,6 +234,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-UI-3** ✅ Interfejs i komunikaty są **po polsku**, w języku neutralnym płciowo (np. „zakładasz”, nie „zakładałeś”).
 - **R-UI-4** ✅ Dostępność: etykiety pól, `aria-*` dla sekcji i komunikatów, link „Przejdź do treści”.
 - **R-UI-5** ✅ Strony błędów 403, 404 i 500 w stylu serwisu.
+- **R-UI-7** ✅ Zakładki incydentu bez treści dla oglądającego nie są pokazywane: „CVE / CWE” tylko dla zespołu prowadzącego naprawę albo gdy opublikowany raport zawiera wpisy, „Raport naprawczy” tylko dla zespołu albo po publikacji. Adres ukrytej zakładki przekierowuje na przegląd incydentu, a gdy zostaje sam „Przegląd”, pasek zakładek znika.
 - **R-UI-6** ⬜ (KM 7) Kanał Atom `/feeds/incidents.atom` i JSON API `/api/v1/incidents` tylko do odczytu, z poszanowaniem R-INC-8 i R-ROLE-2.
 
 ## 13. Bezpieczeństwo (przekrojowo)

@@ -174,6 +174,9 @@ class IncidentController {
   @GetMapping("/{publicId}/vulnerabilities")
   String vulnerabilities(@PathVariable String publicId, Model model) {
     IncidentDetail detail = prepare(publicId, "vulnerabilities", model);
+    if (!hasVulnerabilitiesTab(detail)) {
+      return "redirect:/incidents/" + detail.incident().publicId();
+    }
     model.addAttribute("pageTitle", "CVE / CWE · " + detail.incident().publicId());
     if (!model.containsAttribute("rejectedReference")) {
       model.addAttribute("rejectedReference", "");
@@ -307,6 +310,9 @@ class IncidentController {
   @GetMapping("/{publicId}/remediation")
   String remediation(@PathVariable String publicId, Model model) {
     IncidentDetail detail = prepare(publicId, "remediation", model);
+    if (!hasRemediationTab(detail)) {
+      return "redirect:/incidents/" + detail.incident().publicId();
+    }
     model.addAttribute("pageTitle", "Raport naprawczy · " + detail.incident().publicId());
     return "incidents/remediation";
   }
@@ -565,17 +571,24 @@ class IncidentController {
     model.addAttribute(
         "showActions",
         access.canChangeStatus(user, incident) || access.canDeleteDraft(user, incident));
-    model.addAttribute(
-        "tabs",
-        List.of(
-            new Tab("Przegląd", base, "overview".equals(activeTab), null),
-            new Tab(
-                "CVE / CWE",
-                base + "/vulnerabilities",
-                "vulnerabilities".equals(activeTab),
-                detail.vulnerabilities().size()),
-            new Tab(
-                "Raport naprawczy", base + "/remediation", "remediation".equals(activeTab), null)));
+    // Zakładki bez treści dla oglądającego nie są pokazywane; sama „Przegląd” też nie.
+    List<Tab> tabs = new java.util.ArrayList<>();
+    tabs.add(new Tab("Przegląd", base, "overview".equals(activeTab), null));
+    if (hasVulnerabilitiesTab(detail)) {
+      tabs.add(
+          new Tab(
+              "CVE / CWE",
+              base + "/vulnerabilities",
+              "vulnerabilities".equals(activeTab),
+              detail.vulnerabilities().size()));
+    }
+    if (hasRemediationTab(detail)) {
+      tabs.add(
+          new Tab(
+              "Raport naprawczy", base + "/remediation", "remediation".equals(activeTab), null));
+    }
+    model.addAttribute("tabs", tabs.size() > 1 ? tabs : List.of());
+    model.addAttribute("showVulnerabilities", hasVulnerabilitiesTab(detail));
     model.addAttribute(
         "breadcrumbs",
         List.of(
@@ -583,6 +596,19 @@ class IncidentController {
             new Crumb(detail.incident().orgName(), "/orgs/" + detail.incident().orgSlug()),
             new Crumb(incident.getPublicId(), null)));
     return detail;
+  }
+
+  /**
+   * Zakładka CVE/CWE ma treść: zespół prowadzi na niej naprawę, a inni widzą wpisy z opublikowanego
+   * raportu.
+   */
+  private static boolean hasVulnerabilitiesTab(IncidentDetail detail) {
+    return detail.remediation().canManage() || !detail.vulnerabilities().isEmpty();
+  }
+
+  /** Zakładka raportu ma treść dla zespołu i, po publikacji, dla wszystkich widzących szczegóły. */
+  private static boolean hasRemediationTab(IncidentDetail detail) {
+    return detail.remediation().canManage() || detail.remediation().published();
   }
 
   private static IncidentId id(String publicId) {

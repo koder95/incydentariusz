@@ -69,6 +69,7 @@
     </section>
 
     {{^detailsWithheld}}
+    {{#showVulnerabilities}}
     <section class="card" aria-labelledby="vuln-h">
       <div class="mb-3 flex items-center justify-between">
         <h2 id="vuln-h">CVE / CWE</h2>
@@ -83,6 +84,7 @@
       {{/vulnerabilities.size}}
       {{^vulnerabilities.size}}<p class="text-sm muted">Brak podpiętych CVE/CWE.</p>{{/vulnerabilities.size}}
     </section>
+    {{/showVulnerabilities}}
 
     <section class="card" aria-labelledby="ref-h">
       <h2 id="ref-h" class="mb-3">Źródła</h2>

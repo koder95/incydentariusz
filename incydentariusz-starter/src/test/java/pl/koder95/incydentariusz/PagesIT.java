@@ -126,8 +126,6 @@ class PagesIT {
         "/cwe?q=injection",
         "/cwe?q=79&page=3",
         "/cve/CVE-2024-3094",
-        "/incidents/" + XZ + "/vulnerabilities",
-        "/incidents/" + XZ + "/remediation",
         "/taxonomy",
         "/login",
         "/login?error",
@@ -193,14 +191,17 @@ class PagesIT {
         .doesNotContain("Opublikuj", "Zapisz podsumowanie", "Szkic raportu");
     assertThat(mvc.get().uri("/incidents/" + LOG4SHELL)).bodyText().contains("<dt>CVSS</dt>");
 
+    // Bez opublikowanego raportu zakładki CVE/CWE i raportu nie mają treści: nie ma ich wcale.
     assertThat(mvc.get().uri("/incidents/" + XZ + "/vulnerabilities"))
-        .bodyText()
-        .contains("Brak opublikowanego stanu naprawy")
-        .doesNotContain("CVE-2024-3094");
+        .hasRedirectedUrl("/incidents/" + XZ);
     assertThat(mvc.get().uri("/incidents/" + XZ + "/remediation"))
+        .hasRedirectedUrl("/incidents/" + XZ);
+    assertThat(mvc.get().uri("/incidents/" + XZ))
         .bodyText()
-        .contains("nie został jeszcze opublikowany");
-    assertThat(mvc.get().uri("/incidents/" + XZ)).bodyText().doesNotContain("<dt>CVSS</dt>");
+        .doesNotContain("<dt>CVSS</dt>", "aria-label=\"Sekcje\"", "/vulnerabilities\"");
+    assertThat(mvc.get().uri("/incidents/" + LOG4SHELL))
+        .bodyText()
+        .contains("aria-label=\"Sekcje\"", "/vulnerabilities\"", "/remediation\"");
 
     assertThat(mvc.get().uri("/cve/CVE-2021-44228")).bodyText().contains(LOG4SHELL, "2.17.1");
     assertThat(mvc.get().uri("/cve/CVE-2024-3094")).bodyText().doesNotContain(XZ);
@@ -618,8 +619,7 @@ class PagesIT {
       assertThat(mvc.get().uri("/vulnerabilities/suggest?q=x")).bodyText().isEqualTo("[]");
 
       assertThat(mvc.get().uri("/incidents/" + XZ + "/vulnerabilities"))
-          .bodyText()
-          .doesNotContain("Podepnij CVE / CWE", "CVE-2024-3094");
+          .hasRedirectedUrl("/incidents/" + XZ);
       assertThat(
               mvc.post()
                   .uri("/incidents/" + XZ + "/vulnerabilities")
@@ -709,15 +709,19 @@ class PagesIT {
       assertThat(mvc.get().uri(location).with(outsider))
           .hasStatusOk()
           .bodyText()
-          .contains(
-              "Wyciek kluczy w repozytorium", "Jawne podsumowanie wycieku.", "Szczegóły ukryte.")
-          .doesNotContain("zaszyfrowanyklucz42", "Dostęp do kopii", "Diagnoza", "Oś czasu");
+          .contains("Wyciek kluczy w repozytorium", "Jawne podsumowanie wycieku.")
+          .doesNotContain(
+              "zaszyfrowanyklucz42",
+              "Dostęp do kopii",
+              "Diagnoza",
+              "Oś czasu",
+              "Szczegóły ukryte",
+              "aria-label=\"Sekcje\"");
       assertThat(mvc.get().uri(location + "/vulnerabilities").with(outsider))
-          .bodyText()
-          .doesNotContain("Podepnij CVE / CWE");
+          .hasRedirectedUrl(location);
       assertThat(mvc.get().uri(location + "/remediation").with(outsider))
-          .bodyText()
-          .doesNotContain("Szkic raportu");
+          .hasRedirectedUrl(location);
+      assertThat(mvc.get().uri(location)).bodyText().contains("aria-label=\"Sekcje\"");
       assertThat(mvc.get().uri("/incidents?q=zaszyfrowanyklucz42").with(outsider))
           .bodyText()
           .doesNotContain("Wyciek kluczy w repozytorium");
