@@ -1,7 +1,3 @@
-| `INCYDENTARIUSZ_CATALOG_ONLINE` | `true` | czy pobierać CVE z NVD i katalog CWE z MITRE; `false` zostawia tylko lokalny katalog i wpisy ręczne |
-| `INCYDENTARIUSZ_CATALOG_NVD_URL` | `https://services.nvd.nist.gov/rest/json/cves/2.0` | adres NVD CVE API 2.0 |
-| `INCYDENTARIUSZ_CATALOG_NVD_API_KEY` | — | klucz API NVD (sekret); bez niego odświeżanie CVE robi przerwy, żeby zmieścić się w limicie zapytań |
-| `INCYDENTARIUSZ_CATALOG_CWE_URL` | `https://cwe.mitre.org/data/xml/cwec_latest.xml.zip` | archiwum XML katalogu CWE od MITRE |
 # Incydentariusz
 
 Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeństwa — na wzór baz podatności (CVE/CWE). Incydenty mają identyfikatory `INC-AAA-BBB-YYYY-NNNN`, oś czasu, IoC, podpięte CVE/CWE z raportami naprawczymi, a subskrybenci dostają powiadomienia o wybranych organizacjach, projektach i grupach incydentów.
@@ -17,6 +13,7 @@ Wymagania i reguły domeny: [docs/WYMAGANIA.md](docs/WYMAGANIA.md) · zasady pra
 | `incydentariusz-core` | `pl.koder95:incydentariusz` | wyłącznie logika: model, persystencja, migracje Liquibase, serwisy |
 | `incydentariusz-web` | `pl.koder95:incydentariusz-web` | kontrolery, szablony Mustache, Tailwind, Spring Security |
 | `incydentariusz-starter` | `pl.koder95:incydentariusz-starter` | uruchamialna aplikacja Spring Boot |
+
 
 Moduł logiki nie może zależeć od web ani startera — pilnuje tego `maven-enforcer-plugin` i test ArchUnit.
 
@@ -81,3 +78,7 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `INCYDENTARIUSZ_MAIL_OUTBOX_INTERVAL` | `PT30S` | przerwa między przebiegami wysyłki kolejki e-maili (ISO-8601) |
 | `INCYDENTARIUSZ_MAIL_DIGEST_CRON` | `0 0 7 * * *` | kiedy wysyłać dzienne podsumowania powiadomień (cron Springa, strefa serwisu) |
 | `SPRING_PROFILES_ACTIVE` | — | `dev` lub `prod` |
+| `INCYDENTARIUSZ_CATALOG_ONLINE` | `true` | czy pobierać CVE z NVD i katalog CWE z MITRE; `false` zostawia tylko lokalny katalog i wpisy ręczne |
+| `INCYDENTARIUSZ_CATALOG_NVD_URL` | `https://services.nvd.nist.gov/rest/json/cves/2.0` | adres NVD CVE API 2.0 |
+| `INCYDENTARIUSZ_CATALOG_NVD_API_KEY` | — | klucz API NVD (sekret); bez niego odświeżanie CVE robi przerwy, żeby zmieścić się w limicie zapytań |
+| `INCYDENTARIUSZ_CATALOG_CWE_URL` | `https://cwe.mitre.org/data/xml/cwec_latest.xml.zip` | archiwum XML katalogu CWE od MITRE |
