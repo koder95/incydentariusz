@@ -31,6 +31,8 @@ class NotificationMessages {
               .formatted(i.getSeverity().label(), i.getPublicId(), i.getTitle());
       case STATUS_CHANGED ->
           "%s: %s (%s)".formatted(i.getPublicId(), n.getStatus().label(), i.getTitle());
+      case REMEDIATION_PUBLISHED ->
+          "%s: opublikowano raport naprawczy (%s)".formatted(i.getPublicId(), i.getTitle());
     };
   }
 

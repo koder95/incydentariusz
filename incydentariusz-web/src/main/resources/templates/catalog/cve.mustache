@@ -10,7 +10,7 @@
 </div>
 <div class="grid gap-6 lg:grid-cols-3">
   <div class="flex flex-col gap-6 lg:col-span-2">
-    <section class="card"><h2 class="mb-2">Opis</h2><p class="text-sm">{{description}}</p></section>
+    <section class="card"><h2 class="mb-2">Opis</h2>{{#description}}<p class="text-sm">{{description}}</p>{{/description}}{{^description}}<p class="text-sm muted">Brak opisu.</p>{{/description}}</section>
     <section aria-labelledby="linked-h">
       <h2 id="linked-h" class="mb-3">Incydenty i stan naprawy</h2>
       {{> partials/linked-incidents}}
@@ -18,12 +18,12 @@
   </div>
   <aside class="card h-fit">
     <h2 class="mb-3">Ocena</h2>
-    <p class="text-4xl font-semibold text-danger">{{cvss}}</p>
+    {{#cvss}}<p class="text-4xl font-semibold text-danger">{{cvss}}</p>{{/cvss}}{{^cvss}}<p class="text-sm muted">Brak oceny CVSS.</p>{{/cvss}}
     <p class="mono mt-2 text-xs break-all muted">{{cvssVector}}</p>
     <dl class="dl-grid mt-4">
-      <dt>Publikacja</dt><dd>{{published}}</dd>
+      {{#published}}<dt>Publikacja</dt><dd>{{published}}</dd>{{/published}}
       <dt>Źródło</dt><dd>{{source}}</dd>
-      <dt>CWE</dt><dd class="flex flex-wrap gap-1">{{#cwes}}<a href="/cwe/{{.}}" class="chip-default font-mono hover:opacity-80">{{.}}</a>{{/cwes}}</dd>
+      {{#cwes.size}}<dt>CWE</dt><dd class="flex flex-wrap gap-1">{{#cwes}}<a href="/cwe/{{.}}" class="chip-default font-mono hover:opacity-80">{{.}}</a>{{/cwes}}</dd>{{/cwes.size}}
     </dl>
   </aside>
 </div>

@@ -45,6 +45,17 @@ class AccessPolicyTest {
   }
 
   @Test
+  void onlyAnalystsManageVulnerabilities() {
+    Incident published = incident(IncidentStatus.PUBLISHED, reporter);
+    assertThat(policy.canManageVulnerabilities(analyst, published)).isTrue();
+    assertThat(policy.canManageVulnerabilities(manager, published)).isTrue();
+    assertThat(policy.canManageVulnerabilities(admin, published)).isTrue();
+    assertThat(policy.canManageVulnerabilities(reporter, published)).isFalse();
+    assertThat(policy.canManageVulnerabilities(outsider, published)).isFalse();
+    assertThat(policy.canManageVulnerabilities(null, published)).isFalse();
+  }
+
+  @Test
   void administratorMayDoEverything() {
     Incident draft = incident(IncidentStatus.DRAFT, reporter);
     assertThat(policy.canManage(admin, acme)).isTrue();

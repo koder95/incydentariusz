@@ -11,3 +11,5 @@ incydentariusz:
   reserved-slugs: acme, kdr, konf
   scheduling:
     enabled: false
+  catalog:
+    online: false

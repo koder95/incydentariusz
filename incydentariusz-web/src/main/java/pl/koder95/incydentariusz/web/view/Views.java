@@ -66,6 +66,15 @@ public final class Views {
 
   public record Reference(String label, String url) {}
 
+  /**
+   * CVE albo CWE na incydencie.
+   *
+   * @param linkId identyfikator podpięcia do formularzy; {@code null} dla wpisu z opublikowanego
+   *     raportu
+   * @param statusOptions stany do wyboru przy zmianie (bieżący i dozwolone przejścia); puste, gdy
+   *     oglądający nie może zmieniać
+   * @param projectOptions projekty organizacji do formularza edycji, z zaznaczonym bieżącym
+   */
   public record VulnerabilityLink(
       String id,
       String kind,
@@ -74,7 +83,24 @@ public final class Views {
       Chip status,
       String fixedVersion,
       String note,
-      String project) {
+      String project,
+      Long linkId,
+      List<Option> projectOptions,
+      List<Option> statusOptions) {
+
+    /** Wpis tylko do odczytu (makiety, raport). */
+    public VulnerabilityLink(
+        String id,
+        String kind,
+        String title,
+        String cvss,
+        Chip status,
+        String fixedVersion,
+        String note,
+        String project) {
+      this(id, kind, title, cvss, status, fixedVersion, note, project, null, List.of(), List.of());
+    }
+
     public String url() {
       return "/" + kind.toLowerCase(java.util.Locale.ROOT) + "/" + id;
     }
@@ -142,13 +168,29 @@ public final class Views {
     }
   }
 
+  /**
+   * Raport naprawczy w widoku.
+   *
+   * @param published czy raport jest opublikowany
+   * @param publishedAt data publikacji
+   * @param summary podsumowanie jako bezpieczny HTML
+   * @param summaryMd podsumowanie w Markdown do formularza (tylko dla zespołu)
+   * @param remediated wpisy usunięte
+   * @param accepted wpisy nieusunięte z uzasadnieniem (ryzyko zaakceptowane, nie dotyczy)
+   * @param open wpisy otwarte (podejrzewane, potwierdzone)
+   * @param canManage czy oglądający prowadzi naprawę (widzi bieżący stan i formularze)
+   * @param canPublish czy można teraz opublikować
+   * @param blockedReason powód, dla którego nie można opublikować
+   */
   public record RemediationReport(
       boolean published,
       String publishedAt,
       String summary,
+      String summaryMd,
       List<VulnerabilityLink> remediated,
       List<VulnerabilityLink> accepted,
       List<VulnerabilityLink> open,
+      boolean canManage,
       boolean canPublish,
       String blockedReason) {}
 
@@ -161,12 +203,27 @@ public final class Views {
       String published,
       String source,
       List<String> cwes,
-      int incidentCount) {}
+      long incidentCount) {}
 
-  public record Cwe(String id, String name, String description, String parent, int incidentCount) {}
+  public record Cwe(
+      String id, String name, String description, String parent, long incidentCount) {}
 
-  /** Incydent widziany z perspektywy CVE/CWE: z jakim stanem naprawy jest podpięty. */
-  public record LinkedIncident(Incident incident, Chip remediation, String fixedVersion) {}
+  /**
+   * Incydent widziany z perspektywy CVE/CWE: z jakim stanem naprawy jest podpięty.
+   *
+   * @param published czy stan pochodzi z opublikowanego raportu (dla zespołu: z bieżącej pracy)
+   */
+  public record LinkedIncident(
+      Incident incident, Chip remediation, String fixedVersion, boolean published) {}
+
+  /**
+   * Strona listy z przejściami do sąsiednich stron.
+   *
+   * @param prevUrl adres poprzedniej strony albo {@code null}
+   * @param nextUrl adres następnej strony albo {@code null}
+   * @param label opis, np. „Strona 2 z 19”
+   */
+  public record Pager(String prevUrl, String nextUrl, String label) {}
 
   public record Informant(
       String code,

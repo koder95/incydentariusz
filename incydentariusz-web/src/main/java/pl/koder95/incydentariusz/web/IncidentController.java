@@ -42,9 +42,11 @@ import pl.koder95.incydentariusz.taxonomy.Category;
 import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.taxonomy.CategoryService.CategoryNode;
 import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
+import pl.koder95.incydentariusz.web.view.RemediationViews;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
 import pl.koder95.incydentariusz.web.view.Views.IncidentDetail;
@@ -78,6 +80,8 @@ class IncidentController {
   private final CurrentAccount account;
   private final Clock clock;
   private final SubscriptionService subscriptions;
+  private final RemediationService remediation;
+  private final RemediationViews remediationViews;
 
   IncidentController(
       IncidentService incidents,
@@ -87,7 +91,11 @@ class IncidentController {
       AccessPolicy access,
       CurrentAccount account,
       Clock clock,
-      SubscriptionService subscriptions) {
+      SubscriptionService subscriptions,
+      RemediationService remediation,
+      RemediationViews remediationViews) {
+    this.remediation = remediation;
+    this.remediationViews = remediationViews;
     this.subscriptions = subscriptions;
     this.access = access;
     this.account = account;
@@ -167,12 +175,133 @@ class IncidentController {
   String vulnerabilities(@PathVariable String publicId, Model model) {
     IncidentDetail detail = prepare(publicId, "vulnerabilities", model);
     model.addAttribute("pageTitle", "CVE / CWE · " + detail.incident().publicId());
-    model.addAttribute(
-        "remediationStatuses",
-        Arrays.stream(RemediationStatus.values())
-            .map(s -> new Option(s.name(), Chip.of(s).label(), false))
-            .toList());
+    if (!model.containsAttribute("rejectedReference")) {
+      model.addAttribute("rejectedReference", "");
+    }
+    Incident incident = incidents.get(id(publicId));
+    if (detail.remediation().canManage()) {
+      model.addAttribute(
+          "initialStatuses",
+          List.of(
+              new Option(
+                  RemediationStatus.SUSPECTED.name(), RemediationStatus.SUSPECTED.label(), true),
+              new Option(
+                  RemediationStatus.CONFIRMED.name(), RemediationStatus.CONFIRMED.label(), false)));
+      model.addAttribute(
+          "projects",
+          organizations.projects(incident.getOwnerOrganization().getSlug()).stream()
+              .map(p -> new Option(p.getSlug(), p.getName(), false))
+              .toList());
+      model.addAttribute("cweSuggestions", remediation.suggestedCwes(incident));
+    }
     return "incidents/vulnerabilities";
+  }
+
+  @PostMapping("/{publicId}/vulnerabilities")
+  String linkVulnerability(
+      @PathVariable String publicId,
+      @RequestParam String reference,
+      @RequestParam(defaultValue = "SUSPECTED") String status,
+      @RequestParam(required = false) String project,
+      @RequestParam(required = false) String manualTitle,
+      @RequestParam(required = false) String manualCvss,
+      RedirectAttributes redirect) {
+    IncidentId id = manageable(publicId);
+    try {
+      RemediationStatus initial = parse(RemediationStatus.class, status);
+      if (initial == null) {
+        throw new DomainException("Nieznany stan naprawy: " + status);
+      }
+      var link =
+          remediation.link(id, reference, initial, project, manualTitle, decimal(manualCvss));
+      redirect.addFlashAttribute("flash", "Podpięto " + link.getRefId() + ".");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+      redirect.addFlashAttribute("rejectedReference", reference);
+    }
+    return "redirect:/incidents/" + id.format() + "/vulnerabilities";
+  }
+
+  @PostMapping("/{publicId}/vulnerabilities/{linkId}")
+  String changeVulnerability(
+      @PathVariable String publicId,
+      @PathVariable long linkId,
+      @RequestParam String status,
+      @RequestParam(required = false) String fixedVersion,
+      @RequestParam(required = false) String note,
+      @RequestParam(required = false) String project,
+      RedirectAttributes redirect) {
+    IncidentId id = manageable(publicId);
+    try {
+      RemediationStatus target = parse(RemediationStatus.class, status);
+      if (target == null) {
+        throw new DomainException("Nieznany stan naprawy: " + status);
+      }
+      var link = remediation.change(id, linkId, target, fixedVersion, note, project, account.get());
+      redirect.addFlashAttribute("flash", link.getRefId() + ": " + link.getStatus().label() + ".");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/incidents/" + id.format() + "/vulnerabilities";
+  }
+
+  @PostMapping("/{publicId}/vulnerabilities/{linkId}/delete")
+  String unlinkVulnerability(
+      @PathVariable String publicId, @PathVariable long linkId, RedirectAttributes redirect) {
+    IncidentId id = manageable(publicId);
+    try {
+      remediation.unlink(id, linkId);
+      redirect.addFlashAttribute("flash", "Odpięto wpis.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/incidents/" + id.format() + "/vulnerabilities";
+  }
+
+  @PostMapping("/{publicId}/remediation/summary")
+  String saveRemediationSummary(
+      @PathVariable String publicId,
+      @RequestParam(required = false) String summary,
+      RedirectAttributes redirect) {
+    IncidentId id = manageable(publicId);
+    try {
+      remediation.saveSummary(id, summary);
+      redirect.addFlashAttribute("flash", "Zapisano podsumowanie raportu.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/incidents/" + id.format() + "/remediation";
+  }
+
+  @PostMapping("/{publicId}/remediation/publish")
+  String publishRemediation(@PathVariable String publicId, RedirectAttributes redirect) {
+    IncidentId id = manageable(publicId);
+    try {
+      remediation.publish(id, account.get());
+      redirect.addFlashAttribute(
+          "flash", "Opublikowano raport naprawczy. Subskrybenci dostaną powiadomienie.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/incidents/" + id.format() + "/remediation";
+  }
+
+  /** Incydent, w którym bieżący użytkownik prowadzi naprawę CVE/CWE (inaczej 404 albo 403). */
+  private IncidentId manageable(String publicId) {
+    IncidentId id = id(publicId);
+    AccessPolicy.require(access.canManageVulnerabilities(account.get(), visible(id)));
+    return id;
+  }
+
+  private static java.math.BigDecimal decimal(String text) {
+    if (text == null || text.isBlank()) {
+      return null;
+    }
+    try {
+      return new java.math.BigDecimal(text.strip().replace(',', '.'));
+    } catch (NumberFormatException e) {
+      throw new DomainException("Ocena CVSS musi być liczbą, np. 9,8.");
+    }
   }
 
   @GetMapping("/{publicId}/remediation")
@@ -407,7 +536,13 @@ class IncidentController {
     AppUser user = account.get();
     Incident incident = visible(id(publicId));
     boolean revealed = access.canSeeDetails(user, incident);
-    IncidentDetail detail = revealed ? views.detail(incident) : views.withheldDetail(incident);
+    IncidentDetail detail;
+    if (revealed) {
+      RemediationViews.Remediation fix = remediationViews.of(incident, user);
+      detail = views.detail(incident, fix.vulnerabilities(), fix.report());
+    } else {
+      detail = views.withheldDetail(incident);
+    }
     model.addAttribute("detailsWithheld", !revealed);
     model.addAttribute("detailsHiddenPublicly", revealed && incident.isDetailsHidden());
     String base = "/incidents/" + incident.getPublicId();

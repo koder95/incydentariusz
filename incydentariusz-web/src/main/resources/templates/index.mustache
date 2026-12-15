@@ -72,6 +72,7 @@
         <li><a href="/cwe/{{id}}" class="flex items-center justify-between gap-3 rounded-xl p-2 -m-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"><span class="text-sm"><span class="id-tag mr-2">{{id}}</span>{{name}}</span><span class="chip-default">{{incidentCount}}</span></a></li>
         {{/topCwes}}
       </ul>
+      {{^topCwes}}<p class="text-sm muted">Brak opublikowanych raportów naprawczych z CWE.</p>{{/topCwes}}
     </section>
   </aside>
 </div>

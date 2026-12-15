@@ -1,3 +1,7 @@
+| `INCYDENTARIUSZ_CATALOG_ONLINE` | `true` | czy pobierać CVE z NVD i katalog CWE z MITRE; `false` zostawia tylko lokalny katalog i wpisy ręczne |
+| `INCYDENTARIUSZ_CATALOG_NVD_URL` | `https://services.nvd.nist.gov/rest/json/cves/2.0` | adres NVD CVE API 2.0 |
+| `INCYDENTARIUSZ_CATALOG_NVD_API_KEY` | — | klucz API NVD (sekret); bez niego odświeżanie CVE robi przerwy, żeby zmieścić się w limicie zapytań |
+| `INCYDENTARIUSZ_CATALOG_CWE_URL` | `https://cwe.mitre.org/data/xml/cwec_latest.xml.zip` | archiwum XML katalogu CWE od MITRE |
 # Incydentariusz
 
 Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeństwa — na wzór baz podatności (CVE/CWE). Incydenty mają identyfikatory `INC-AAA-BBB-YYYY-NNNN`, oś czasu, IoC, podpięte CVE/CWE z raportami naprawczymi, a subskrybenci dostają powiadomienia o wybranych organizacjach, projektach i grupach incydentów.

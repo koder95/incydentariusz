@@ -90,6 +90,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Edycja i usunięcie **własnego** szkicu | — | — | ✓ | ✓ | ✓ | ✓ |
 | Edycja dowolnego incydentu organizacji | — | — | — | ✓ | ✓ | ✓ |
 | Publikacja i zmiany statusu | — | — | — | ✓ | ✓ | ✓ |
+| CVE/CWE, stan naprawy i raport naprawczy przed publikacją | — | — | — | ✓ | ✓ | ✓ |
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
 | Panel `/admin` | — | — | — | — | — | ✓ |
 
@@ -161,18 +162,27 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 9. CVE / CWE i raporty naprawcze (KM 6)
 
-- **R-VULN-1** 🟡 Lokalne katalogi:
-  - CVE: ręcznie albo z NVD API 2.0 (opcjonalny klucz API; odświeżanie w tle tylko podpiętych wpisów);
-  - CWE: import z XML MITRE, okresowo i ręcznie z panelu.
-- **R-VULN-2** ⬜ Podpinanie CVE/CWE do incydentu z autouzupełnianiem. Przy CVE system podpowiada powiązane CWE.
-- **R-VULN-3** ⬜ Statusy naprawy: `SUSPECTED` → `CONFIRMED` → `REMEDIATED`, albo `NOT_AFFECTED` / `RISK_ACCEPTED`. Przy `REMEDIATED` wymagana jest wersja naprawcza albo notatka.
-- **R-VULN-4** ⬜ Raport naprawczy można opublikować, gdy:
-  - incydent jest `MITIGATED` lub `RESOLVED`;
-  - żaden wpis CVE/CWE nie ma statusu `SUSPECTED`.
+- **R-VULN-1** ✅ Lokalne katalogi:
+  - CVE trafiają do katalogu przy podpinaniu: z NVD API 2.0 (opcjonalny klucz API `INCYDENTARIUSZ_CATALOG_NVD_API_KEY`) albo ręcznie z tytułem i oceną, gdy NVD nie zna wpisu lub nie odpowiada. Z NVD brany jest tytuł (nazwa CISA albo pierwsze zdanie opisu), ocena (CVSS 4.0, potem 3.1, 3.0, 2.0; najpierw ocena główna) i CWE. Podpięte CVE z NVD starsze niż 7 dni są odświeżane codziennie w tle, najwyżej 20 naraz;
+  - CWE: import z archiwum XML MITRE (bez encji zewnętrznych, bez wpisów wycofanych; rodzic z widoku 1000). Import rusza w tle, gdy katalog jest pusty albo starszy niż 30 dni, a administrator uruchamia go ręcznie na stronie `/cwe`. Import dodaje i aktualizuje wpisy, nigdy ich nie usuwa;
+  - `INCYDENTARIUSZ_CATALOG_ONLINE=false` wyłącza pobieranie z sieci: zostaje lokalny katalog i wpisy ręczne.
+- **R-VULN-2** ✅ Analityk podpina CVE/CWE do incydentu (identyfikator bez względu na wielkość liter, opcjonalnie projekt organizacji) z autouzupełnianiem z lokalnego katalogu. Ten sam wpis można podpiąć do incydentu tylko raz. CWE przypisane przez NVD do podpiętych CVE są podpowiadane do podpięcia jednym kliknięciem.
+- **R-VULN-3** ✅ Stany naprawy i dozwolone przejścia:
+  - `SUSPECTED` → `CONFIRMED`, `NOT_AFFECTED`;
+  - `CONFIRMED` → `REMEDIATED`, `RISK_ACCEPTED`, `NOT_AFFECTED`;
+  - `REMEDIATED` → `CONFIRMED` (powrót luki);
+  - `RISK_ACCEPTED` → `CONFIRMED`, `REMEDIATED`;
+  - `NOT_AFFECTED` → `SUSPECTED`.
 
-  Do publikacji szczegóły naprawy widzą tylko analitycy organizacji (ochrona niezałatanych luk).
-- **R-VULN-5** 🟡 `/cve/{id}` i `/cwe/{id}` pokazują incydenty z danym wpisem i stan ich naprawy.
-- **R-VULN-6** 🟡 Ocena CVSS incydentu nie jest wpisywana w formularzu. Szczegóły incydentu pokazują najwyższą ocenę CVSS spośród podpiętych CVE, z odnośnikiem do CVE, z którego pochodzi (CWE nie mają własnej oceny). Wyliczanie i wyświetlanie są gotowe; wartości pojawią się po wdrożeniu podpinania CVE (R-VULN-2). Przy ukrytych szczegółach (R-INC-8) ocena jest ukryta razem z listą CVE.
+  Nowy wpis jest `SUSPECTED` albo `CONFIRMED`. `REMEDIATED` wymaga wersji naprawczej albo notatki, `RISK_ACCEPTED` uzasadnienia w notatce. System zapisuje, kto i kiedy oznaczył wpis jako usunięty.
+- **R-VULN-4** ✅ Raport naprawczy można opublikować, gdy:
+  - incydent jest `MITIGATED` lub `RESOLVED`;
+  - żaden wpis CVE/CWE nie ma statusu `SUSPECTED`;
+  - podsumowanie (Markdown, sanityzowane) jest uzupełnione.
+
+  Publikacja zapisuje migawkę wpisów (usunięte, nieusunięte z uzasadnieniem, otwarte) i powiadamia subskrybentów. Ponowna publikacja zastępuje migawkę. Bieżący stan naprawy widzą tylko analitycy organizacji; pozostali widzą wyłącznie ostatnią opublikowaną migawkę (ochrona niezałatanych luk), a przy ukrytych szczegółach (R-INC-8) nic.
+- **R-VULN-5** ✅ `/cve/{id}` i `/cwe/{id}` pokazują incydenty z danym wpisem i stan ich naprawy: analityk organizacji widzi bieżący stan swoich incydentów, pozostali stan z opublikowanych raportów. Liczby incydentów w katalogu i „Najczęstsze CWE” na stronie głównej liczą tylko opublikowane raporty incydentów o jawnych szczegółach.
+- **R-VULN-6** ✅ Ocena CVSS incydentu nie jest wpisywana w formularzu. Szczegóły incydentu pokazują najwyższą ocenę CVSS spośród podpiętych CVE widocznych dla oglądającego, z odnośnikiem do CVE, z którego pochodzi (CWE nie mają własnej oceny). Przy ukrytych szczegółach (R-INC-8) ocena jest ukryta razem z listą CVE.
 
 ## 10. Subskrypcje i powiadomienia (KM 5)
 
@@ -186,7 +196,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - ✅ publikacja incydentu;
   - ✅ zmiana statusu;
   - ⬜ nowy wpis osi czasu (KM 7);
-  - ⬜ publikacja raportu naprawczego (KM 6).
+  - ✅ publikacja raportu naprawczego.
 
   Pasują subskrypcje organizacji-właściciela, projektu, grupy i samego incydentu. Jedna osoba dostaje jedno powiadomienie na zdarzenie, nawet przy kilku pasujących subskrypcjach; liczy się wtedy najsilniejszy kanał (e-mail od razu > raz dziennie > w aplikacji). Powiadomienia nie dostają: autor zmiany, konta wyłączone i niepotwierdzone, subskrypcje z progiem wyższym niż ważność incydentu.
 - **R-SUB-3** ✅ E-maile trafiają do kolejki (`outbox_email`) w tej samej transakcji co powiadomienie. Wysyła je zadanie cykliczne (`for update skip locked`, więc kilka instancji nie wyśle wiadomości dwa razy). Nieudaną wysyłkę ponawia po 1 min, 5 min, 30 min i 2 h; po 5 próbach wiadomość dostaje status `FAILED`. Każdy e-mail ma link wypisu z losowym tokenem subskrypcji oraz nagłówki `List-Unsubscribe` i `List-Unsubscribe-Post` (wypis jednym kliknięciem, RFC 8058). `GET /unsubscribe` tylko pyta o potwierdzenie (skanery poczty otwierają linki); wypisuje `POST` bez logowania i bez tokenu CSRF.
@@ -261,13 +271,12 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 2 | Design system, makiety wszystkich widoków | ✅ |
 | 3 | Model danych, organizacje, grupy, zastrzeżone slugi, generator ID, incydenty, wyszukiwanie | ✅ |
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
-| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu i raportów dochodzą w KM 6–7) |
-| 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ⬜ |
+| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu dochodzą w KM 7) |
+| 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
 | 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
-Widoki z KM 6–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
-- CVE/CWE;
+Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
 - informatorzy;
 - stan synchronizacji.
 

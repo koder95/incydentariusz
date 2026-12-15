@@ -1,0 +1,144 @@
+# Kamień milowy 6: katalogi CVE i CWE, podpinanie do incydentów i raporty naprawcze.
+databaseChangeLog:
+  - changeSet:
+      id: 010-cwe-entry
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: cwe_entry
+            remarks: Katalog słabości CWE importowany z XML MITRE.
+            columns:
+              - column: { name: cwe_id, type: varchar(16), remarks: "Np. CWE-79.", constraints: { primaryKey: true, primaryKeyName: pk_cwe_entry } }
+              - column: { name: name, type: varchar(500), constraints: { nullable: false } }
+              - column: { name: description, type: text }
+              - column: { name: parent_id, type: varchar(16), remarks: "Główny rodzic (ChildOf, Primary); bez klucza obcego, bo import idzie w dowolnej kolejności." }
+              - column: { name: imported_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table cwe_entry add constraint ck_cwe_entry_id check (cwe_id ~ '^CWE-[0-9]{1,6}$');
+
+  - changeSet:
+      id: 010-cve-entry
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: cve_entry
+            remarks: Lokalny katalog CVE; wpisy pobrane z NVD albo dodane ręcznie.
+            columns:
+              - column: { name: cve_id, type: varchar(32), remarks: "Np. CVE-2021-44228.", constraints: { primaryKey: true, primaryKeyName: pk_cve_entry } }
+              - column: { name: title, type: varchar(300), constraints: { nullable: false } }
+              - column: { name: description, type: text }
+              - column: { name: cvss_score, type: 'numeric(3,1)' }
+              - column: { name: cvss_vector, type: varchar(200) }
+              - column: { name: published_at, type: timestamp with time zone }
+              - column: { name: source, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: synced_at, type: timestamp with time zone, remarks: "Ostatnie pobranie z NVD." }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table cve_entry add constraint ck_cve_entry_id check (cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$');
+              alter table cve_entry add constraint ck_cve_entry_source check (source in ('MANUAL', 'NVD'));
+              alter table cve_entry add constraint ck_cve_entry_cvss check (cvss_score between 0 and 10);
+        - createTable:
+            tableName: cve_cwe
+            remarks: Słabości CWE przypisane do CVE przez NVD (podpowiedzi przy podpinaniu).
+            columns:
+              - column:
+                  name: cve_id
+                  type: varchar(32)
+                  constraints: { nullable: false, foreignKeyName: fk_cve_cwe_cve, references: cve_entry(cve_id), deleteCascade: true }
+              - column: { name: cwe_id, type: varchar(16), remarks: "Bez klucza obcego: katalog CWE może nie być jeszcze zaimportowany.", constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: cve_cwe
+            columnNames: cve_id, cwe_id
+            constraintName: pk_cve_cwe
+
+  - changeSet:
+      id: 010-incident-vulnerability
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident_vulnerability
+            remarks: CVE albo CWE podpięte do incydentu wraz ze stanem naprawy.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_incident_vulnerability } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_vulnerability_incident, references: incident(id), deleteCascade: true }
+              - column:
+                  name: cve_id
+                  type: varchar(32)
+                  constraints: { foreignKeyName: fk_incident_vulnerability_cve, references: cve_entry(cve_id) }
+              - column:
+                  name: cwe_id
+                  type: varchar(16)
+                  constraints: { foreignKeyName: fk_incident_vulnerability_cwe, references: cwe_entry(cwe_id) }
+              - column:
+                  name: project_id
+                  type: bigint
+                  remarks: Projekt organizacji, w którym występowała luka; opcjonalny.
+                  constraints: { foreignKeyName: fk_incident_vulnerability_project, references: project(id) }
+              - column: { name: status, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: fixed_version, type: varchar(100) }
+              - column: { name: note, type: varchar(2000) }
+              - column: { name: remediated_at, type: timestamp with time zone }
+              - column:
+                  name: remediated_by
+                  type: bigint
+                  constraints: { foreignKeyName: fk_incident_vulnerability_remediated_by, references: app_user(id), deleteSetNull: true }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table incident_vulnerability add constraint ck_incident_vulnerability_target
+              check ((cve_id is null) <> (cwe_id is null));
+              alter table incident_vulnerability add constraint ck_incident_vulnerability_status
+              check (status in ('SUSPECTED', 'CONFIRMED', 'REMEDIATED', 'NOT_AFFECTED', 'RISK_ACCEPTED'));
+              create unique index uq_incident_vulnerability_cve on incident_vulnerability (incident_id, cve_id) where cve_id is not null;
+              create unique index uq_incident_vulnerability_cwe on incident_vulnerability (incident_id, cwe_id) where cwe_id is not null;
+              create index ix_incident_vulnerability_cve on incident_vulnerability (cve_id);
+              create index ix_incident_vulnerability_cwe on incident_vulnerability (cwe_id);
+
+  - changeSet:
+      id: 010-remediation-report
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: remediation_report
+            remarks: Raport naprawczy incydentu; publikacja zapisuje migawkę wpisów CVE/CWE.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_remediation_report } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, unique: true, uniqueConstraintName: uq_remediation_report_incident, foreignKeyName: fk_remediation_report_incident, references: incident(id), deleteCascade: true }
+              - column: { name: summary_md, type: text }
+              - column: { name: published_at, type: timestamp with time zone }
+              - column:
+                  name: published_by
+                  type: bigint
+                  constraints: { foreignKeyName: fk_remediation_report_published_by, references: app_user(id), deleteSetNull: true }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createTable:
+            tableName: remediation_report_item
+            remarks: Migawka wpisu CVE/CWE z chwili publikacji raportu; to ją widzą osoby spoza zespołu.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_remediation_report_item } }
+              - column:
+                  name: report_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_remediation_report_item_report, references: remediation_report(id), deleteCascade: true }
+              - column: { name: kind, type: varchar(8), constraints: { nullable: false } }
+              - column: { name: ref_id, type: varchar(32), constraints: { nullable: false } }
+              - column: { name: title, type: varchar(500), constraints: { nullable: false } }
+              - column: { name: cvss_score, type: 'numeric(3,1)' }
+              - column: { name: project_name, type: varchar(200) }
+              - column: { name: status, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: fixed_version, type: varchar(100) }
+              - column: { name: note, type: varchar(2000) }
+              - column: { name: position, type: int, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table remediation_report_item add constraint ck_remediation_report_item_kind check (kind in ('CVE', 'CWE'));
+              create index ix_remediation_report_item_ref on remediation_report_item (kind, ref_id);

@@ -13,10 +13,14 @@ import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.notification.NotificationService;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.vulnerability.CweEntry;
+import pl.koder95.incydentariusz.vulnerability.RemediationService;
+import pl.koder95.incydentariusz.vulnerability.VulnerabilityCatalog;
 import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
+import pl.koder95.incydentariusz.web.view.Views.Cwe;
 import pl.koder95.incydentariusz.web.view.Views.SeverityStat;
 
 /**
@@ -33,6 +37,8 @@ class HomeController {
   private final MockData data;
   private final NotificationService notifications;
   private final CurrentAccount account;
+  private final RemediationService remediation;
+  private final VulnerabilityCatalog catalog;
 
   HomeController(
       IncidentService incidents,
@@ -41,7 +47,11 @@ class HomeController {
       ViewMapper views,
       MockData data,
       NotificationService notifications,
-      CurrentAccount account) {
+      CurrentAccount account,
+      RemediationService remediation,
+      VulnerabilityCatalog catalog) {
+    this.remediation = remediation;
+    this.catalog = catalog;
     this.notifications = notifications;
     this.account = account;
     this.incidents = incidents;
@@ -70,7 +80,17 @@ class HomeController {
         "totalIncidents", perSeverity.values().stream().mapToLong(Long::longValue).sum());
     model.addAttribute("totalOrgs", organizations.list().size());
     model.addAttribute("totalInformants", data.informants().size());
-    model.addAttribute("topCwes", data.cwes().stream().limit(4).toList());
+    model.addAttribute(
+        "topCwes",
+        remediation.topPublishedCwes(4).stream()
+            .map(e ->
+                new Cwe(
+                    e.getKey(),
+                    catalog.findCwe(e.getKey()).map(CweEntry::getName).orElse(""),
+                    null,
+                    null,
+                    e.getValue()))
+            .toList());
     AppUser user = account.get();
     model.addAttribute(
         "watched",

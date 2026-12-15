@@ -72,6 +72,14 @@ public class AccessPolicy {
     return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
   }
 
+  /**
+   * Podpinanie CVE/CWE, stany naprawy, raport naprawczy i wgląd w bieżący (nieopublikowany) stan
+   * naprawy: analityk organizacji. Pozostali widzą tylko opublikowany raport (R-VULN-4).
+   */
+  public boolean canManageVulnerabilities(AppUser user, Incident incident) {
+    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
+  }
+
   /** Usunięcie szkicu: analityk organizacji albo autor szkicu. */
   public boolean canDeleteDraft(AppUser user, Incident incident) {
     return incident.getStatus() == IncidentStatus.DRAFT && canEdit(user, incident);

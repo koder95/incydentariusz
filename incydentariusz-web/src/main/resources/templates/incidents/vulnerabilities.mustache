@@ -2,10 +2,35 @@
 {{> partials/incident-head}}
 {{^detailsWithheld}}
 {{#detail}}
+{{#remediation}}
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-  <p class="text-sm muted">Podpięte CVE i CWE wraz ze stanem naprawy. Szczegóły naprawy są publiczne dopiero po opublikowaniu raportu.</p>
-  <button type="button" class="btn-primary" data-dialog-open="add-vuln">Podepnij CVE / CWE</button>
+  {{#canManage}}<p class="text-sm muted">Podpięte CVE i CWE wraz ze stanem naprawy. Osoby spoza zespołu zobaczą je dopiero w opublikowanym raporcie naprawczym.</p>
+  <button type="button" class="btn-primary" data-dialog-open="add-vuln">Podepnij CVE / CWE</button>{{/canManage}}
+  {{^canManage}}{{#published}}<p class="text-sm muted">Stan naprawy według raportu opublikowanego {{publishedAt}}.</p>{{/published}}{{/canManage}}
 </div>
+{{/remediation}}
+
+{{#cweSuggestions.size}}
+<section class="card mb-4" aria-labelledby="sugg-h">
+  <h2 id="sugg-h" class="mb-1">Podpowiadane CWE</h2>
+  <p class="mb-3 text-sm muted">NVD przypisało te słabości do podpiętych CVE.</p>
+  <ul class="grid gap-2">
+    {{#cweSuggestions}}
+    <li class="surface-muted flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
+      <span><a href="/cwe/{{id}}" class="mono font-medium hover:text-primary">{{id}}</a> <span class="text-sm">{{#name}}{{name}}{{/name}}{{^name}}<span class="muted">brak w lokalnym katalogu</span>{{/name}}</span> <span class="text-xs muted">z {{fromCve}}</span></span>
+      {{#name}}
+      <form method="post" action="/incidents/{{i.publicId}}/vulnerabilities">
+        {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+        <input type="hidden" name="reference" value="{{id}}">
+        <input type="hidden" name="status" value="SUSPECTED">
+        <button type="submit" class="btn-light btn-sm">Podepnij</button>
+      </form>
+      {{/name}}
+    </li>
+    {{/cweSuggestions}}
+  </ul>
+</section>
+{{/cweSuggestions.size}}
 
 {{#vulnerabilities.size}}
 <ul class="grid gap-3 md:hidden">
@@ -14,12 +39,14 @@
     <div class="flex items-center justify-between gap-2"><a href="{{url}}" class="mono font-medium hover:text-primary">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</div>
     <p class="mt-1 text-sm">{{title}}</p>
     <p class="mt-1 text-xs muted">{{#cvss}}CVSS {{cvss}} · {{/cvss}}{{#fixedVersion}}naprawa w {{fixedVersion}}{{/fixedVersion}}</p>
+    {{#note}}<p class="mt-1 text-xs muted">{{note}}</p>{{/note}}
+    {{#linkId}}<button type="button" class="btn-light btn-sm mt-3" data-dialog-open="edit-vuln-{{linkId}}">Zmień stan</button>{{/linkId}}
   </li>
   {{/vulnerabilities}}
 </ul>
 <div class="table-wrap hidden md:block">
   <table class="table">
-    <thead><tr><th scope="col">Identyfikator</th><th scope="col">Opis</th><th scope="col">CVSS</th><th scope="col">Stan naprawy</th><th scope="col">Wersja naprawcza</th><th scope="col"><span class="sr-only">Akcje</span></th></tr></thead>
+    <thead><tr><th scope="col">Identyfikator</th><th scope="col">Opis</th><th scope="col">CVSS</th><th scope="col">Stan naprawy</th><th scope="col">Wersja naprawcza</th>{{#detail.remediation.canManage}}<th scope="col"><span class="sr-only">Akcje</span></th>{{/detail.remediation.canManage}}</tr></thead>
     <tbody>
       {{#vulnerabilities}}
       <tr>
@@ -28,59 +55,106 @@
         <td>{{#cvss}}<span class="font-semibold">{{cvss}}</span>{{/cvss}}{{^cvss}}<span class="muted">—</span>{{/cvss}}</td>
         <td>{{#status}}{{> partials/chip}}{{/status}}</td>
         <td class="mono">{{#fixedVersion}}{{fixedVersion}}{{/fixedVersion}}{{^fixedVersion}}<span class="muted">—</span>{{/fixedVersion}}</td>
-        <td><button type="button" class="btn-light btn-sm" data-dialog-open="edit-vuln">Zmień stan</button></td>
+        {{#linkId}}<td><button type="button" class="btn-light btn-sm" data-dialog-open="edit-vuln-{{linkId}}">Zmień stan</button></td>{{/linkId}}
       </tr>
       {{/vulnerabilities}}
     </tbody>
   </table>
 </div>
+
+{{#vulnerabilities}}
+{{#linkId}}
+<dialog id="edit-vuln-{{linkId}}" class="modal" aria-labelledby="edit-vuln-{{linkId}}-h">
+  <div class="grid gap-4 p-6">
+    <form method="post" action="/incidents/{{i.publicId}}/vulnerabilities/{{linkId}}" class="grid gap-4">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <h2 id="edit-vuln-{{linkId}}-h">Stan naprawy <span class="mono">{{id}}</span></h2>
+      <div class="field">
+        <label for="e-status-{{linkId}}" class="label">Stan</label>
+        <select id="e-status-{{linkId}}" name="status" class="select">{{#statusOptions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/statusOptions}}</select>
+      </div>
+      <div class="field">
+        <label for="e-project-{{linkId}}" class="label">Projekt</label>
+        <select id="e-project-{{linkId}}" name="project" class="select">
+          <option value="">— bez projektu —</option>
+          {{#projectOptions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/projectOptions}}
+        </select>
+      </div>
+      <div class="field">
+        <label for="e-fixed-{{linkId}}" class="label">Wersja naprawcza</label>
+        <input id="e-fixed-{{linkId}}" name="fixedVersion" class="input mono" maxlength="100" value="{{fixedVersion}}" placeholder="np. 2.17.1">
+        <p class="hint">Stan „Usunięte” wymaga wersji naprawczej albo notatki, a „Ryzyko zaakceptowane” uzasadnienia w notatce.</p>
+      </div>
+      <div class="field">
+        <label for="e-note-{{linkId}}" class="label">Notatka</label>
+        <textarea id="e-note-{{linkId}}" name="note" class="textarea min-h-20" maxlength="2000">{{note}}</textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+        <button type="submit" class="btn-primary">Zapisz</button>
+      </div>
+    </form>
+    <form method="post" action="/incidents/{{i.publicId}}/vulnerabilities/{{linkId}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <button type="submit" class="btn-light btn-sm text-danger">Odepnij {{id}}</button>
+    </form>
+  </div>
+</dialog>
+{{/linkId}}
+{{/vulnerabilities}}
 {{/vulnerabilities.size}}
 {{^vulnerabilities.size}}
-<div class="card py-12 text-center"><p class="font-medium">Brak podpiętych CVE/CWE</p><p class="mt-1 text-sm muted">Podepnij wpisy z katalogu lub pobierz CVE z NVD.</p></div>
+{{#remediation}}
+{{#canManage}}<div class="card py-12 text-center"><p class="font-medium">Brak podpiętych CVE/CWE</p><p class="mt-1 text-sm muted">Podepnij wpis z katalogu albo pobierz CVE z NVD.</p></div>{{/canManage}}
+{{^canManage}}<div class="card py-12 text-center"><p class="font-medium">Brak opublikowanego stanu naprawy</p><p class="mt-1 text-sm muted">CVE i CWE tego incydentu będą widoczne po opublikowaniu raportu naprawczego.</p></div>{{/canManage}}
+{{/remediation}}
 {{/vulnerabilities.size}}
 {{/detail}}
 
+{{#detail.remediation.canManage}}
 <dialog id="add-vuln" class="modal" aria-labelledby="add-vuln-h">
-  <form method="post" action="/incidents/{{i.publicId}}/vulnerabilities" class="grid gap-4 p-6" data-mock="Makieta: podpinanie CVE/CWE powstanie w kamieniu milowym 6.">
+  <form method="post" action="/incidents/{{i.publicId}}/vulnerabilities" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
     <h2 id="add-vuln-h">Podepnij CVE / CWE</h2>
     <div class="field">
       <label for="v-id" class="label">Identyfikator</label>
-      <input id="v-id" name="id" class="input mono" placeholder="CVE-2021-44228 lub CWE-79" list="vuln-suggest" required>
-      <datalist id="vuln-suggest"><option value="CVE-2021-44228"><option value="CVE-2023-4966"><option value="CVE-2024-3094"><option value="CWE-79"><option value="CWE-89"><option value="CWE-502"></datalist>
-      <p class="hint">Nieznane CVE zostanie pobrane z NVD; powiązane CWE podpowiemy automatycznie.</p>
+      <input id="v-id" name="reference" class="input mono" placeholder="CVE-2021-44228 lub CWE-79" list="vuln-suggest" autocomplete="off" required maxlength="40" value="{{rejectedReference}}" data-suggest="/vulnerabilities/suggest">
+      <datalist id="vuln-suggest"></datalist>
+      <p class="hint">CVE spoza lokalnego katalogu zostanie pobrane z NVD; powiązane CWE pojawią się w podpowiedziach.</p>
     </div>
-    <div class="field">
-      <label for="v-status" class="label">Stan</label>
-      <select id="v-status" name="status" class="select">{{#remediationStatuses}}<option value="{{value}}">{{label}}</option>{{/remediationStatuses}}</select>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="field">
+        <label for="v-status" class="label">Stan</label>
+        <select id="v-status" name="status" class="select">{{#initialStatuses}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/initialStatuses}}</select>
+      </div>
+      <div class="field">
+        <label for="v-project" class="label">Projekt</label>
+        <select id="v-project" name="project" class="select">
+          <option value="">— bez projektu —</option>
+          {{#projects}}<option value="{{value}}">{{label}}</option>{{/projects}}
+        </select>
+      </div>
     </div>
+    <details class="surface-muted p-3">
+      <summary class="cursor-pointer text-sm font-medium">CVE spoza NVD: dodaj ręcznie</summary>
+      <div class="mt-3 grid gap-4 sm:grid-cols-[1fr_8rem]">
+        <div class="field">
+          <label for="v-title" class="label">Tytuł</label>
+          <input id="v-title" name="manualTitle" class="input" maxlength="300">
+        </div>
+        <div class="field">
+          <label for="v-cvss" class="label">CVSS</label>
+          <input id="v-cvss" name="manualCvss" class="input mono" inputmode="decimal" placeholder="np. 9,8">
+        </div>
+      </div>
+      <p class="hint">Użyj, gdy NVD nie zna jeszcze CVE albo nie odpowiada. Wpis dostanie źródło „ręczne”.</p>
+    </details>
     <div class="flex justify-end gap-2">
       <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
       <button type="submit" class="btn-primary">Podepnij</button>
     </div>
   </form>
 </dialog>
-
-<dialog id="edit-vuln" class="modal" aria-labelledby="edit-vuln-h">
-  <form method="post" action="/incidents/{{i.publicId}}/vulnerabilities/status" class="grid gap-4 p-6" data-mock="Makieta: zmiana stanu naprawy powstanie w kamieniu milowym 6.">
-    <h2 id="edit-vuln-h">Zmień stan naprawy</h2>
-    <div class="field">
-      <label for="e-status" class="label">Stan</label>
-      <select id="e-status" name="status" class="select">{{#remediationStatuses}}<option value="{{value}}">{{label}}</option>{{/remediationStatuses}}</select>
-    </div>
-    <div class="field">
-      <label for="e-fixed" class="label">Wersja naprawcza</label>
-      <input id="e-fixed" name="fixedVersion" class="input mono" placeholder="np. 2.17.1">
-      <p class="hint">Dla stanu „Usunięte” wymagana wersja naprawcza lub notatka.</p>
-    </div>
-    <div class="field">
-      <label for="e-note" class="label">Notatka</label>
-      <textarea id="e-note" name="note" class="textarea min-h-20"></textarea>
-    </div>
-    <div class="flex justify-end gap-2">
-      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
-      <button type="submit" class="btn-primary">Zapisz</button>
-    </div>
-  </form>
-</dialog>
+{{/detail.remediation.canManage}}
 {{/detailsWithheld}}
 {{> layout/footer}}
