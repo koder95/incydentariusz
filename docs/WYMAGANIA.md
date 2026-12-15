@@ -91,6 +91,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Edycja dowolnego incydentu organizacji | — | — | — | ✓ | ✓ | ✓ |
 | Publikacja i zmiany statusu | — | — | — | ✓ | ✓ | ✓ |
 | CVE/CWE, stan naprawy i raport naprawczy przed publikacją | — | — | — | ✓ | ✓ | ✓ |
+| Zależności projektu i ich CVE/CWE (zastrzeżone, R-DEP-3) | — | — | — | ✓ | ✓ | ✓ |
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
 | Panel `/admin` | — | — | — | — | — | ✓ |
 | Informatorzy: lista, szczegóły, rejestracja | — | — | — | — | — | ✓ |
@@ -136,7 +137,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   | `MITIGATED` | `INVESTIGATING`, `RESOLVED` |
   | `RESOLVED`, `REJECTED` | `INVESTIGATING` |
 
-  Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści.
+  Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści. Wyjście z `PUBLISHED` wymaga określenia słabości (R-VULN-7).
 - **R-INC-4** ✅ Usunąć można tylko szkic. Opublikowany incydent można najwyżej odrzucić (`REJECTED`).
 - **R-INC-5** ✅ Markdown jest renderowany do bezpiecznego HTML.
   - commonmark z sanityzacją OWASP;
@@ -186,6 +187,24 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   Publikacja zapisuje migawkę wpisów (usunięte, nieusunięte z uzasadnieniem, otwarte) i powiadamia subskrybentów. Ponowna publikacja zastępuje migawkę. Bieżący stan naprawy widzą tylko analitycy organizacji; pozostali widzą wyłącznie ostatnią opublikowaną migawkę (ochrona niezałatanych luk), a przy ukrytych szczegółach (R-INC-8) nic.
 - **R-VULN-5** ✅ `/cve/{id}` i `/cwe/{id}` pokazują incydenty z danym wpisem i stan ich naprawy: analityk organizacji widzi bieżący stan swoich incydentów, pozostali stan z opublikowanych raportów. Liczby incydentów w katalogu i „Najczęstsze CWE” na stronie głównej liczą tylko opublikowane raporty incydentów o jawnych szczegółach.
 - **R-VULN-6** ✅ Ocena CVSS incydentu nie jest wpisywana w formularzu. Szczegóły incydentu pokazują najwyższą ocenę CVSS spośród podpiętych CVE widocznych dla oglądającego, z odnośnikiem do CVE, z którego pochodzi (CWE nie mają własnej oceny). Przy ukrytych szczegółach (R-INC-8) ocena jest ukryta razem z listą CVE.
+- **R-VULN-7** ⬜ (KM 7) **Etap określania słabości przed analizą.** Opublikowany incydent (`PUBLISHED`) jest w etapie określania słabości; interfejs pokazuje go zespołowi jako „Określanie słabości”.
+  - Przejście do `INVESTIGATING`, a także od razu do `MITIGATED` albo `RESOLVED`, wymaga co najmniej jednego podpiętego CWE. Wystarczy słabość ogólna (np. filar lub klasa, jak CWE-20, CWE-284, CWE-707); dokładniejsze CWE dochodzą w trakcie analizy.
+  - Samo CVE nie wystarcza, ale CWE przypisane mu przez NVD są podpowiadane do podpięcia (R-VULN-2).
+  - Odrzucenie (`REJECTED`) nie wymaga określenia słabości.
+  - Po wyjściu z etapu nie da się odpiąć ostatniego CWE incydentu; można je najpierw zastąpić innym.
+  - Odmowa przejścia mówi, czego brakuje, i prowadzi do zakładki CVE/CWE. Incydenty, które już są dalej niż `PUBLISHED`, nie są cofane.
+
+### Zależności projektów
+
+- **R-DEP-1** ⬜ (KM 7) W przestrzeni projektu analityk i zarządca organizacji prowadzą listę zależności:
+  - nazwa, wersja (albo zakres wersji) i ekosystem (np. Maven, npm, PyPI, NuGet, obraz kontenera, pakiet systemowy), opcjonalnie identyfikator purl;
+  - zależność jest unikalna w projekcie po ekosystemie, nazwie i wersji;
+  - zależności można dodawać, poprawiać i usuwać.
+- **R-DEP-2** ⬜ (KM 7) Do zależności podpina się CVE i CWE z lokalnego katalogu na tych samych zasadach co do incydentu (R-VULN-1, R-VULN-2), z ich stanem (R-VULN-3) i wersją naprawczą. Przy podpinaniu CVE do incydentu zespół widzi podpowiedź, które zależności projektu mają to samo CVE.
+- **R-DEP-3** ⬜ (KM 7) **Zależności i ich CVE/CWE są zastrzeżone.**
+  - Widzą je tylko analitycy i zarządcy organizacji oraz administrator. Gość trafia na logowanie, inne konta dostają 403, a odnośniki do zależności się nie wyświetlają.
+  - Nie trafiają do: publicznych stron projektu i incydentów, wyszukiwarki, katalogów `/cve` i `/cwe` (listy incydentów, liczniki, „Najczęstsze CWE”), raportów naprawczych, powiadomień i e-maili, API, kanału Atom ani synchronizacji z centralą (KM 8).
+  - Jak przy R-INC-8, dane są usuwane z modelu w kontrolerze i serwisach, nie tylko ukrywane w szablonie.
 
 ## 10. Subskrypcje i powiadomienia (KM 5)
 
@@ -277,7 +296,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu dochodzą w KM 7) |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny | ⬜ |
+| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, etap określania słabości, zastrzeżone zależności projektów | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
@@ -293,4 +312,6 @@ Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` trac
 3. Właściciel serwisu po haśle nie ma uprawnień do czasu potwierdzenia kluczem dostępu.
 4. (KM 5) Subskrybent organizacji dostaje powiadomienie w aplikacji i e-mail po publikacji incydentu jej projektu.
 5. (KM 6) CVE z NVD z podpowiedzianym CWE → `REMEDIATED` z wersją → incydent `RESOLVED` → publikacja raportu. Przy wpisie `SUSPECTED` publikacja jest odrzucana.
-6. (KM 8) Incydent organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Instancja z obcym kluczem centrali jest odrzucana.
+6. (KM 7) Analityk próbuje przenieść opublikowany incydent do „W analizie” bez CWE i dostaje odmowę. Po podpięciu ogólnego CWE-20 przejście się udaje. Zależność projektu z podpiętym CVE widzi analityk organizacji, a gość i członek innej organizacji nie znajdą jej ani na stronach, ani w katalogu `/cve`.
+7. (KM 8) Incydent
+ organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Instancja z obcym kluczem centrali jest odrzucana.
