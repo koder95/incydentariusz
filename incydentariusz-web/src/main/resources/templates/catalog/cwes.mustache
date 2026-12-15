@@ -1,22 +1,49 @@
 {{> layout/header}}
 <div class="mb-6">
   <h1>Katalog słabości</h1>
-  <p class="mt-1 muted">Klasyfikacja CWE importowana z katalogu MITRE.</p>
+  <p class="mt-1 muted">Klasyfikacja CWE importowana z katalogu MITRE i odświeżana co miesiąc.</p>
 </div>
 {{> partials/tabs}}
+<div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+  <form method="get" action="/cwe" class="flex w-full max-w-md gap-2" role="search">
+    <label for="cwe-q" class="sr-only">Szukaj w katalogu CWE</label>
+    <input id="cwe-q" name="q" value="{{q}}" class="input" placeholder="Numer albo nazwa, np. 79 lub injection">
+    <button type="submit" class="btn-light">Szukaj</button>
+  </form>
+  {{#currentUser.admin}}
+  <form method="post" action="/admin/cwe/import">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <button type="submit" class="btn-bordered">Importuj z MITRE</button>
+  </form>
+  {{/currentUser.admin}}
+</div>
+{{#empty}}
+<div class="card py-12 text-center"><p class="font-medium">Katalog CWE jest pusty</p><p class="mt-1 text-sm muted">Import z MITRE uruchamia się automatycznie po starcie, gdy pobieranie z sieci jest włączone.</p></div>
+{{/empty}}
+{{^empty}}
+{{#cwes.size}}
 <div class="table-wrap">
   <table class="table">
-    <thead><tr><th scope="col">CWE</th><th scope="col">Nazwa</th><th scope="col" class="hidden sm:table-cell">Rodzic</th><th scope="col" class="text-right">Incydenty</th></tr></thead>
+    <thead><tr><th scope="col">CWE</th><th scope="col">Nazwa</th><th scope="col" class="hidden sm:table-cell">Rodzic</th></tr></thead>
     <tbody>
       {{#cwes}}
       <tr>
         <td class="whitespace-nowrap"><a href="/cwe/{{id}}" class="mono font-medium hover:text-primary">{{id}}</a></td>
-        <td><a href="/cwe/{{id}}" class="hover:text-primary">{{name}}</a><p class="mt-0.5 hidden text-xs muted md:block">{{description}}</p></td>
-        <td class="mono hidden sm:table-cell muted">{{#parent}}{{parent}}{{/parent}}{{^parent}}—{{/parent}}</td>
-        <td class="text-right">{{incidentCount}}</td>
+        <td><a href="/cwe/{{id}}" class="hover:text-primary">{{name}}</a><p class="mt-0.5 line-clamp-2 hidden text-xs muted md:block">{{description}}</p></td>
+        <td class="mono hidden sm:table-cell muted">{{#parent}}<a href="/cwe/{{parent}}" class="hover:text-primary">{{parent}}</a>{{/parent}}{{^parent}}—{{/parent}}</td>
       </tr>
       {{/cwes}}
     </tbody>
   </table>
 </div>
+{{/cwes.size}}
+{{^cwes.size}}<div class="card py-10 text-center text-sm muted">Nic nie pasuje do „{{q}}”.</div>{{/cwes.size}}
+{{#pager}}
+<nav class="mt-4 flex items-center justify-between gap-2" aria-label="Strony katalogu">
+  {{#prevUrl}}<a href="{{prevUrl}}" class="btn-light btn-sm" rel="prev">Poprzednia</a>{{/prevUrl}}{{^prevUrl}}<span></span>{{/prevUrl}}
+  <span class="text-sm muted">{{label}}</span>
+  {{#nextUrl}}<a href="{{nextUrl}}" class="btn-light btn-sm" rel="next">Następna</a>{{/nextUrl}}{{^nextUrl}}<span></span>{{/nextUrl}}
+</nav>
+{{/pager}}
+{{/empty}}
 {{> layout/footer}}

@@ -98,9 +98,8 @@ public class ViewMapper {
    * podsumowanie, a opis, diagnoza i listy są puste. Ukryta treść w ogóle nie trafia do szablonu.
    */
   public IncidentDetail withheldDetail(pl.koder95.incydentariusz.incident.Incident incident) {
-    IncidentDetail full = detail(incident);
     return new IncidentDetail(
-        full.incident(),
+        full(incident),
         markdown.render(incident.getSummary()),
         null,
         null,
@@ -112,10 +111,30 @@ public class ViewMapper {
         List.of(),
         List.of(),
         new RemediationReport(
-            false, null, null, List.of(), List.of(), List.of(), false, "Szczegóły są ukryte."));
+            false,
+            null,
+            null,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            false,
+            false,
+            "Szczegóły są ukryte."));
   }
 
-  public IncidentDetail detail(pl.koder95.incydentariusz.incident.Incident incident) {
+  /**
+   * Pełne szczegóły incydentu.
+   *
+   * @param incident incydent z kategoriami
+   * @param vulnerabilities CVE/CWE widoczne dla oglądającego (zob. {@link RemediationViews})
+   * @param remediation raport naprawczy widoczny dla oglądającego
+   * @return model strony szczegółów
+   */
+  public IncidentDetail detail(
+      pl.koder95.incydentariusz.incident.Incident incident,
+      List<Views.VulnerabilityLink> vulnerabilities,
+      RemediationReport remediation) {
     String description = incident.getDescriptionMd();
     return new IncidentDetail(
         full(incident),
@@ -126,18 +145,10 @@ public class ViewMapper {
         List.of(),
         List.of(),
         List.of(),
+        vulnerabilities,
         List.of(),
         List.of(),
-        List.of(),
-        new RemediationReport(
-            false,
-            null,
-            null,
-            List.of(),
-            List.of(),
-            List.of(),
-            false,
-            "Podpinanie CVE/CWE i raporty naprawcze powstaną w kamieniu milowym 6."));
+        remediation);
   }
 
   /**

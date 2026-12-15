@@ -6,7 +6,7 @@
     <div class="flex flex-wrap items-center gap-2">
       {{#severity}}{{> partials/chip}}{{/severity}}
       {{#status}}{{> partials/chip}}{{/status}}
-      {{#origin}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">przez informatora {{.}}</a>{{/origin}}
+      {{#currentUser.admin}}{{#origin}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">przez informatora {{.}}</a>{{/origin}}{{/currentUser.admin}}
     </div>
     <h1 class="mt-3 leading-tight">{{title}}</h1>
     <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm muted">
@@ -43,10 +43,7 @@
 </div>
 {{/showActions}}
 {{/i}}
-{{#detailsWithheld}}
-<div class="alert-warning mb-6" role="note"><span><strong>Szczegóły ukryte.</strong> Organizacja udostępnia publicznie tylko identyfikator, tytuł, ważność, status, kategorie i podsumowanie tego incydentu.</span></div>
-{{/detailsWithheld}}
 {{#detailsHiddenPublicly}}
 <div class="alert-primary mb-6" role="note"><span><strong>Szczegóły ukryte publicznie.</strong> Opis, diagnozę, oś czasu, IoC, CVE/CWE i raport naprawczy widzą tylko członkowie organizacji.</span></div>
 {{/detailsHiddenPublicly}}
-{{> partials/tabs}}
+{{#tabs.size}}{{> partials/tabs}}{{/tabs.size}}

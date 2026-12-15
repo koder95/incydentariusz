@@ -7,7 +7,7 @@
       <div class="flex flex-wrap items-center gap-2">
         {{#severity}}{{> partials/chip}}{{/severity}}
         {{#status}}{{> partials/chip}}{{/status}}
-        {{#origin}}<span class="chip-default">via {{.}}</span>{{/origin}}
+        {{#currentUser.admin}}{{#origin}}<span class="chip-default">via {{.}}</span>{{/origin}}{{/currentUser.admin}}
       </div>
       <p class="mt-2 font-medium leading-snug">{{title}}</p>
       <p class="id-tag mt-1">{{publicId}}</p>
@@ -29,7 +29,7 @@
           <div class="mt-1 flex flex-wrap items-center gap-2">
             <span class="id-tag">{{publicId}}</span>
             {{#vulnerabilityCount}}<span class="chip-default h-5">CVE/CWE: {{vulnerabilityCount}}</span>{{/vulnerabilityCount}}
-            {{#origin}}<span class="chip-default h-5">via {{.}}</span>{{/origin}}
+            {{#currentUser.admin}}{{#origin}}<span class="chip-default h-5">via {{.}}</span>{{/origin}}{{/currentUser.admin}}
           </div>
         </td>
         <td>{{#severity}}{{> partials/chip}}{{/severity}}</td>

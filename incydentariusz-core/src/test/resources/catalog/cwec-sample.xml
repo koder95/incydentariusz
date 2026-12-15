@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Weakness_Catalog xmlns="http://cwe.mitre.org/cwe-7" Name="CWE" Version="4.16">
+  <Weaknesses>
+    <Weakness ID="79" Name="Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')" Abstraction="Base" Structure="Simple" Status="Stable">
+      <Description>The product does not neutralize
+        user-controllable input.</Description>
+      <Extended_Description>Not used.</Extended_Description>
+      <Related_Weaknesses>
+        <Related_Weakness Nature="ChildOf" CWE_ID="74" View_ID="1000" Ordinal="Primary"/>
+        <Related_Weakness Nature="ChildOf" CWE_ID="20" View_ID="699"/>
+      </Related_Weaknesses>
+    </Weakness>
+    <Weakness ID="74" Name="Injection" Abstraction="Class" Structure="Simple" Status="Incomplete">
+      <Description>Injection description.</Description>
+      <Related_Weaknesses>
+        <Related_Weakness Nature="ChildOf" CWE_ID="707" View_ID="1000"/>
+      </Related_Weaknesses>
+    </Weakness>
+    <Weakness ID="1000001" Name="DEPRECATED: Old entry" Abstraction="Base" Structure="Simple" Status="Deprecated">
+      <Description>Deprecated.</Description>
+    </Weakness>
+    <Weakness ID="707" Name="Improper Neutralization" Abstraction="Pillar" Structure="Simple" Status="Stable">
+      <Description>Top level.</Description>
+    </Weakness>
+  </Weaknesses>
+  <Categories>
+    <Category ID="1019" Name="Validate Inputs" Status="Draft"><Summary>Not a weakness.</Summary></Category>
+  </Categories>
+</Weakness_Catalog>

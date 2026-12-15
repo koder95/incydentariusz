@@ -9,11 +9,6 @@ import static pl.koder95.incydentariusz.incident.Severity.HIGH;
 import static pl.koder95.incydentariusz.incident.Severity.INFORMATIONAL;
 import static pl.koder95.incydentariusz.incident.Severity.LOW;
 import static pl.koder95.incydentariusz.incident.Severity.MEDIUM;
-import static pl.koder95.incydentariusz.vulnerability.RemediationStatus.CONFIRMED;
-import static pl.koder95.incydentariusz.vulnerability.RemediationStatus.NOT_AFFECTED;
-import static pl.koder95.incydentariusz.vulnerability.RemediationStatus.REMEDIATED;
-import static pl.koder95.incydentariusz.vulnerability.RemediationStatus.RISK_ACCEPTED;
-import static pl.koder95.incydentariusz.vulnerability.RemediationStatus.SUSPECTED;
 
 import java.util.Arrays;
 import java.util.List;
@@ -24,31 +19,19 @@ import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.federation.InformantStatus;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.Severity;
-import pl.koder95.incydentariusz.incident.TimelineEntryType;
-import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.Views.Category;
-import pl.koder95.incydentariusz.web.view.Views.Cve;
-import pl.koder95.incydentariusz.web.view.Views.Cwe;
 import pl.koder95.incydentariusz.web.view.Views.Group;
 import pl.koder95.incydentariusz.web.view.Views.Incident;
-import pl.koder95.incydentariusz.web.view.Views.IncidentDetail;
 import pl.koder95.incydentariusz.web.view.Views.Informant;
 import pl.koder95.incydentariusz.web.view.Views.Instance;
-import pl.koder95.incydentariusz.web.view.Views.Ioc;
-import pl.koder95.incydentariusz.web.view.Views.LinkedIncident;
 import pl.koder95.incydentariusz.web.view.Views.ModerationItem;
 import pl.koder95.incydentariusz.web.view.Views.Org;
 import pl.koder95.incydentariusz.web.view.Views.Project;
-import pl.koder95.incydentariusz.web.view.Views.Reference;
-import pl.koder95.incydentariusz.web.view.Views.RemediationReport;
 import pl.koder95.incydentariusz.web.view.Views.ReservedSlug;
-import pl.koder95.incydentariusz.web.view.Views.Revision;
 import pl.koder95.incydentariusz.web.view.Views.SeverityStat;
 import pl.koder95.incydentariusz.web.view.Views.SyncQueueItem;
 import pl.koder95.incydentariusz.web.view.Views.SyncState;
-import pl.koder95.incydentariusz.web.view.Views.TimelineEntry;
-import pl.koder95.incydentariusz.web.view.Views.VulnerabilityLink;
 
 /**
  * Dane przykładowe dla makiet (Etap 2). Organizacje, incydenty i informatorzy są fikcyjni; katalog
@@ -274,98 +257,6 @@ public class MockData {
               0,
               "INF-0193"));
 
-  private final List<Cve> cves =
-      List.of(
-          new Cve(
-              "CVE-2021-44228",
-              "Apache Log4j2 JNDI – zdalne wykonanie kodu (Log4Shell)",
-              "Funkcje JNDI w konfiguracji, komunikatach logów i parametrach nie chronią przed"
-                  + " punktami LDAP i innymi kontrolowanymi przez atakującego.",
-              "10.0",
-              "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
-              "10.12.2021",
-              "NVD",
-              List.of("CWE-502", "CWE-917", "CWE-20"),
-              1),
-          new Cve(
-              "CVE-2023-4966",
-              "Citrix NetScaler – ujawnienie informacji (Citrix Bleed)",
-              "Ujawnienie wrażliwych informacji w NetScaler ADC i Gateway skonfigurowanych jako"
-                  + " brama lub serwer AAA.",
-              "9.4",
-              "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:H",
-              "10.10.2023",
-              "NVD",
-              List.of("CWE-119"),
-              1),
-          new Cve(
-              "CVE-2024-3094",
-              "xz/liblzma – złośliwy kod w archiwach źródłowych",
-              "Złośliwy kod w tarballach xz od wersji 5.6.0 modyfikujący bibliotekę liblzma.",
-              "10.0",
-              "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
-              "29.03.2024",
-              "NVD",
-              List.of("CWE-506"),
-              1));
-
-  private final List<Cwe> cwes =
-      List.of(
-          new Cwe(
-              "CWE-20",
-              "Niewłaściwa walidacja danych wejściowych",
-              "Produkt nie weryfikuje lub błędnie weryfikuje właściwości danych wejściowych.",
-              null,
-              1),
-          new Cwe(
-              "CWE-79",
-              "Cross-site Scripting (XSS)",
-              "Niewłaściwa neutralizacja danych wejściowych podczas generowania strony WWW.",
-              "CWE-74",
-              0),
-          new Cwe(
-              "CWE-89",
-              "Wstrzyknięcie SQL",
-              "Niewłaściwa neutralizacja elementów specjalnych w poleceniu SQL.",
-              "CWE-74",
-              1),
-          new Cwe(
-              "CWE-119",
-              "Błędy w operacjach na buforze pamięci",
-              "Operacje poza granicami bufora pamięci.",
-              null,
-              1),
-          new Cwe(
-              "CWE-287",
-              "Niewłaściwe uwierzytelnianie",
-              "Tożsamość nie jest dowodzona lub dowodzona niewystarczająco.",
-              null,
-              1),
-          new Cwe(
-              "CWE-502",
-              "Deserializacja niezaufanych danych",
-              "Deserializacja danych bez wystarczającej weryfikacji ich poprawności.",
-              null,
-              1),
-          new Cwe(
-              "CWE-506",
-              "Osadzony złośliwy kod",
-              "Produkt zawiera kod, który wydaje się złośliwy.",
-              null,
-              1),
-          new Cwe(
-              "CWE-798",
-              "Zaszyte poświadczenia",
-              "Hasła lub klucze kryptograficzne zapisane w kodzie.",
-              null,
-              1),
-          new Cwe(
-              "CWE-917",
-              "Wstrzyknięcie języka wyrażeń",
-              "Niewłaściwa neutralizacja elementów wyrażeń Expression Language.",
-              "CWE-74",
-              1));
-
   private final List<Informant> informants =
       List.of(
           new Informant(
@@ -502,144 +393,6 @@ public class MockData {
         .toList();
   }
 
-  public IncidentDetail detail(Incident incident) {
-    List<VulnerabilityLink> vulns =
-        incident.vulnerabilityCount() == 0
-            ? List.of()
-            : List.of(
-                    link(
-                        "CVE-2021-44228",
-                        "CVE",
-                        "Log4Shell",
-                        "10.0",
-                        REMEDIATED,
-                        "2.17.1",
-                        "Sklep"),
-                    link(
-                        "CWE-502",
-                        "CWE",
-                        "Deserializacja niezaufanych danych",
-                        null,
-                        REMEDIATED,
-                        "2.17.1",
-                        null),
-                    link(
-                        "CWE-917",
-                        "CWE",
-                        "Wstrzyknięcie języka wyrażeń",
-                        null,
-                        RISK_ACCEPTED,
-                        null,
-                        "API partnerów"),
-                    link("CVE-2023-4966", "CVE", "Citrix Bleed", "9.4", NOT_AFFECTED, null, null),
-                    link("CWE-798", "CWE", "Zaszyte poświadczenia", null, SUSPECTED, null, null))
-                .subList(0, Math.min(incident.vulnerabilityCount(), 5));
-    return new IncidentDetail(
-        incident,
-        "<p>"
-            + incident.summary()
-            + "</p><h3>Przebieg</h3><ul><li>Wykrycie przez system monitoringu i zgłoszenie"
-            + " zespołu dyżurnego.</li><li>Izolacja dotkniętych hostów i zabezpieczenie"
-            + " dowodów.</li><li>Analiza logów aplikacji i ruchu sieciowego.</li></ul>",
-        "Niedostępność usługi przez 3 godziny, możliwy odczyt danych konfiguracyjnych.",
-        "Nieaktualna zależność w obrazie aplikacji; brak automatycznego skanowania SCA.",
-        "Włączyć skanowanie zależności w CI, wprowadzić politykę aktualizacji w 72 h dla"
-            + " krytycznych CVE.",
-        List.of(
-            new TimelineEntry(
-                incident.detectedAt(),
-                Chip.of(TimelineEntryType.DETECTION),
-                "Alert WAF: nietypowe nagłówki z ciągiem ${jndi:…}.",
-                "SOC ACME"),
-            new TimelineEntry(
-                "28.11.2026 10:02",
-                Chip.of(TimelineEntryType.ANALYSIS),
-                "Potwierdzono wykonanie polecenia na hoście shop-02.",
-                "J. Analityk"),
-            new TimelineEntry(
-                "28.11.2026 11:30",
-                Chip.of(TimelineEntryType.CONTAINMENT),
-                "Odcięto ruch wychodzący LDAP/RMI, host shop-02 w kwarantannie.",
-                "Zespół infrastruktury"),
-            new TimelineEntry(
-                "29.11.2026 15:00",
-                Chip.of(TimelineEntryType.ERADICATION),
-                "Aktualizacja biblioteki do 2.17.1, przebudowa obrazów.",
-                "Zespół aplikacji"),
-            new TimelineEntry(
-                incident.updatedAt(),
-                Chip.of(TimelineEntryType.RECOVERY),
-                "Przywrócono ruch produkcyjny, monitoring wzmocniony na 30 dni.",
-                "SOC ACME")),
-        List.of(
-            new Ioc("IP", "203.0.113.45", "Źródło żądań z ładunkiem JNDI"),
-            new Ioc("DOMAIN", "ldap.attacker.example", "Serwer LDAP atakującego"),
-            new Ioc(
-                "FILE_HASH",
-                "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
-                "Pobrany ładunek"),
-            new Ioc("URL", "http://198.51.100.7/x.sh", "Skrypt drugiego etapu")),
-        List.of(
-            new Reference("NVD: CVE-2021-44228", "https://nvd.nist.gov/vuln/detail/CVE-2021-44228"),
-            new Reference("MITRE CWE-502", "https://cwe.mitre.org/data/definitions/502.html")),
-        vulns,
-        incidents.stream()
-            .filter(i -> !i.publicId().equals(incident.publicId()))
-            .filter(i -> i.categories().stream().anyMatch(incident.categories()::contains))
-            .limit(3)
-            .toList(),
-        List.of(
-            new Revision(4, incident.updatedAt(), "J. Analityk", "Status: W analizie → Złagodzony"),
-            new Revision(3, "29.11.2026 15:10", "J. Analityk", "Dodano CVE-2021-44228, CWE-502"),
-            new Revision(2, "28.11.2026 12:00", "SOC ACME", "Dodano 4 IoC"),
-            new Revision(1, incident.detectedAt(), "SOC ACME", "Utworzono incydent")),
-        remediation(vulns, incident.status().label().equals("Rozwiązany")));
-  }
-
-  private static VulnerabilityLink link(
-      String id,
-      String kind,
-      String title,
-      String cvss,
-      RemediationStatus status,
-      String fixed,
-      String project) {
-    String note =
-        switch (status) {
-          case REMEDIATED -> "Zaktualizowano zależność i przebudowano obrazy.";
-          case RISK_ACCEPTED -> "Moduł wycofywany w Q1 2027; ruch ograniczony do VPN.";
-          case NOT_AFFECTED -> "Brama innego producenta.";
-          default -> null;
-        };
-    return new VulnerabilityLink(id, kind, title, cvss, Chip.of(status), fixed, note, project);
-  }
-
-  private static RemediationReport remediation(List<VulnerabilityLink> vulns, boolean resolved) {
-    List<VulnerabilityLink> remediated =
-        vulns.stream().filter(v -> v.status().equals(Chip.of(REMEDIATED))).toList();
-    List<VulnerabilityLink> accepted =
-        vulns.stream()
-            .filter(v ->
-                v.status().equals(Chip.of(RISK_ACCEPTED))
-                    || v.status().equals(Chip.of(NOT_AFFECTED)))
-            .toList();
-    List<VulnerabilityLink> open =
-        vulns.stream()
-            .filter(
-                v -> v.status().equals(Chip.of(SUSPECTED)) || v.status().equals(Chip.of(CONFIRMED)))
-            .toList();
-    boolean blocked = !open.isEmpty();
-    return new RemediationReport(
-        resolved && !blocked,
-        resolved && !blocked ? "20.11.2026 12:00" : null,
-        "Usunięto podatności w zależnościach aplikacji; pozostałe ryzyko udokumentowano.",
-        remediated,
-        accepted,
-        open,
-        !blocked && !resolved,
-        blocked ? "Co najmniej jeden wpis ma status „Podejrzewane” lub „Potwierdzone”." : null);
-  }
-
   // ---------- Organizacje ----------
 
   public List<Org> orgs() {
@@ -664,34 +417,6 @@ public class MockData {
 
   public Optional<Project> project(String orgSlug, String slug) {
     return projectsOf(orgSlug).stream().filter(p -> p.slug().equalsIgnoreCase(slug)).findFirst();
-  }
-
-  // ---------- CVE / CWE ----------
-
-  public List<Cve> cves() {
-    return cves;
-  }
-
-  public Optional<Cve> cve(String id) {
-    return cves.stream().filter(c -> c.id().equalsIgnoreCase(id)).findFirst();
-  }
-
-  public List<Cwe> cwes() {
-    return cwes;
-  }
-
-  public Optional<Cwe> cwe(String id) {
-    return cwes.stream().filter(c -> c.id().equalsIgnoreCase(id)).findFirst();
-  }
-
-  public List<LinkedIncident> incidentsLinkedTo(String vulnerabilityId) {
-    return incidents.stream()
-        .filter(i -> i.vulnerabilityCount() > 0)
-        .flatMap(i ->
-            detail(i).vulnerabilities().stream()
-                .filter(v -> v.id().equalsIgnoreCase(vulnerabilityId))
-                .map(v -> new LinkedIncident(i, v.status(), v.fixedVersion())))
-        .toList();
   }
 
   // ---------- Informatorzy ----------

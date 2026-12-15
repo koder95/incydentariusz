@@ -17,6 +17,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentRepository;
+import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.IncidentStatusChanged;
 import pl.koder95.incydentariusz.mail.MailOutbox;
 import pl.koder95.incydentariusz.subscription.FollowedTarget;
@@ -25,6 +26,7 @@ import pl.koder95.incydentariusz.subscription.Subscription;
 import pl.koder95.incydentariusz.subscription.SubscriptionRepository;
 import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.vulnerability.RemediationPublished;
 
 /**
  * Powiadomienia: tworzenie po zdarzeniach incydentów, skrzynka konta i dzienne podsumowania e-mail.
@@ -70,6 +72,29 @@ public class NotificationService {
     if (incident == null || !event.current().isPublic()) {
       return;
     }
+    fanOut(
+        incident,
+        event.isPublication() ? NotificationEvent.PUBLISHED : NotificationEvent.STATUS_CHANGED,
+        event.current(),
+        event.actorId());
+  }
+
+  /**
+   * Po zatwierdzonej publikacji raportu naprawczego powiadamia subskrybentów incydentu (z tymi
+   * samymi regułami co przy zmianie statusu).
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void onRemediationPublished(RemediationPublished event) {
+    incidents
+        .findById(event.incidentId())
+        .filter(i -> i.getStatus().isPublic())
+        .ifPresent(i ->
+            fanOut(i, NotificationEvent.REMEDIATION_PUBLISHED, i.getStatus(), event.actorId()));
+  }
+
+  private void fanOut(
+      Incident incident, NotificationEvent type, IncidentStatus status, Long actorId) {
     List<Subscription> matching =
         subscriptions.findMatching(
             incident.getOwnerOrganization().getId(),
@@ -79,7 +104,7 @@ public class NotificationService {
     Map<Long, Subscription> strongest = new LinkedHashMap<>();
     for (Subscription s : matching) {
       AppUser user = s.getUser();
-      if (Objects.equals(user.getId(), event.actorId())
+      if (Objects.equals(user.getId(), actorId)
           || !user.isEnabled()
           || !user.isEmailVerified()
           || !incident.getSeverity().atLeast(s.getMinSeverity())) {
@@ -88,13 +113,11 @@ public class NotificationService {
       strongest.merge(
           user.getId(), s, (a, b) -> b.getChannel().ordinal() > a.getChannel().ordinal() ? b : a);
     }
-    NotificationEvent type =
-        event.isPublication() ? NotificationEvent.PUBLISHED : NotificationEvent.STATUS_CHANGED;
     Instant now = clock.instant();
     for (Subscription s : strongest.values()) {
       Notification n =
           notifications.save(
-              new Notification(s.getUser(), incident, type, event.current(), s.getChannel(), now));
+              new Notification(s.getUser(), incident, type, status, s.getChannel(), now));
       if (s.getChannel() == NotificationChannel.EMAIL_INSTANT) {
         FollowedTarget reason = subscriptionService.describe(List.of(s)).getFirst();
         outbox.enqueue(

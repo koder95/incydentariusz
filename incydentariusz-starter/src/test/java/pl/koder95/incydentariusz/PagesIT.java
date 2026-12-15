@@ -65,7 +65,8 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
       "incydentariusz.demo-data=true",
       "incydentariusz.main-informant-email=informator@example.test",
       "incydentariusz.admin-password=haslo-testowe-1",
-      "incydentariusz.scheduling.enabled=false"
+      "incydentariusz.scheduling.enabled=false",
+      "incydentariusz.catalog.online=false"
     })
 @AutoConfigureMockMvc
 @Import(PagesIT.Postgres.class)
@@ -76,6 +77,7 @@ class PagesIT {
   static final String LOG4SHELL = "INC-ACME-WEB-" + YEAR + "-0042";
   static final String PHISHING = "INC-OR1-OPS-" + YEAR + "-0003";
   static final String DRAFT = "INC-ACME-WEB-" + YEAR + "-0043";
+  static final String XZ = "INC-KDR-SEC-" + YEAR + "-0007";
 
   /** Konta z danych demonstracyjnych (hasło {@link #DEMO_PASSWORD}). */
   static final String ANALYST = "analityk@incydentariusz.local";
@@ -120,8 +122,10 @@ class PagesIT {
         "/cve/CVE-2021-44228",
         "/cwe",
         "/cwe/CWE-502",
-        "/informants",
-        "/informants/INF-0193",
+        "/cwe/CWE-79",
+        "/cwe?q=injection",
+        "/cwe?q=79&page=3",
+        "/cve/CVE-2024-3094",
         "/taxonomy",
         "/login",
         "/login?error",
@@ -135,7 +139,7 @@ class PagesIT {
         .hasStatusOk()
         .bodyText()
         .contains("</html>", "/css/app.css", "Załóż konto")
-        .doesNotContain("{{");
+        .doesNotContain("{{", "href=\"/informants");
   }
 
   @Test
@@ -161,9 +165,54 @@ class PagesIT {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/incidents/INC-XXX-YYY-2026-0001", "/incidents/nie-id", "/orgs/brak"})
+  @ValueSource(
+      strings = {
+        "/incidents/INC-XXX-YYY-2026-0001",
+        "/incidents/nie-id",
+        "/orgs/brak",
+        "/cve/CVE-1999-0001",
+        "/cve/CWE-79",
+        "/cwe/CWE-999999",
+        "/cwe/xss"
+      })
   void unknownResourcesAre404(String url) {
     assertThat(mvc.get().uri(url)).hasStatus(404);
+  }
+
+  @Test
+  void publishedRemediationIsPublicButWorkInProgressIsNot() {
+    assertThat(mvc.get().uri("/incidents/" + LOG4SHELL + "/vulnerabilities"))
+        .bodyText()
+        .contains("CVE-2021-44228", "2.17.1", "Usunięte", "CWE-917", "Ryzyko zaakceptowane")
+        .doesNotContain("Podepnij CVE / CWE", "Zmień stan");
+    assertThat(mvc.get().uri("/incidents/" + LOG4SHELL + "/remediation"))
+        .bodyText()
+        .contains("Opublikowano", "Podatna biblioteka logowania")
+        .doesNotContain("Opublikuj", "Zapisz podsumowanie", "Szkic raportu");
+    assertThat(mvc.get().uri("/incidents/" + LOG4SHELL)).bodyText().contains("<dt>CVSS</dt>");
+
+    // Bez opublikowanego raportu zakładki CVE/CWE i raportu nie mają treści: nie ma ich wcale.
+    assertThat(mvc.get().uri("/incidents/" + XZ + "/vulnerabilities"))
+        .hasRedirectedUrl("/incidents/" + XZ);
+    assertThat(mvc.get().uri("/incidents/" + XZ + "/remediation"))
+        .hasRedirectedUrl("/incidents/" + XZ);
+    assertThat(mvc.get().uri("/incidents/" + XZ))
+        .bodyText()
+        .doesNotContain("<dt>CVSS</dt>", "aria-label=\"Sekcje\"", "/vulnerabilities\"");
+    assertThat(mvc.get().uri("/incidents/" + LOG4SHELL))
+        .bodyText()
+        .contains("aria-label=\"Sekcje\"", "/vulnerabilities\"", "/remediation\"");
+
+    assertThat(mvc.get().uri("/cve/CVE-2021-44228")).bodyText().contains(LOG4SHELL, "2.17.1");
+    assertThat(mvc.get().uri("/cve/CVE-2024-3094")).bodyText().doesNotContain(XZ);
+    assertThat(mvc.get().uri("/cwe/CWE-502"))
+        .bodyText()
+        .contains(LOG4SHELL, "CVE-2021-44228", "Deserialization of Untrusted Data");
+    assertThat(mvc.get().uri("/")).bodyText().contains("/cwe/CWE-502", "/cwe/CWE-917");
+    assertThat(mvc.get().uri("/cwe?q=deserial"))
+        .bodyText()
+        .contains("CWE-502")
+        .doesNotContain("CWE-79\"");
   }
 
   @Test
@@ -180,7 +229,15 @@ class PagesIT {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/account/notifications", "/incidents/new", "/admin"})
+  @ValueSource(
+      strings = {
+        "/account/notifications",
+        "/incidents/new",
+        "/admin",
+        "/informants",
+        "/informants/INF-0193",
+        "/orgs/kdr/informants/new"
+      })
   void protectedPagesRedirectAnonymousToLogin(String url) {
     assertThat(mvc.get().uri(url)).hasStatus3xxRedirection().redirectedUrl().endsWith("/login");
   }
@@ -192,6 +249,14 @@ class PagesIT {
                 .uri("/incidents/" + LOG4SHELL + "/status")
                 .with(csrf())
                 .param("status", "RESOLVED"))
+        .hasStatus3xxRedirection()
+        .redirectedUrl()
+        .endsWith("/login");
+    assertThat(mvc.post().uri("/incidents/" + LOG4SHELL + "/remediation/publish").with(csrf()))
+        .hasStatus3xxRedirection()
+        .redirectedUrl()
+        .endsWith("/login");
+    assertThat(mvc.post().uri("/admin/cwe/import").with(csrf()))
         .hasStatus3xxRedirection()
         .redirectedUrl()
         .endsWith("/login");
@@ -324,8 +389,7 @@ class PagesIT {
           "/incidents/new",
           "/account/notifications",
           "/account/subscriptions",
-          "/orgs/acme/members",
-          "/orgs/kdr/informants/new"
+          "/orgs/acme/members"
         })
     void accountPagesRender(String url) {
       assertThat(mvc.get().uri(url))
@@ -423,6 +487,151 @@ class PagesIT {
     }
 
     @Test
+    void linksVulnerabilitiesAndPublishesRemediationReport() {
+      String location =
+          mvc.post()
+              .uri("/incidents")
+              .with(csrf())
+              .params(
+                  form(
+                      Map.of(
+                          "target", "acme/web",
+                          "title", "Luka w module płatności",
+                          "severity", "HIGH",
+                          "detectedAt", YEAR + "-12-10T12:00")))
+              .exchange()
+              .getResponse()
+              .getRedirectedUrl();
+      assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "PUBLISHED"))
+          .hasStatus3xxRedirection();
+      String vulns = location + "/vulnerabilities";
+      assertThat(mvc.get().uri(vulns))
+          .bodyText()
+          .contains("Podepnij CVE / CWE", "Brak podpiętych CVE/CWE", "Sklep internetowy");
+
+      // Bez sieci nieznanego CVE nie da się pobrać z NVD: trzeba podać tytuł.
+      assertThat(mvc.post().uri(vulns).with(csrf()).param("reference", "CVE-2099-0042"))
+          .hasRedirectedUrl(vulns)
+          .flash()
+          .containsKey("flashError");
+      assertThat(
+              mvc.post()
+                  .uri(vulns)
+                  .with(csrf())
+                  .params(
+                      form(
+                          Map.of(
+                              "reference", "cve-2099-0042",
+                              "status", "CONFIRMED",
+                              "project", "shop",
+                              "manualTitle", "Obejście <b>podpisu</b> płatności",
+                              "manualCvss", "8,1"))))
+          .flash()
+          .containsEntry("flash", "Podpięto CVE-2099-0042.");
+      assertThat(mvc.post().uri(vulns).with(csrf()).param("reference", "CWE-79"))
+          .flash()
+          .containsKey("flash");
+      assertThat(mvc.post().uri(vulns).with(csrf()).param("reference", "CWE-79"))
+          .flash()
+          .containsEntry("flashError", "CWE-79 jest już podpięty do tego incydentu.");
+
+      String page = body(vulns);
+      assertThat(page)
+          .contains("Obejście &lt;b&gt;podpisu&lt;/b&gt; płatności", "8.1", "Zmień stan")
+          .doesNotContain("<b>podpisu</b>");
+      long cve = linkId(page, "CVE-2099-0042");
+      long cwe = linkId(page, "CWE-79");
+
+      assertThat(
+              mvc.post()
+                  .uri(vulns + "/" + cwe)
+                  .with(csrf())
+                  .params(form(Map.of("status", "REMEDIATED", "fixedVersion", "1.0"))))
+          .flash()
+          .extractingByKey("flashError")
+          .asString()
+          .contains("nie można przejść");
+      assertThat(
+              mvc.post()
+                  .uri(vulns + "/" + cve)
+                  .with(csrf())
+                  .params(
+                      form(
+                          Map.of(
+                              "status", "REMEDIATED", "fixedVersion", "3.2.1", "project", "shop"))))
+          .flash()
+          .containsKey("flash");
+      assertThat(mvc.get().uri(location + "/remediation"))
+          .bodyText()
+          .contains("Szkic raportu", "musi mieć status „Złagodzony”", "disabled");
+      assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "MITIGATED"))
+          .hasStatus3xxRedirection();
+      assertThat(mvc.get().uri(location + "/remediation"))
+          .bodyText()
+          .contains("Wpisy w stanie „Podejrzewane”: CWE-79.");
+
+      mvc.post().uri(vulns + "/" + cwe).with(csrf()).param("status", "CONFIRMED").exchange();
+      assertThat(
+              mvc.post()
+                  .uri(vulns + "/" + cwe)
+                  .with(csrf())
+                  .params(
+                      form(
+                          Map.of(
+                              "status", "RISK_ACCEPTED",
+                              "note", "Formularz kontaktowy zostaje do przebudowy."))))
+          .flash()
+          .containsKey("flash");
+      assertThat(mvc.post().uri(location + "/remediation/publish").with(csrf()))
+          .flash()
+          .containsEntry("flashError", "Uzupełnij podsumowanie raportu.");
+
+      assertThat(
+              mvc.post()
+                  .uri(location + "/remediation/summary")
+                  .with(csrf())
+                  .param("summary", "**Naprawiono** moduł płatności.<script>alert(1)</script>"))
+          .hasRedirectedUrl(location + "/remediation");
+      assertThat(mvc.post().uri(location + "/remediation/publish").with(csrf()))
+          .flash()
+          .containsKey("flash");
+
+      // Po publikacji zmiany zespołu nie zmieniają tego, co widzą inni.
+      assertThat(mvc.post().uri(vulns + "/" + cwe + "/delete").with(csrf()))
+          .hasRedirectedUrl(vulns);
+      var outsider = user("ktos@example.test").roles();
+      assertThat(mvc.get().uri(location + "/remediation").with(outsider))
+          .bodyText()
+          .contains("<strong>Naprawiono</strong>", "3.2.1", "CWE-79", "Formularz kontaktowy")
+          .doesNotContain("<script>alert(1)</script>", "Opublikuj");
+      assertThat(mvc.get().uri(vulns)).bodyText().doesNotContain("edit-vuln-" + cwe);
+      assertThat(mvc.get().uri("/cve/CVE-2099-0042").with(outsider))
+          .bodyText()
+          .contains(location.substring("/incidents/".length()), "Wpis ręczny", "8.1");
+    }
+
+    @Test
+    void suggestsCatalogEntriesAndKeepsOtherOrganizationsOut() {
+      assertThat(mvc.get().uri("/vulnerabilities/suggest?q=CVE-2021"))
+          .hasStatusOk()
+          .bodyText()
+          .contains("\"id\":\"CVE-2021-44228\"");
+      assertThat(mvc.get().uri("/vulnerabilities/suggest?q=x")).bodyText().isEqualTo("[]");
+
+      assertThat(mvc.get().uri("/incidents/" + XZ + "/vulnerabilities"))
+          .hasRedirectedUrl("/incidents/" + XZ);
+      assertThat(
+              mvc.post()
+                  .uri("/incidents/" + XZ + "/vulnerabilities")
+                  .with(csrf())
+                  .param("reference", "CWE-79"))
+          .hasStatus(403);
+      assertThat(mvc.post().uri("/incidents/" + XZ + "/remediation/publish").with(csrf()))
+          .hasStatus(403);
+      assertThat(mvc.post().uri("/admin/cwe/import").with(csrf())).hasStatus(403);
+    }
+
+    @Test
     void invalidTransitionShowsErrorMessage() {
       MvcTestResult result =
           mvc.post()
@@ -500,15 +709,19 @@ class PagesIT {
       assertThat(mvc.get().uri(location).with(outsider))
           .hasStatusOk()
           .bodyText()
-          .contains(
-              "Wyciek kluczy w repozytorium", "Jawne podsumowanie wycieku.", "Szczegóły ukryte.")
-          .doesNotContain("zaszyfrowanyklucz42", "Dostęp do kopii", "Diagnoza", "Oś czasu");
+          .contains("Wyciek kluczy w repozytorium", "Jawne podsumowanie wycieku.")
+          .doesNotContain(
+              "zaszyfrowanyklucz42",
+              "Dostęp do kopii",
+              "Diagnoza",
+              "Oś czasu",
+              "Szczegóły ukryte",
+              "aria-label=\"Sekcje\"");
       assertThat(mvc.get().uri(location + "/vulnerabilities").with(outsider))
-          .bodyText()
-          .doesNotContain("Podepnij CVE / CWE");
+          .hasRedirectedUrl(location);
       assertThat(mvc.get().uri(location + "/remediation").with(outsider))
-          .bodyText()
-          .doesNotContain("Szkic raportu");
+          .hasRedirectedUrl(location);
+      assertThat(mvc.get().uri(location)).bodyText().contains("aria-label=\"Sekcje\"");
       assertThat(mvc.get().uri("/incidents?q=zaszyfrowanyklucz42").with(outsider))
           .bodyText()
           .doesNotContain("Wyciek kluczy w repozytorium");
@@ -585,6 +798,21 @@ class PagesIT {
     void adminIsForbiddenForNonAdmin() {
       assertThat(mvc.get().uri("/admin")).hasStatus(403);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/informants", "/informants/INF-0193", "/orgs/acme/informants/new"})
+    void informantsAreForbiddenForNonAdmin(String url) {
+      assertThat(mvc.get().uri(url)).hasStatus(403);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/orgs/acme", "/orgs/or1", "/incidents", "/projects/or1/portal"})
+    void informantsAreNotLinkedForNonAdmin(String url) {
+      assertThat(mvc.get().uri(url))
+          .hasStatusOk()
+          .bodyText()
+          .doesNotContain("href=\"/informants", "/informants/new", "id=\"infs-h\"");
+    }
   }
 
   /** Zgłaszający OR1: tworzy i poprawia własne szkice, ale ich nie publikuje. */
@@ -623,6 +851,12 @@ class PagesIT {
     void cannotSeeOtherOrganizationsDraftsNorEditPublished() {
       assertThat(mvc.get().uri("/incidents/" + DRAFT)).hasStatus(404);
       assertThat(mvc.get().uri("/incidents/" + PHISHING + "/edit")).hasStatus(403);
+      assertThat(
+              mvc.post()
+                  .uri("/incidents/" + PHISHING + "/vulnerabilities")
+                  .with(csrf())
+                  .param("reference", "CWE-79"))
+          .hasStatus(403);
     }
   }
 
@@ -863,6 +1097,20 @@ class PagesIT {
           .contains("Moderacja", "Zastrzeżone slugi", "Synchronizacja");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/informants", "/informants/INF-0193", "/orgs/kdr/informants/new"})
+    void informantPagesRenderForAdmin(String url) {
+      assertThat(mvc.get().uri(url)).hasStatusOk().bodyText().contains("INF-");
+    }
+
+    @Test
+    void adminSeesInformantLinks() {
+      assertThat(mvc.get().uri("/")).bodyText().contains("href=\"/informants\"", "Informatorzy");
+      assertThat(mvc.get().uri("/orgs/kdr"))
+          .bodyText()
+          .contains("id=\"infs-h\"", "/orgs/kdr/informants/new");
+    }
+
     @Test
     void moderationListsDraftsUsersAndReservedSlugsFromDatabase() {
       assertThat(mvc.get().uri("/admin"))
@@ -878,6 +1126,30 @@ class PagesIT {
       assertThat(mvc.get().uri("/orgs/or1/members")).hasStatusOk().bodyText().contains("Dodaj");
       assertThat(mvc.get().uri("/incidents/" + PHISHING + "/edit")).hasStatusOk();
     }
+  }
+
+  private String body(String url) {
+    try {
+      return mvc.get()
+          .uri(url)
+          .exchange()
+          .getResponse()
+          .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    } catch (java.io.UnsupportedEncodingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Identyfikator podpięcia z okna „Stan naprawy” na zakładce CVE/CWE. */
+  private static long linkId(String page, String reference) {
+    var matcher =
+        java.util.regex.Pattern.compile(
+                "id=\"edit-vuln-(\\d+)-h\">Stan naprawy <span class=\"mono\">"
+                    + java.util.regex.Pattern.quote(reference)
+                    + "<")
+            .matcher(page);
+    assertThat(matcher.find()).as("okno edycji %s", reference).isTrue();
+    return Long.parseLong(matcher.group(1));
   }
 
   private static org.springframework.util.MultiValueMap<String, String> form(

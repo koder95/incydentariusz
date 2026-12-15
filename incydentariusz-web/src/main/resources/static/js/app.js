@@ -4,6 +4,7 @@
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
 //  - form[data-mock]          makieta: blokuje wysłanie i pokazuje komunikat
 //  - form[data-incident-form] podgląd identyfikatora i filtr projektów wybranej organizacji
+//  - input[data-suggest="url"] podpowiedzi z ?q= do powiązanej <datalist> (JSON: id, title)
 (function () {
   function toast(message) {
     var el = document.createElement("div");
@@ -82,5 +83,32 @@
       if (dialog) dialog.close();
       toast(form.getAttribute("data-mock") || "Makieta: zapis będzie dostępny w kolejnym etapie.");
     }
+  });
+
+  var suggestTimer;
+  document.addEventListener("input", function (event) {
+    var input = event.target;
+    if (!input.matches || !input.matches("input[data-suggest]")) return;
+    var list = input.list;
+    var query = input.value.trim();
+    clearTimeout(suggestTimer);
+    if (!list || query.length < 2) return;
+    suggestTimer = setTimeout(function () {
+      var url = input.getAttribute("data-suggest") + "?q=" + encodeURIComponent(query);
+      fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" })
+        .then(function (response) {
+          return response.ok ? response.json() : [];
+        })
+        .then(function (hits) {
+          list.replaceChildren();
+          hits.forEach(function (hit) {
+            var option = document.createElement("option");
+            option.value = hit.id;
+            option.label = hit.title || "";
+            list.appendChild(option);
+          });
+        })
+        .catch(function () {});
+    }, 250);
   });
 })();

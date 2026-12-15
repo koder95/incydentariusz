@@ -30,6 +30,9 @@ import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
+import pl.koder95.incydentariusz.vulnerability.IncidentVulnerabilityRepository;
+import pl.koder95.incydentariusz.vulnerability.RemediationService;
+import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
 /**
  * Zakłada fikcyjne dane demonstracyjne przy pustej bazie, gdy {@code incydentariusz.demo-data} jest
@@ -56,6 +59,8 @@ class DemoDataInitializer implements ApplicationRunner {
   private final PasswordEncoder passwordEncoder;
   private final IncydentariuszProperties properties;
   private final Clock clock;
+  private final RemediationService remediation;
+  private final IncidentVulnerabilityRepository vulnerabilityLinks;
 
   DemoDataInitializer(
       OrganizationService organizations,
@@ -66,7 +71,11 @@ class DemoDataInitializer implements ApplicationRunner {
       MembershipService memberships,
       PasswordEncoder passwordEncoder,
       IncydentariuszProperties properties,
-      Clock clock) {
+      Clock clock,
+      RemediationService remediation,
+      IncidentVulnerabilityRepository vulnerabilityLinks) {
+    this.remediation = remediation;
+    this.vulnerabilityLinks = vulnerabilityLinks;
     this.organizations = organizations;
     this.incidentService = incidentService;
     this.incidents = incidents;
@@ -89,6 +98,11 @@ class DemoDataInitializer implements ApplicationRunner {
       log.info("Założono dane demonstracyjne (incydentariusz.demo-data=true).");
     }
     team();
+    if (vulnerabilityLinks.count() == 0
+        && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+      vulnerabilities();
+      log.info("Założono demonstracyjne wpisy CVE/CWE i raporty naprawcze.");
+    }
   }
 
   /** Konta zespołów organizacji (z hasłem {@link #DEMO_PASSWORD}) do sprawdzania uprawnień. */
@@ -336,6 +350,181 @@ class DemoDataInitializer implements ApplicationRunner {
     IncidentId id = incidentService.create(org, group, details, owner).getIncidentId();
     for (IncidentStatus step : path(status)) {
       incidentService.changeStatus(id, step);
+    }
+  }
+
+  /**
+   * Katalogi CVE/CWE (gdy import z MITRE jeszcze nie zadziałał) i stany naprawy incydentów ACME i
+   * KDR. Wpisy katalogu nie nadpisują danych z prawdziwego importu ani z NVD.
+   */
+  private void vulnerabilities() {
+    cwe("CWE-20", "Improper Input Validation", null);
+    cwe(
+        "CWE-74",
+        "Improper Neutralization of Special Elements in Output Used by a Downstream"
+            + " Component ('Injection')",
+        "CWE-707");
+    cwe(
+        "CWE-79",
+        "Improper Neutralization of Input During Web Page Generation ('Cross-site" + " Scripting')",
+        "CWE-74");
+    cwe(
+        "CWE-89",
+        "Improper Neutralization of Special Elements used in an SQL Command ('SQL" + " Injection')",
+        "CWE-943");
+    cwe(
+        "CWE-119",
+        "Improper Restriction of Operations within the Bounds of a Memory Buffer",
+        "CWE-118");
+    cwe("CWE-287", "Improper Authentication", "CWE-284");
+    cwe("CWE-502", "Deserialization of Untrusted Data", "CWE-913");
+    cwe("CWE-506", "Embedded Malicious Code", "CWE-912");
+    cwe("CWE-798", "Use of Hard-coded Credentials", "CWE-1391");
+    cwe(
+        "CWE-917",
+        "Improper Neutralization of Special Elements used in an Expression Language"
+            + " Statement ('Expression Language Injection')",
+        "CWE-77");
+    cve(
+        "CVE-2021-44228",
+        "Apache Log4j2 Remote Code Execution Vulnerability",
+        "Apache Log4j2 JNDI features used in configuration, log messages, and parameters do not"
+            + " protect against attacker controlled LDAP and other JNDI related endpoints.",
+        "10.0",
+        "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+        at(2021, 12, 10, 11, 15),
+        "CWE-20",
+        "CWE-502",
+        "CWE-917");
+    cve(
+        "CVE-2023-4966",
+        "Citrix Bleed: NetScaler ADC and Gateway Buffer Overflow",
+        "Sensitive information disclosure in NetScaler ADC and NetScaler Gateway when configured as"
+            + " a Gateway or AAA virtual server.",
+        "7.5",
+        "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+        at(2023, 10, 10, 16, 15),
+        "CWE-119");
+    cve(
+        "CVE-2024-3094",
+        "Malicious code in xz upstream tarballs",
+        "Malicious code was discovered in the upstream tarballs of xz, starting with version"
+            + " 5.6.0.",
+        "10.0",
+        "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+        at(2024, 3, 29, 17, 15),
+        "CWE-506");
+
+    IncidentId log4shell = id("ACME", "WEB", 42);
+    long cve = link(log4shell, "CVE-2021-44228", "shop");
+    remediation.change(
+        log4shell,
+        cve,
+        RemediationStatus.REMEDIATED,
+        "2.17.1",
+        "Zaktualizowano zależność i przebudowano obrazy.",
+        "shop",
+        null);
+    long deserialization = link(log4shell, "CWE-502", "shop");
+    remediation.change(
+        log4shell,
+        deserialization,
+        RemediationStatus.REMEDIATED,
+        null,
+        "Wyłączono lookupy JNDI w konfiguracji logowania.",
+        "shop",
+        null);
+    long expression = link(log4shell, "CWE-917", null);
+    remediation.change(
+        log4shell,
+        expression,
+        RemediationStatus.RISK_ACCEPTED,
+        null,
+        "Szablony wiadomości e-mail nadal używają wyrażeń; tylko dane z zaufanego źródła.",
+        null,
+        null);
+    remediation.saveSummary(
+        log4shell,
+        "Podatna biblioteka logowania została zaktualizowana we wszystkich obrazach sklepu."
+            + " Lookupy JNDI wyłączono także w konfiguracji.");
+    remediation.publish(log4shell, null);
+
+    IncidentId vpn = id("ACME", "WEB", 41);
+    long bleed = link(vpn, "CVE-2023-4966", null);
+    remediation.change(
+        vpn,
+        bleed,
+        RemediationStatus.REMEDIATED,
+        "14.1-8.50",
+        "Zaktualizowano bramę i unieważniono wszystkie sesje.",
+        null,
+        null);
+    remediation.saveSummary(
+        vpn, "Brama VPN działa na poprawionym oprogramowaniu; wszystkie sesje unieważniono.");
+    remediation.publish(vpn, null);
+
+    IncidentId xz = id("KDR", "SEC", 7);
+    long backdoor = link(xz, "CVE-2024-3094", "incydentariusz");
+    remediation.change(
+        xz, backdoor, RemediationStatus.CONFIRMED, null, null, "incydentariusz", null);
+    link(xz, "CWE-506", null);
+  }
+
+  private long link(IncidentId incident, String reference, String project) {
+    return remediation
+        .link(incident, reference, RemediationStatus.CONFIRMED, project, null, null)
+        .getId();
+  }
+
+  private IncidentId id(String org, String group, int number) {
+    return IncidentId.parse(
+        "INC-%s-%s-%d-%04d".formatted(org, group, Year.now(clock).getValue(), number));
+  }
+
+  private void cwe(String id, String name, String parent) {
+    jdbc.sql(
+            """
+            insert into cwe_entry (cwe_id, name, parent_id, imported_at)
+            values (:id, :name, :parent, :now) on conflict (cwe_id) do nothing
+            """)
+        .param("id", id)
+        .param("name", name)
+        .param("parent", parent)
+        .param("now", java.sql.Timestamp.from(clock.instant().minus(java.time.Duration.ofDays(60))))
+        .update();
+  }
+
+  private void cve(
+      String id,
+      String title,
+      String description,
+      String cvss,
+      String vector,
+      Instant published,
+      String... cwes) {
+    int inserted =
+        jdbc.sql(
+                """
+                insert into cve_entry (cve_id, title, description, cvss_score, cvss_vector,
+                  published_at, source, synced_at, created_at)
+                values (:id, :title, :description, :cvss, :vector, :published, 'NVD', :now, :now)
+                on conflict (cve_id) do nothing
+                """)
+            .param("id", id)
+            .param("title", title)
+            .param("description", description)
+            .param("cvss", new java.math.BigDecimal(cvss))
+            .param("vector", vector)
+            .param("published", java.sql.Timestamp.from(published))
+            .param("now", java.sql.Timestamp.from(clock.instant()))
+            .update();
+    if (inserted > 0) {
+      for (String cwe : cwes) {
+        jdbc.sql("insert into cve_cwe (cve_id, cwe_id) values (:cve, :cwe)")
+            .param("cve", id)
+            .param("cwe", cwe)
+            .update();
+      }
     }
   }
 

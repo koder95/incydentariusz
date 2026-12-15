@@ -1,7 +1,7 @@
 {{> layout/header}}
 <div class="mb-6">
   <h1>Katalog podatności</h1>
-  <p class="mt-1 muted">CVE podpięte do incydentów. Wpisy są pobierane z NVD i odświeżane w tle.</p>
+  <p class="mt-1 muted">CVE podpięte do incydentów. Wpisy są pobierane z NVD i odświeżane w tle; liczba incydentów obejmuje opublikowane raporty naprawcze.</p>
 </div>
 {{> partials/tabs}}
 <ul class="grid gap-4 md:grid-cols-2">
@@ -10,7 +10,7 @@
     <a href="/cve/{{id}}" class="card card-hover flex h-full flex-col gap-2">
       <div class="flex items-center justify-between gap-2">
         <span class="mono font-semibold">{{id}}</span>
-        <span class="chip-danger">CVSS {{cvss}}</span>
+        {{#cvss}}<span class="chip-danger">CVSS {{cvss}}</span>{{/cvss}}{{^cvss}}<span class="chip-default">bez CVSS</span>{{/cvss}}
       </div>
       <p class="font-medium">{{title}}</p>
       <p class="line-clamp-2 text-sm muted">{{description}}</p>
@@ -22,4 +22,5 @@
   </li>
   {{/cves}}
 </ul>
+{{^cves}}<div class="card py-12 text-center"><p class="font-medium">Katalog CVE jest pusty</p><p class="mt-1 text-sm muted">CVE trafiają tu, gdy analityk podepnie je do incydentu.</p></div>{{/cves}}
 {{> layout/footer}}

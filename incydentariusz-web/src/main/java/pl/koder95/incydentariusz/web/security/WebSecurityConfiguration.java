@@ -55,10 +55,10 @@ public class WebSecurityConfiguration {
                 .permitAll()
                 .requestMatchers("/actuator/health/**", "/actuator/info")
                 .permitAll()
-                .requestMatchers("/admin/**")
+                // Informatorzy (lista, szczegóły, rejestracja) są tylko dla administracji.
+                .requestMatchers("/admin/**", "/informants/**", "/orgs/*/informants/**")
                 .hasRole("ADMIN")
-                .requestMatchers(
-                    "/account/**", "/incidents/new", "/incidents/*/edit", "/orgs/*/informants/new")
+                .requestMatchers("/account/**", "/incidents/new", "/incidents/*/edit")
                 .authenticated()
                 .requestMatchers(
                     GET,
@@ -69,7 +69,6 @@ public class WebSecurityConfiguration {
                     "/projects/**",
                     "/cve/**",
                     "/cwe/**",
-                    "/informants/**",
                     "/taxonomy",
                     "/register",
                     "/register/confirm",

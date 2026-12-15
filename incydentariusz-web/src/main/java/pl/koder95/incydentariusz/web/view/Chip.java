@@ -46,11 +46,11 @@ public record Chip(String label, String css) {
 
   public static Chip of(RemediationStatus status) {
     return switch (status) {
-      case SUSPECTED -> new Chip("Podejrzewane", WARNING);
-      case CONFIRMED -> new Chip("Potwierdzone", DANGER);
-      case REMEDIATED -> new Chip("Usunięte", SUCCESS);
-      case NOT_AFFECTED -> new Chip("Nie dotyczy", DEFAULT);
-      case RISK_ACCEPTED -> new Chip("Ryzyko zaakceptowane", SECONDARY);
+      case SUSPECTED -> new Chip(status.label(), WARNING);
+      case CONFIRMED -> new Chip(status.label(), DANGER);
+      case REMEDIATED -> new Chip(status.label(), SUCCESS);
+      case NOT_AFFECTED -> new Chip(status.label(), DEFAULT);
+      case RISK_ACCEPTED -> new Chip(status.label(), SECONDARY);
     };
   }
 

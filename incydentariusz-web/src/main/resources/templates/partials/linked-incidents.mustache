@@ -9,12 +9,15 @@
       <span class="font-medium">{{title}}</span>
     </a>
     {{/incident}}
-    <div class="flex shrink-0 items-center gap-2">
-      {{#remediation}}{{> partials/chip}}{{/remediation}}
-      {{#fixedVersion}}<span class="mono text-sm muted">{{fixedVersion}}</span>{{/fixedVersion}}
+    <div class="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+      <div class="flex items-center gap-2">
+        {{#remediation}}{{> partials/chip}}{{/remediation}}
+        {{#fixedVersion}}<span class="mono text-sm muted">{{fixedVersion}}</span>{{/fixedVersion}}
+      </div>
+      {{^published}}<span class="text-xs muted">Bieżący stan, widoczny tylko dla zespołu</span>{{/published}}
     </div>
   </li>
   {{/linked}}
 </ul>
 {{/linked.size}}
-{{^linked.size}}<div class="card py-10 text-center text-sm muted">Żaden incydent nie ma jeszcze tego wpisu.</div>{{/linked.size}}
+{{^linked.size}}<div class="card py-10 text-center text-sm muted">Żaden opublikowany raport naprawczy nie zawiera jeszcze tego wpisu.</div>{{/linked.size}}
