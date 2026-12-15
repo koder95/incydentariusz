@@ -128,8 +128,6 @@ class PagesIT {
         "/cve/CVE-2024-3094",
         "/incidents/" + XZ + "/vulnerabilities",
         "/incidents/" + XZ + "/remediation",
-        "/informants",
-        "/informants/INF-0193",
         "/taxonomy",
         "/login",
         "/login?error",
@@ -143,7 +141,7 @@ class PagesIT {
         .hasStatusOk()
         .bodyText()
         .contains("</html>", "/css/app.css", "Załóż konto")
-        .doesNotContain("{{");
+        .doesNotContain("{{", "href=\"/informants");
   }
 
   @Test
@@ -230,7 +228,15 @@ class PagesIT {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/account/notifications", "/incidents/new", "/admin"})
+  @ValueSource(
+      strings = {
+        "/account/notifications",
+        "/incidents/new",
+        "/admin",
+        "/informants",
+        "/informants/INF-0193",
+        "/orgs/kdr/informants/new"
+      })
   void protectedPagesRedirectAnonymousToLogin(String url) {
     assertThat(mvc.get().uri(url)).hasStatus3xxRedirection().redirectedUrl().endsWith("/login");
   }
@@ -382,8 +388,7 @@ class PagesIT {
           "/incidents/new",
           "/account/notifications",
           "/account/subscriptions",
-          "/orgs/acme/members",
-          "/orgs/kdr/informants/new"
+          "/orgs/acme/members"
         })
     void accountPagesRender(String url) {
       assertThat(mvc.get().uri(url))
@@ -789,6 +794,21 @@ class PagesIT {
     void adminIsForbiddenForNonAdmin() {
       assertThat(mvc.get().uri("/admin")).hasStatus(403);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/informants", "/informants/INF-0193", "/orgs/acme/informants/new"})
+    void informantsAreForbiddenForNonAdmin(String url) {
+      assertThat(mvc.get().uri(url)).hasStatus(403);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/orgs/acme", "/orgs/or1", "/incidents", "/projects/or1/portal"})
+    void informantsAreNotLinkedForNonAdmin(String url) {
+      assertThat(mvc.get().uri(url))
+          .hasStatusOk()
+          .bodyText()
+          .doesNotContain("href=\"/informants", "/informants/new", "id=\"infs-h\"");
+    }
   }
 
   /** Zgłaszający OR1: tworzy i poprawia własne szkice, ale ich nie publikuje. */
@@ -1071,6 +1091,20 @@ class PagesIT {
           .hasStatusOk()
           .bodyText()
           .contains("Moderacja", "Zastrzeżone slugi", "Synchronizacja");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/informants", "/informants/INF-0193", "/orgs/kdr/informants/new"})
+    void informantPagesRenderForAdmin(String url) {
+      assertThat(mvc.get().uri(url)).hasStatusOk().bodyText().contains("INF-");
+    }
+
+    @Test
+    void adminSeesInformantLinks() {
+      assertThat(mvc.get().uri("/")).bodyText().contains("href=\"/informants\"", "Informatorzy");
+      assertThat(mvc.get().uri("/orgs/kdr"))
+          .bodyText()
+          .contains("id=\"infs-h\"", "/orgs/kdr/informants/new");
     }
 
     @Test

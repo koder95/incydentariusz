@@ -93,6 +93,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | CVE/CWE, stan naprawy i raport naprawczy przed publikacją | — | — | — | ✓ | ✓ | ✓ |
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
 | Panel `/admin` | — | — | — | — | — | ✓ |
+| Informatorzy: lista, szczegóły, rejestracja | — | — | — | — | — | ✓ |
 
 - **R-ROLE-1** ✅ Uprawnienia w organizacjach sprawdza jedno miejsce: `AccessPolicy` (moduł core). Kontrolery nie powielają tych reguł.
 - **R-ROLE-2** ✅ Cudzy szkic odpowiada **404** (nie zdradza, że istnieje). Brak uprawnień do istniejącego zasobu daje **403**.
@@ -100,6 +101,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Organizacja zawsze ma co najmniej jednego zarządcę: nie da się usunąć ani zdegradować ostatniego.
 - **R-ROLE-4** ✅ Twórca organizacji zostaje jej zarządcą.
 - **R-ROLE-5** ✅ Wyłączone konto traci wszystkie uprawnienia.
+- **R-ROLE-6** ✅ Informatorzy są widoczni tylko dla administracji instancji: `/informants`, `/informants/{numer}` i `/orgs/{slug}/informants/**` wymagają roli `ADMIN` (gość trafia do logowania, inne konta dostają 403). Pozostałym nie pokazuje się też odnośników ani oznaczeń informatorów: pozycji w menu i stopce, licznika na stronie głównej, sekcji na stronie organizacji, oznaczeń „przez informatora” i „prowadzona przez” ani numeru `INF-NNNN` tej instancji.
 
 ## 6. Organizacje, grupy, projekty, zastrzeżone slugi
 

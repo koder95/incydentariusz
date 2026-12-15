@@ -9,7 +9,7 @@
         <span class="id-tag">{{code}}</span>
         {{#verified}}<span class="chip-success">Zweryfikowana</span>{{/verified}}
         {{#reserved}}<span class="chip-secondary">Slug zastrzeżony</span>{{/reserved}}
-        {{#managedBy}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">prowadzona przez {{.}}</a>{{/managedBy}}
+        {{#currentUser.admin}}{{#managedBy}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">prowadzona przez {{.}}</a>{{/managedBy}}{{/currentUser.admin}}
       </div>
     </div>
   </div>

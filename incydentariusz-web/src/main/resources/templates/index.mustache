@@ -15,10 +15,10 @@
   </div>
 </section>
 
-<section class="mb-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-label="Statystyki">
+<section class="mb-8 grid grid-cols-2 gap-3 sm:gap-4 {{#currentUser.admin}}lg:grid-cols-4{{/currentUser.admin}}{{^currentUser.admin}}lg:grid-cols-3{{/currentUser.admin}}" aria-label="Statystyki">
   <div class="card p-4 sm:p-5"><p class="text-sm muted">Incydenty</p><p class="mt-1 text-3xl font-semibold">{{totalIncidents}}</p></div>
   <div class="card p-4 sm:p-5"><p class="text-sm muted">Organizacje</p><p class="mt-1 text-3xl font-semibold">{{totalOrgs}}</p></div>
-  <div class="card p-4 sm:p-5"><p class="text-sm muted">Informatorzy</p><p class="mt-1 text-3xl font-semibold">{{totalInformants}}</p></div>
+  {{#currentUser.admin}}<div class="card p-4 sm:p-5"><p class="text-sm muted">Informatorzy</p><p class="mt-1 text-3xl font-semibold">{{totalInformants}}</p></div>{{/currentUser.admin}}
   <div class="card p-4 sm:p-5">
     <p class="text-sm muted">Według ważności</p>
     <ul class="mt-2 flex flex-wrap gap-1.5">
