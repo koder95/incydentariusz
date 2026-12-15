@@ -7,9 +7,7 @@
     <h1 class="mt-1">{{name}}</h1>
     {{#repoUrl}}<a href="{{repoUrl}}" class="link mt-1 inline-block text-sm" rel="noopener noreferrer">{{repoUrl}}</a>{{/repoUrl}}
   </div>
-  <form method="post" action="/projects/{{orgSlug}}/{{slug}}/subscribe" data-mock="Makieta: subskrypcje powstaną w kamieniu milowym 5.">
-    <button type="submit" class="btn-primary">Subskrybuj projekt</button>
-  </form>
+  {{> partials/follow}}
 </div>
 {{/project}}
 {{> partials/incident-list}}

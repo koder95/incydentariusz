@@ -1,6 +1,5 @@
 package pl.koder95.incydentariusz.web;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +22,6 @@ public class IncidentForm {
   private String rootCause;
   private String recommendations;
   private Severity severity = Severity.MEDIUM;
-  private BigDecimal cvssScore;
   private String project;
 
   @DateTimeFormat(pattern = DATE_TIME_LOCAL)
@@ -113,14 +111,6 @@ public class IncidentForm {
 
   public void setSeverity(Severity severity) {
     this.severity = severity;
-  }
-
-  public BigDecimal getCvssScore() {
-    return cvssScore;
-  }
-
-  public void setCvssScore(BigDecimal cvssScore) {
-    this.cvssScore = cvssScore;
   }
 
   public String getProject() {

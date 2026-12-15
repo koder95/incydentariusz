@@ -1,0 +1,11 @@
+# Ocena CVSS incydentu nie jest już wpisywana: incydent pokazuje najwyższą ocenę podpiętych CVE.
+databaseChangeLog:
+  - changeSet:
+      id: 009-drop-incident-cvss
+      author: incydentariusz
+      changes:
+        - sql:
+            sql: alter table incident drop constraint if exists ck_incident_cvss;
+        - dropColumn:
+            tableName: incident
+            columnName: cvss_score

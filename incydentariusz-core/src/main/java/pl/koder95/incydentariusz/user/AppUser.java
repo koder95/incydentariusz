@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
+import pl.koder95.incydentariusz.subscription.NotificationChannel;
 
 /** Konto użytkownika serwisu. */
 @Entity
@@ -43,6 +44,10 @@ public class AppUser {
 
   @Column(name = "email_verified_at")
   private Instant emailVerifiedAt;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "notification_channel", nullable = false, length = 16)
+  private NotificationChannel notificationChannel = NotificationChannel.IN_APP;
 
   @Column(nullable = false)
   private boolean enabled = true;
@@ -88,6 +93,20 @@ public class AppUser {
 
   public String getEmail() {
     return email;
+  }
+
+  /** Domyślny kanał nowych subskrypcji. */
+  public NotificationChannel getNotificationChannel() {
+    return notificationChannel;
+  }
+
+  /**
+   * Zmienia domyślny kanał nowych subskrypcji (istniejące zachowują swój).
+   *
+   * @param channel kanał
+   */
+  public void changeNotificationChannel(NotificationChannel channel) {
+    this.notificationChannel = java.util.Objects.requireNonNull(channel);
   }
 
   public String getDisplayName() {

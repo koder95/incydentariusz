@@ -158,6 +158,6 @@ class OrganizationServiceIT {
 
   private static IncidentDetails details() {
     return new IncidentDetails(
-        "Test", null, null, Severity.LOW, null, null, Instant.now(), null, Set.of());
+        "Test", null, null, Severity.LOW, null, Instant.now(), null, Set.of());
   }
 }

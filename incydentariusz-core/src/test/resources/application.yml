@@ -9,3 +9,5 @@ incydentariusz:
   main-informant-email: " Informator@Example.test "
   owner-email: ignorowany@example.test # dawne ustawienie, nie może mieć wpływu
   reserved-slugs: acme, kdr, konf
+  scheduling:
+    enabled: false

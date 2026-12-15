@@ -37,6 +37,7 @@ import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
+import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.taxonomy.Category;
 import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.taxonomy.CategoryService.CategoryNode;
@@ -67,7 +68,6 @@ class IncidentController {
           "rootCause", "przyczyna źródłowa",
           "recommendations", "rekomendacje",
           "severity", "ważność",
-          "cvssScore", "ocena CVSS",
           "detectedAt", "wykrycie");
 
   private final IncidentService incidents;
@@ -77,6 +77,7 @@ class IncidentController {
   private final AccessPolicy access;
   private final CurrentAccount account;
   private final Clock clock;
+  private final SubscriptionService subscriptions;
 
   IncidentController(
       IncidentService incidents,
@@ -85,7 +86,9 @@ class IncidentController {
       ViewMapper views,
       AccessPolicy access,
       CurrentAccount account,
-      Clock clock) {
+      Clock clock,
+      SubscriptionService subscriptions) {
+    this.subscriptions = subscriptions;
     this.access = access;
     this.account = account;
     this.incidents = incidents;
@@ -222,7 +225,6 @@ class IncidentController {
     form.setRootCause(incident.getRootCause());
     form.setRecommendations(incident.getRecommendations());
     form.setSeverity(incident.getSeverity());
-    form.setCvssScore(incident.getCvssScore());
     form.setProject(incident.getProject() == null ? null : incident.getProject().getSlug());
     form.setDetectedAt(local(incident.getDetectedAt()));
     form.setOccurredAt(local(incident.getOccurredAt()));
@@ -267,7 +269,7 @@ class IncidentController {
       if (target == null) {
         throw new DomainException("Nieznany status: " + status);
       }
-      incidents.changeStatus(id, target);
+      incidents.changeStatus(id, target, account.get());
       redirect.addFlashAttribute(
           "flash", "Status " + id.format() + ": " + Chip.of(target).label() + ".");
     } catch (DomainException e) {
@@ -390,7 +392,6 @@ class IncidentController {
         form.getRootCause(),
         form.getRecommendations(),
         form.getSeverity(),
-        form.getCvssScore(),
         form.getProject(),
         views.instant(form.getDetectedAt()),
         views.instant(form.getOccurredAt()),
@@ -421,6 +422,7 @@ class IncidentController {
                 .toList()
             : List.of());
     model.addAttribute("canEdit", access.canEdit(user, incident));
+    model.addAttribute("follow", SubscriptionController.incident(subscriptions, user, incident));
     model.addAttribute(
         "authorName", incident.getAuthor() == null ? null : incident.getAuthor().getDisplayName());
     model.addAttribute("canDelete", access.canDeleteDraft(user, incident));

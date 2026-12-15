@@ -94,7 +94,53 @@ public final class Views {
       List<VulnerabilityLink> vulnerabilities,
       List<Incident> related,
       List<Revision> revisions,
-      RemediationReport remediation) {}
+      RemediationReport remediation) {
+
+    /**
+     * Najwyższa ocena CVSS spośród podpiętych CVE. CWE opisują słabości, a nie konkretne luki, więc
+     * nie mają własnej oceny i nie biorą udziału w wyborze.
+     *
+     * @return ocena z identyfikatorem CVE, z którego pochodzi, albo {@code null}, gdy żadne
+     *     podpięte CVE nie ma oceny
+     */
+    public CvssScore cvss() {
+      return CvssScore.highest(vulnerabilities);
+    }
+  }
+
+  /**
+   * Ocena CVSS incydentu wyliczona z podpiętych CVE.
+   *
+   * @param score ocena, np. {@code 9.8}
+   * @param source identyfikator CVE, z którego pochodzi ocena
+   * @param url strona tego CVE
+   */
+  public record CvssScore(String score, String source, String url) {
+
+    static CvssScore highest(List<VulnerabilityLink> links) {
+      VulnerabilityLink best = null;
+      java.math.BigDecimal bestScore = null;
+      for (VulnerabilityLink link : links == null ? List.<VulnerabilityLink>of() : links) {
+        java.math.BigDecimal score = parse(link);
+        if (score != null && (bestScore == null || score.compareTo(bestScore) > 0)) {
+          best = link;
+          bestScore = score;
+        }
+      }
+      return best == null ? null : new CvssScore(bestScore.toPlainString(), best.id(), best.url());
+    }
+
+    private static java.math.BigDecimal parse(VulnerabilityLink link) {
+      if (!"CVE".equalsIgnoreCase(link.kind()) || link.cvss() == null || link.cvss().isBlank()) {
+        return null;
+      }
+      try {
+        return new java.math.BigDecimal(link.cvss().strip().replace(',', '.'));
+      } catch (NumberFormatException e) {
+        return null;
+      }
+    }
+  }
 
   public record RemediationReport(
       boolean published,
@@ -133,11 +179,45 @@ public final class Views {
       String baseUrl,
       boolean reservedNumber) {}
 
+  /**
+   * Powiadomienie w skrzynce.
+   *
+   * @param url adres, który oznacza powiadomienie jako przeczytane i prowadzi do incydentu
+   */
   public record Notification(
-      String incidentId, String title, String event, String at, boolean unread, Chip severity) {}
+      String url,
+      String incidentId,
+      String title,
+      String event,
+      String status,
+      String at,
+      boolean unread,
+      Chip severity) {}
 
+  /**
+   * Przycisk subskrypcji celu.
+   *
+   * @param url adres celu; formularz wysyła na {@code url/subscribe} albo {@code url/unsubscribe}
+   * @param following czy zalogowane konto już subskrybuje
+   * @param label napis przycisku, gdy nie subskrybuje
+   * @param followingLabel napis przycisku, gdy subskrybuje
+   */
+  public record Follow(String url, boolean following, String label, String followingLabel) {}
+
+  /**
+   * Subskrypcja na liście w ustawieniach konta.
+   *
+   * @param url strona celu; {@code null}, gdy celu już nie ma
+   * @param severities opcje progu ważności (pierwsza: wszystkie)
+   * @param channels opcje kanału
+   */
   public record Subscription(
-      String targetType, String targetLabel, String url, String minSeverity, String channel) {}
+      long id,
+      String targetType,
+      String targetLabel,
+      String url,
+      List<Option> severities,
+      List<Option> channels) {}
 
   public record Category(String code, String name, String description, List<Category> children) {}
 

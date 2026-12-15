@@ -25,5 +25,26 @@ public enum Severity {
   LOW,
 
   /** Informacyjna: zdarzenie bez bezpośredniego wpływu, odnotowane dla porządku. */
-  INFORMATIONAL
+  INFORMATIONAL;
+
+  /** Polska nazwa do wyświetlenia (strony, e-maile). */
+  public String label() {
+    return switch (this) {
+      case CRITICAL -> "Krytyczny";
+      case HIGH -> "Wysoki";
+      case MEDIUM -> "Średni";
+      case LOW -> "Niski";
+      case INFORMATIONAL -> "Informacyjny";
+    };
+  }
+
+  /**
+   * Czy ta ważność jest nie mniejsza niż próg.
+   *
+   * @param threshold próg; {@code null} oznacza brak progu
+   * @return {@code true}, gdy incydent o tej ważności spełnia próg
+   */
+  public boolean atLeast(Severity threshold) {
+    return threshold == null || ordinal() <= threshold.ordinal();
+  }
 }

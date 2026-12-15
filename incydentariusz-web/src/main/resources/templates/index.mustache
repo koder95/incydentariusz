@@ -46,7 +46,7 @@
       <ul class="grid gap-3">
         {{#watched}}
         <li>
-          <a href="/incidents/{{incidentId}}" class="block rounded-xl p-2 -m-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+          <a href="{{url}}" class="block rounded-xl p-2 -m-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
             <div class="flex items-center gap-2">{{#unread}}<span class="size-2 rounded-full bg-primary" aria-label="nowe"></span>{{/unread}}<span class="text-sm font-medium">{{event}}</span></div>
             <p class="mt-0.5 line-clamp-1 text-sm muted">{{title}}</p>
           </a>

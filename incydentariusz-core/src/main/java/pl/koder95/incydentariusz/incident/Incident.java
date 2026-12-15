@@ -14,7 +14,6 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
@@ -74,9 +73,6 @@ public class Incident {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 16)
   private Severity severity;
-
-  @Column(name = "cvss_score", precision = 3, scale = 1)
-  private BigDecimal cvssScore;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 16)
@@ -141,7 +137,6 @@ public class Incident {
     this.rootCause = details.rootCause();
     this.recommendations = details.recommendations();
     this.severity = details.severity();
-    this.cvssScore = details.cvssScore();
     this.detectedAt = details.detectedAt();
     this.occurredAt = details.occurredAt();
     this.project = project;
@@ -223,10 +218,6 @@ public class Incident {
 
   public Severity getSeverity() {
     return severity;
-  }
-
-  public BigDecimal getCvssScore() {
-    return cvssScore;
   }
 
   public IncidentStatus getStatus() {

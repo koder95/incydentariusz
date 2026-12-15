@@ -38,7 +38,6 @@ import pl.koder95.incydentariusz.web.view.Views.Instance;
 import pl.koder95.incydentariusz.web.view.Views.Ioc;
 import pl.koder95.incydentariusz.web.view.Views.LinkedIncident;
 import pl.koder95.incydentariusz.web.view.Views.ModerationItem;
-import pl.koder95.incydentariusz.web.view.Views.Notification;
 import pl.koder95.incydentariusz.web.view.Views.Org;
 import pl.koder95.incydentariusz.web.view.Views.Project;
 import pl.koder95.incydentariusz.web.view.Views.Reference;
@@ -46,7 +45,6 @@ import pl.koder95.incydentariusz.web.view.Views.RemediationReport;
 import pl.koder95.incydentariusz.web.view.Views.ReservedSlug;
 import pl.koder95.incydentariusz.web.view.Views.Revision;
 import pl.koder95.incydentariusz.web.view.Views.SeverityStat;
-import pl.koder95.incydentariusz.web.view.Views.Subscription;
 import pl.koder95.incydentariusz.web.view.Views.SyncQueueItem;
 import pl.koder95.incydentariusz.web.view.Views.SyncState;
 import pl.koder95.incydentariusz.web.view.Views.TimelineEntry;
@@ -712,55 +710,6 @@ public class MockData {
 
   public List<Incident> incidentsFrom(String informantCode) {
     return incidents.stream().filter(i -> informantCode.equals(i.origin())).toList();
-  }
-
-  // ---------- Konto ----------
-
-  public int unreadNotificationCount() {
-    return (int) notifications().stream().filter(Notification::unread).count();
-  }
-
-  public List<Notification> notifications() {
-    return List.of(
-        new Notification(
-            "INC-ACME-WEB-2026-0042",
-            "Zdalne wykonanie kodu w sklepie przez podatną bibliotekę logowania",
-            "Zmiana statusu: Złagodzony",
-            "02.12.2026 16:40",
-            true,
-            Chip.of(CRITICAL)),
-        new Notification(
-            "INC-KDR-SEC-2026-0007",
-            "Podejrzana zmiana w zależności narzędzi kompresji w obrazie CI",
-            "Nowy wpis osi czasu",
-            "04.12.2026 19:05",
-            true,
-            Chip.of(HIGH)),
-        new Notification(
-            "INC-ACME-WEB-2026-0041",
-            "Wyciek sesji z bramy VPN po przepełnieniu bufora",
-            "Opublikowano raport naprawczy CVE/CWE",
-            "20.11.2026 12:00",
-            false,
-            Chip.of(HIGH)));
-  }
-
-  public List<Subscription> subscriptions() {
-    return List.of(
-        new Subscription(
-            "Organizacja", "ACME", "/orgs/acme", "Średni i wyżej", "E-mail natychmiast"),
-        new Subscription(
-            "Projekt",
-            "KDR / Incydentariusz",
-            "/projects/kdr/incydentariusz",
-            "Wszystkie",
-            "W aplikacji"),
-        new Subscription(
-            "Grupa incydentów",
-            "MEDX / HIS",
-            "/orgs/medx/groups/his",
-            "Wysoki i wyżej",
-            "Dzienny digest"));
   }
 
   // ---------- Słowniki i administracja ----------

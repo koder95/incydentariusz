@@ -1,5 +1,6 @@
 package pl.koder95.incydentariusz.web;
 
+import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
@@ -9,8 +10,11 @@ import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatistics;
 import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.notification.NotificationService;
 import pl.koder95.incydentariusz.organization.OrganizationService;
+import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.web.mock.MockData;
+import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.SeverityStat;
@@ -27,13 +31,19 @@ class HomeController {
   private final OrganizationService organizations;
   private final ViewMapper views;
   private final MockData data;
+  private final NotificationService notifications;
+  private final CurrentAccount account;
 
   HomeController(
       IncidentService incidents,
       IncidentStatistics statistics,
       OrganizationService organizations,
       ViewMapper views,
-      MockData data) {
+      MockData data,
+      NotificationService notifications,
+      CurrentAccount account) {
+    this.notifications = notifications;
+    this.account = account;
     this.incidents = incidents;
     this.statistics = statistics;
     this.organizations = organizations;
@@ -61,7 +71,15 @@ class HomeController {
     model.addAttribute("totalOrgs", organizations.list().size());
     model.addAttribute("totalInformants", data.informants().size());
     model.addAttribute("topCwes", data.cwes().stream().limit(4).toList());
-    model.addAttribute("watched", data.notifications());
+    AppUser user = account.get();
+    model.addAttribute(
+        "watched",
+        user == null
+            ? List.of()
+            : notifications
+                .inbox(user, PageRequest.of(0, 5))
+                .map(n -> NotificationController.view(n, views))
+                .getContent());
     return "index";
   }
 }

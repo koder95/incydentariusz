@@ -25,22 +25,22 @@ public record Chip(String label, String css) {
 
   public static Chip of(Severity severity) {
     return switch (severity) {
-      case CRITICAL -> new Chip("Krytyczny", DANGER);
-      case HIGH -> new Chip("Wysoki", ORANGE);
-      case MEDIUM -> new Chip("Średni", WARNING);
-      case LOW -> new Chip("Niski", PRIMARY);
-      case INFORMATIONAL -> new Chip("Informacyjny", DEFAULT);
+      case CRITICAL -> new Chip(severity.label(), DANGER);
+      case HIGH -> new Chip(severity.label(), ORANGE);
+      case MEDIUM -> new Chip(severity.label(), WARNING);
+      case LOW -> new Chip(severity.label(), PRIMARY);
+      case INFORMATIONAL -> new Chip(severity.label(), DEFAULT);
     };
   }
 
   public static Chip of(IncidentStatus status) {
     return switch (status) {
-      case DRAFT -> new Chip("Szkic", DEFAULT);
-      case PUBLISHED -> new Chip("Opublikowany", PRIMARY);
-      case INVESTIGATING -> new Chip("W analizie", WARNING);
-      case MITIGATED -> new Chip("Złagodzony", SECONDARY);
-      case RESOLVED -> new Chip("Rozwiązany", SUCCESS);
-      case REJECTED -> new Chip("Odrzucony", DEFAULT);
+      case DRAFT -> new Chip(status.label(), DEFAULT);
+      case PUBLISHED -> new Chip(status.label(), PRIMARY);
+      case INVESTIGATING -> new Chip(status.label(), WARNING);
+      case MITIGATED -> new Chip(status.label(), SECONDARY);
+      case RESOLVED -> new Chip(status.label(), SUCCESS);
+      case REJECTED -> new Chip(status.label(), DEFAULT);
     };
   }
 
