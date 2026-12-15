@@ -117,7 +117,6 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - opis w Markdownie (do 100 000);
   - wpływ, przyczyna źródłowa, rekomendacje (Markdown, do 10 000 każde);
   - ważność;
-  - opcjonalna ocena CVSS 0,0–10,0;
   - projekt;
   - chwila wykrycia (wymagana) i wystąpienia (nie później niż wykrycie);
   - kategorie;
@@ -173,6 +172,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
   Do publikacji szczegóły naprawy widzą tylko analitycy organizacji (ochrona niezałatanych luk).
 - **R-VULN-5** 🟡 `/cve/{id}` i `/cwe/{id}` pokazują incydenty z danym wpisem i stan ich naprawy.
+- **R-VULN-6** 🟡 Ocena CVSS incydentu nie jest wpisywana w formularzu. Szczegóły incydentu pokazują najwyższą ocenę CVSS spośród podpiętych CVE, z odnośnikiem do CVE, z którego pochodzi (CWE nie mają własnej oceny). Wyliczanie i wyświetlanie są gotowe; wartości pojawią się po wdrożeniu podpinania CVE (R-VULN-2). Przy ukrytych szczegółach (R-INC-8) ocena jest ukryta razem z listą CVE.
 
 ## 10. Subskrypcje i powiadomienia (KM 5)
 

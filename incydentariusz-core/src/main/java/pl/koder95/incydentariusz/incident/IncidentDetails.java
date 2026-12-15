@@ -1,17 +1,15 @@
 package pl.koder95.incydentariusz.incident;
 
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Set;
 
 /**
  * Treść incydentu podawana przy tworzeniu i edycji.
+ *
+ * <p>Oceny CVSS się tu nie podaje: incydent pokazuje najwyższą ocenę spośród podpiętych CVE.
  *
  * @param title tytuł, do 300 znaków
  * @param summary krótkie podsumowanie, do 1000 znaków
@@ -20,7 +18,6 @@ import java.util.Set;
  * @param rootCause przyczyna źródłowa (Markdown)
  * @param recommendations rekomendacje (Markdown)
  * @param severity ocena ważności
- * @param cvssScore opcjonalna ocena w skali CVSS, 0,0–10,0
  * @param projectSlug slug projektu organizacji, którego dotyczy incydent; opcjonalny
  * @param detectedAt chwila wykrycia
  * @param occurredAt chwila wystąpienia, jeśli znana; nie później niż wykrycie
@@ -34,7 +31,6 @@ public record IncidentDetails(
     @Size(max = 10_000) String rootCause,
     @Size(max = 10_000) String recommendations,
     @NotNull Severity severity,
-    @DecimalMin("0.0") @DecimalMax("10.0") @Digits(integer = 2, fraction = 1) BigDecimal cvssScore,
     String projectSlug,
     @NotNull Instant detectedAt,
     Instant occurredAt,
@@ -56,7 +52,6 @@ public record IncidentDetails(
       String summary,
       String descriptionMd,
       Severity severity,
-      BigDecimal cvssScore,
       String projectSlug,
       Instant detectedAt,
       Instant occurredAt,
@@ -69,7 +64,6 @@ public record IncidentDetails(
         null,
         null,
         severity,
-        cvssScore,
         projectSlug,
         detectedAt,
         occurredAt,

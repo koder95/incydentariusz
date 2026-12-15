@@ -68,7 +68,6 @@ class IncidentController {
           "rootCause", "przyczyna źródłowa",
           "recommendations", "rekomendacje",
           "severity", "ważność",
-          "cvssScore", "ocena CVSS",
           "detectedAt", "wykrycie");
 
   private final IncidentService incidents;
@@ -226,7 +225,6 @@ class IncidentController {
     form.setRootCause(incident.getRootCause());
     form.setRecommendations(incident.getRecommendations());
     form.setSeverity(incident.getSeverity());
-    form.setCvssScore(incident.getCvssScore());
     form.setProject(incident.getProject() == null ? null : incident.getProject().getSlug());
     form.setDetectedAt(local(incident.getDetectedAt()));
     form.setOccurredAt(local(incident.getOccurredAt()));
@@ -394,7 +392,6 @@ class IncidentController {
         form.getRootCause(),
         form.getRecommendations(),
         form.getSeverity(),
-        form.getCvssScore(),
         form.getProject(),
         views.instant(form.getDetectedAt()),
         views.instant(form.getOccurredAt()),

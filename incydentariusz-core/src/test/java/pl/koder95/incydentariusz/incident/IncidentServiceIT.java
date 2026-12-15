@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static pl.koder95.incydentariusz.TestData.uniqueSlug;
 
 import jakarta.validation.ConstraintViolationException;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.Year;
 import java.time.temporal.ChronoUnit;
@@ -145,28 +144,13 @@ class IncidentServiceIT {
   @Test
   void detailsAreValidated() {
     IncidentDetails blankTitle =
-        new IncidentDetails(" ", null, null, Severity.LOW, null, null, Instant.now(), null, null);
+        new IncidentDetails(" ", null, null, Severity.LOW, null, Instant.now(), null, null);
     assertThatThrownBy(() -> incidents.create(org, "web", blankTitle, analyst))
-        .isInstanceOf(ConstraintViolationException.class);
-
-    IncidentDetails badScore =
-        new IncidentDetails(
-            "CVSS",
-            null,
-            null,
-            Severity.LOW,
-            new BigDecimal("10.5"),
-            null,
-            Instant.now(),
-            null,
-            null);
-    assertThatThrownBy(() -> incidents.create(org, "web", badScore, analyst))
         .isInstanceOf(ConstraintViolationException.class);
 
     Instant now = Instant.now();
     IncidentDetails occurredAfterDetection =
-        new IncidentDetails(
-            "Czas", null, null, Severity.LOW, null, null, now, now.plusSeconds(60), null);
+        new IncidentDetails("Czas", null, null, Severity.LOW, null, now, now.plusSeconds(60), null);
     assertThatThrownBy(() -> incidents.create(org, "web", occurredAfterDetection, analyst))
         .isInstanceOf(RuleViolationException.class);
   }
@@ -228,7 +212,6 @@ class IncidentServiceIT {
                     null,
                     Severity.CRITICAL,
                     null,
-                    null,
                     Instant.now().minus(2, ChronoUnit.DAYS),
                     null,
                     Set.of("cred-leak")),
@@ -243,7 +226,6 @@ class IncidentServiceIT {
                     null,
                     "Atak **zeppelin** na resolver",
                     Severity.LOW,
-                    null,
                     null,
                     Instant.now(),
                     null,
@@ -289,6 +271,6 @@ class IncidentServiceIT {
 
   private static IncidentDetails details(String title, String project, Set<String> categories) {
     return new IncidentDetails(
-        title, null, null, Severity.MEDIUM, null, project, Instant.now(), null, categories);
+        title, null, null, Severity.MEDIUM, project, Instant.now(), null, categories);
   }
 }

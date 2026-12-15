@@ -46,14 +46,10 @@
         <textarea id="summary" name="summary" class="textarea min-h-20" maxlength="1000">{{summary}}</textarea>
         <p class="hint">Do 1000 znaków, widoczne na listach i w powiadomieniach.</p>
       </div>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="grid gap-4 sm:grid-cols-3">
         <div class="field">
           <label for="severity" class="label">Ważność</label>
           <select id="severity" name="severity" class="select">{{#severities}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/severities}}</select>
-        </div>
-        <div class="field">
-          <label for="cvss" class="label">CVSS <span class="muted">(0–10)</span></label>
-          <input id="cvss" name="cvssScore" type="number" min="0" max="10" step="0.1" class="input" value="{{cvssScore}}">
         </div>
         <div class="field">
           <label for="occurred" class="label">Wystąpienie</label>
@@ -64,6 +60,7 @@
           <input id="detected" name="detectedAt" type="datetime-local" class="input" required value="{{detectedAt}}">
         </div>
       </div>
+      <p class="text-xs muted">Ocena CVSS nie jest wpisywana: incydent pokazuje najwyższą ocenę spośród CVE podpiętych w zakładce „CVE / CWE”.</p>
       {{/form}}
     </fieldset>
 

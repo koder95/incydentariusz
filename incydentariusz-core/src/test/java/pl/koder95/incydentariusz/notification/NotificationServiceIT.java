@@ -345,7 +345,6 @@ class NotificationServiceIT {
         null,
         null,
         severity,
-        null,
         project,
         Instant.now(),
         null,

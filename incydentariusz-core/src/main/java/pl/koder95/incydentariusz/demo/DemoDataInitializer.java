@@ -1,6 +1,5 @@
 package pl.koder95.incydentariusz.demo;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -198,7 +197,6 @@ class DemoDataInitializer implements ApplicationRunner {
             "Włączyć skanowanie zależności w CI, wprowadzić politykę aktualizacji w 72 h dla"
                 + " krytycznych CVE.",
             Severity.CRITICAL,
-            new BigDecimal("10.0"),
             "shop",
             at(2026, 11, 28, 9, 14),
             at(2026, 11, 28, 8, 51),
@@ -358,7 +356,7 @@ class DemoDataInitializer implements ApplicationRunner {
       Instant detectedAt,
       Set<String> categories) {
     return new IncidentDetails(
-        title, summary, summary, severity, null, project, detectedAt, null, categories);
+        title, summary, summary, severity, project, detectedAt, null, categories);
   }
 
   private Instant at(int year, int month, int day, int hour, int minute) {

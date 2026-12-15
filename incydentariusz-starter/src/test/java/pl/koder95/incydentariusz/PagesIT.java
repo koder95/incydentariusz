@@ -352,7 +352,8 @@ class PagesIT {
               "value=\"Zdalne wykonanie kodu w sklepie",
               "value=\"2026-11-28T09:14\"",
               "value=\"rce\" checked",
-              "<option value=\"shop\" selected>");
+              "<option value=\"shop\" selected>")
+          .doesNotContain("name=\"cvssScore\"");
     }
 
     @Test
@@ -378,7 +379,6 @@ class PagesIT {
                           "summary", "Seria prób logowania na konto serwisowe.",
                           "description", "### Przebieg\n\n<script>alert(1)</script>",
                           "severity", "LOW",
-                          "cvssScore", "3.1",
                           "detectedAt", YEAR + "-12-07T08:15",
                           "categories", "recon")))
               .exchange();
@@ -653,7 +653,6 @@ class PagesIT {
                   null,
                   null,
                   Severity.HIGH,
-                  null,
                   null,
                   Instant.now(),
                   null,
