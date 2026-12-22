@@ -33,7 +33,7 @@ interface IncidentRevisionRepository extends JpaRepository<IncidentRevision, Lon
       """)
   Optional<RevisionEntry> entry(@Param("incidentId") Long incidentId, @Param("number") int number);
 
-  /** Zmiany, które były publiczne w chwili zapisu; samo odsłonięcie szczegółów jest pomijane. */
+  /** Zmiany, które były publiczne w chwili zapisu; bez samego odsłonięcia i wskazania podmiotów. */
   @Query(
       """
       select new pl.koder95.incydentariusz.incident.RevisionEntry(
@@ -42,7 +42,7 @@ interface IncidentRevisionRepository extends JpaRepository<IncidentRevision, Lon
       where r.incident.id = :incidentId
         and r.kind = pl.koder95.incydentariusz.incident.RevisionKind.CHANGED
         and r.status <> pl.koder95.incydentariusz.incident.IncidentStatus.DRAFT
-        and r.detailsHidden = false and r.changedFields <> 'VISIBILITY'
+        and r.detailsHidden = false and r.changedFields not in ('VISIBILITY', 'AFFECTED', 'AFFECTED,VISIBILITY')
       order by r.number desc
       """)
   List<RevisionEntry> publicEntries(@Param("incidentId") Long incidentId, Limit limit);

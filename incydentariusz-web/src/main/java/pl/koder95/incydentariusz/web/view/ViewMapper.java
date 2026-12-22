@@ -134,6 +134,7 @@ public class ViewMapper {
    * @param diagnosis oś czasu, IoC i źródła
    * @param vulnerabilities CVE/CWE widoczne dla oglądającego (zob. {@link RemediationViews})
    * @param remediation raport naprawczy widoczny dla oglądającego
+   * @param team czy oglądający jest w zespole; tylko on widzi niepotwierdzone podmioty
    * @param related powiązane incydenty
    * @param revisions historia zmian widoczna dla oglądającego
    * @return model strony szczegółów
@@ -143,6 +144,7 @@ public class ViewMapper {
       Diagnosis diagnosis,
       List<Views.VulnerabilityLink> vulnerabilities,
       RemediationReport remediation,
+      boolean team,
       List<Related> related,
       List<Views.Revision> revisions) {
     String description = incident.getDescriptionMd();
@@ -150,7 +152,11 @@ public class ViewMapper {
         incident(
             incident,
             incident.getCategories().stream().map(Category::getName).sorted().toList(),
-            incident.getAffected().stream().map(IncidentAffected::getName).sorted().toList()),
+            incident.getAffected().stream()
+                .filter(a -> team || a.isConfirmed())
+                .map(ViewMapper::affected)
+                .sorted()
+                .toList()),
         markdown.render(description == null ? incident.getSummary() : description),
         markdown.render(incident.getImpact()),
         markdown.render(incident.getRootCause()),
@@ -297,6 +303,14 @@ public class ViewMapper {
    */
   public Instant instant(LocalDateTime local) {
     return local == null ? null : local.atZone(properties.timeZone()).toInstant();
+  }
+
+  private static String affected(IncidentAffected a) {
+    return switch (a.getStatus()) {
+      case CONFIRMED -> a.getName();
+      case PENDING -> a.getName() + " (czeka na potwierdzenie)";
+      case REJECTED -> a.getName() + " (odrzucone przez organizację)";
+    };
   }
 
   private static String reason(Related r) {

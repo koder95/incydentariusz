@@ -700,6 +700,7 @@ class IncidentController {
               diagnosed,
               fix.vulnerabilities(),
               fix.report(),
+              access.isMember(user, incident.getOwnerOrganization()),
               related.of(incident, access.detailsScope(user)),
               access.canSeeRevisions(user, incident)
                   ? revisionViews.forTeam(incident, revisions.latest(incident))

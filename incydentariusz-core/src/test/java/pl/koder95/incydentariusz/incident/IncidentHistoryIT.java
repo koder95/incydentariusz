@@ -33,6 +33,7 @@ class IncidentHistoryIT {
   @Autowired IncidentService incidents;
   @Autowired RevisionService revisions;
   @Autowired RelatedIncidents related;
+  @Autowired AffectedService affected;
   @Autowired DiagnosisService diagnosis;
   @Autowired OrganizationService organizations;
   @Autowired AppUserRepository users;
@@ -134,6 +135,68 @@ class IncidentHistoryIT {
   }
 
   @Test
+  void foreignOrganizationDecidesOnlyAboutVisibleMentions() {
+    IncidentId id =
+        create(org, details("Wskazanie", null, null, Set.of(other, other + "/api", org + "/api")));
+    assertThat(statuses(id))
+        .containsExactlyInAnyOrder(
+            tuple(org + "/api", AffectedStatus.CONFIRMED),
+            tuple(other, AffectedStatus.PENDING),
+            tuple(other + "/api", AffectedStatus.PENDING));
+    var target = organizations.get(other);
+    long mention =
+        incidents.get(id).getAffected().stream()
+            .filter(a -> a.getReference().equals(other))
+            .findFirst()
+            .orElseThrow()
+            .getId();
+    // Szkic i ukryte szczegóły nie zdradzają się prośbą o potwierdzenie.
+    assertThat(affected.of(target)).isEmpty();
+    assertThatThrownBy(() -> affected.decide(target, mention, true, analyst))
+        .isInstanceOf(ResourceNotFoundException.class);
+    incidents.changeStatus(id, IncidentStatus.PUBLISHED, analyst);
+    incidents.hideDetails(id, true);
+    assertThat(affected.pending(target)).isZero();
+    assertThatThrownBy(() -> affected.decide(target, mention, true, analyst))
+        .isInstanceOf(ResourceNotFoundException.class);
+    incidents.hideDetails(id, false);
+    assertThat(affected.pending(target)).isEqualTo(2);
+    // Organizacja-właściciel nie potwierdza za wskazaną.
+    assertThatThrownBy(() -> affected.decide(organizations.get(org), mention, true, analyst))
+        .isInstanceOf(ResourceNotFoundException.class);
+    assertThat(affected.of(organizations.get(org))).isEmpty();
+
+    affected.decide(target, mention, true, analyst);
+    assertThat(affected.pending(target)).isEqualTo(1);
+    // Edycja incydentu nie kasuje decyzji.
+    incidents.update(
+        id, details("Po zmianie", null, null, Set.of(other, other + "/api")), false, analyst);
+    assertThat(statuses(id))
+        .containsExactlyInAnyOrder(
+            tuple(other, AffectedStatus.CONFIRMED), tuple(other + "/api", AffectedStatus.PENDING));
+    affected.decide(target, mention, false, analyst);
+    assertThat(statuses(id)).contains(tuple(other, AffectedStatus.REJECTED));
+    // Ponowne wskazanie po usunięciu znów wymaga potwierdzenia.
+    incidents.update(id, details("Po zmianie", null, null, Set.of()), false, analyst);
+    incidents.update(id, details("Po zmianie", null, null, Set.of(other)), false, analyst);
+    assertThat(statuses(id)).containsExactly(tuple(other, AffectedStatus.PENDING));
+    assertThat(revisions.latestPublic(incidents.get(id)))
+        .extracting(RevisionEntry::changed)
+        .containsExactly(List.of(RevisionField.TITLE), List.of(RevisionField.STATUS));
+  }
+
+  private List<org.assertj.core.groups.Tuple> statuses(IncidentId id) {
+    return incidents.get(id).getAffected().stream()
+        .map(a -> tuple(a.getReference(), a.getStatus()))
+        .toList();
+  }
+
+  private void decide(String organization, boolean confirmed) {
+    var target = organizations.get(organization);
+    affected.of(target).forEach(a -> affected.decide(target, a.getId(), confirmed, analyst));
+  }
+
+  @Test
   void iocSearchFindsHiddenIncidentsOnlyInScope() {
     String host = org + ".example";
     IncidentId open = published(org, details("Jawny", null, null, Set.of()));
@@ -163,6 +226,8 @@ class IncidentHistoryIT {
     IncidentId party = published(other, details("Dotknięta", null, "api", Set.of()));
     IncidentId ioc = published(organization(), details("Wspólny IoC", null, null, Set.of()));
     IncidentId draft = create(org, details("Szkic", null, "sklep", Set.of()));
+    assertThat(of(party, DetailsScope.PUBLIC)).as("bez potwierdzenia").isEmpty();
+    decide(other, true);
     diagnosis.addIoc(base, IocType.FILE, org + ".exe", null);
     diagnosis.addIoc(ioc, IocType.FILE, org + ".exe", null);
 

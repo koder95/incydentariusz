@@ -74,6 +74,11 @@ public class AccessPolicy {
     return has(user, organization, MemberRole.MANAGER);
   }
 
+  /** Potwierdzanie, że organizację dotknął cudzy incydent: jej zarządca. */
+  public boolean canDecideAffected(AppUser user, Organization organization) {
+    return canManage(user, organization);
+  }
+
   /** Szkice widzą członkowie organizacji; opublikowane incydenty są publiczne. */
   public boolean canView(AppUser user, Incident incident) {
     return incident.getStatus() != IncidentStatus.DRAFT

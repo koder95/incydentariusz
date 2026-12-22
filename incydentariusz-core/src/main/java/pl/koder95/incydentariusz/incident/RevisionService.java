@@ -22,6 +22,10 @@ public class RevisionService {
   /** Liczba najnowszych rewizji na stronie incydentu; starsze są dostępne z widoku rewizji. */
   static final Limit LATEST = Limit.of(10);
 
+  /** Pola, o których zmianie nie wiedzą osoby spoza zespołu. */
+  private static final Set<RevisionField> TEAM_ONLY =
+      Set.of(RevisionField.VISIBILITY, RevisionField.AFFECTED);
+
   private final IncidentRevisionRepository revisions;
   private final Clock clock;
   private final ObjectMapper json = JsonMapper.builder().build();
@@ -38,7 +42,8 @@ public class RevisionService {
 
   /**
    * Najnowsze zmiany dla osób spoza zespołu: bez szkicu, bez zmian zapisanych przy ukrytych
-   * szczegółach i bez informacji, że szczegóły ukryto albo odsłonięto (R-INC-8).
+   * szczegółach i bez informacji, że szczegóły ukryto albo odsłonięto (R-INC-8). Zmiana dodatkowych
+   * podmiotów też jest pomijana, bo zdradzałaby wskazanie, którego organizacja nie potwierdziła.
    */
   public List<RevisionEntry> latestPublic(Incident incident) {
     return revisions.publicEntries(incident.getId(), LATEST).stream()
@@ -46,7 +51,7 @@ public class RevisionService {
             new RevisionEntry(
                 e.number(),
                 e.kind(),
-                e.changed().stream().filter(f -> f != RevisionField.VISIBILITY).toList(),
+                e.changed().stream().filter(f -> !TEAM_ONLY.contains(f)).toList(),
                 e.status(),
                 e.detailsHidden(),
                 null,

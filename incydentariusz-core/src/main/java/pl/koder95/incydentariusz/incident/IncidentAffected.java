@@ -1,6 +1,9 @@
 package pl.koder95.incydentariusz.incident;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -8,8 +11,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.project.Project;
+import pl.koder95.incydentariusz.user.AppUser;
 
 /** Dodatkowy podmiot dotknięty incydentem: projekt albo cała organizacja (R-INC-10). */
 @Entity
@@ -32,12 +37,26 @@ public class IncidentAffected {
   @JoinColumn(name = "project_id", updatable = false)
   private Project project;
 
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 16)
+  private AffectedStatus status;
+
+  @Column(name = "decided_at")
+  private Instant decidedAt;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "decided_by_id")
+  private AppUser decidedBy;
+
   protected IncidentAffected() {}
 
   IncidentAffected(Incident incident, Party party) {
     this.incident = incident;
     this.organization = party.organization();
     this.project = party.project();
+    // Własnych projektów nie trzeba potwierdzać: wskazuje je zespół tej samej organizacji.
+    boolean own = organization.getId().equals(incident.getOwnerOrganization().getId());
+    this.status = own ? AffectedStatus.CONFIRMED : AffectedStatus.PENDING;
   }
 
   /**
@@ -56,6 +75,39 @@ public class IncidentAffected {
 
   Party party() {
     return new Party(organization, project);
+  }
+
+  void decide(boolean confirmed, AppUser actor, Instant now) {
+    this.status = confirmed ? AffectedStatus.CONFIRMED : AffectedStatus.REJECTED;
+    this.decidedBy = actor;
+    this.decidedAt = now;
+  }
+
+  public Long getId() {
+    return id;
+  }
+
+  public Incident getIncident() {
+    return incident;
+  }
+
+  public AffectedStatus getStatus() {
+    return status;
+  }
+
+  /** Czy wskazanie wolno pokazać osobom spoza zespołu incydentu. */
+  public boolean isConfirmed() {
+    return status == AffectedStatus.CONFIRMED;
+  }
+
+  /** Chwila decyzji wskazanej organizacji albo {@code null}. */
+  public Instant getDecidedAt() {
+    return decidedAt;
+  }
+
+  /** Osoba, która podjęła decyzję, albo {@code null}. */
+  public AppUser getDecidedBy() {
+    return decidedBy;
   }
 
   public Organization getOrganization() {

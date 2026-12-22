@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Incydenty powiązane wspólnymi IoC, podmiotami albo kategoriami (R-DIAG-3). Wspólne IoC i
  * dodatkowe podmioty liczą się tylko z incydentów, których szczegóły widzi oglądający: inaczej samo
- * powiązanie zdradzałoby ukryte szczegóły.
+ * powiązanie zdradzałoby ukryte szczegóły. Dodatkowe podmioty muszą być potwierdzone.
  */
 @Service
 @Transactional(readOnly = true)
@@ -52,12 +52,13 @@ public class RelatedIncidents {
               where i.id <> :id and i.status <> 'DRAFT'
             ), mine as (
               select a.organization_id, a.project_id, true as extra
-              from incident_affected a where a.incident_id = :id
+              from incident_affected a where a.incident_id = :id and a.status = 'CONFIRMED'
               union all
               select owner_organization_id, project_id, false from incident where id = :id
             ), theirs as (
               select a.incident_id, a.organization_id, a.project_id, true as extra
               from incident_affected a join candidate c on c.id = a.incident_id and c.open
+              where a.status = 'CONFIRMED'
               union all
               select id, owner_organization_id, project_id, false from candidate
             ), ioc as (

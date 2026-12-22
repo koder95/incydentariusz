@@ -1,0 +1,38 @@
+{{! Wskazania organizacji w cudzych incydentach (R-INC-10); tylko dla zarządcy. }}
+{{> layout/header}}
+{{> partials/org-head}}
+<section aria-labelledby="aff-h">
+  <h2 id="aff-h" class="mb-1">Wskazania w cudzych incydentach</h2>
+  <p class="mb-3 text-sm muted">Inne organizacje wskazały, że ich incydent dotknął Twoją organizację albo jej projekt. Wskazanie będzie publiczne dopiero po potwierdzeniu. Decyzję można zmienić.</p>
+  <ul class="grid gap-3">
+    {{#mentions}}
+    <li class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0">
+        <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary">{{title}}</a>
+        <p class="id-tag mt-1">{{publicId}}</p>
+        <p class="mt-1 text-sm muted">Zgłasza: {{owner}} · Wskazano: {{subject}}</p>
+        {{^pending}}<p class="mt-1 text-xs muted">{{#confirmed}}Potwierdzone{{/confirmed}}{{^confirmed}}Odrzucone{{/confirmed}} {{decision}}</p>{{/pending}}
+      </div>
+      <div class="flex shrink-0 flex-wrap gap-2">
+        {{^confirmed}}<form method="post" action="/orgs/{{org.slug}}/affected/{{id}}">
+          {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+          <input type="hidden" name="confirmed" value="true">
+          <button type="submit" class="btn-primary btn-sm">Potwierdź<span class="sr-only"> wskazanie w {{publicId}}</span></button>
+        </form>{{/confirmed}}
+        {{#pending}}<form method="post" action="/orgs/{{org.slug}}/affected/{{id}}">
+          {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+          <input type="hidden" name="confirmed" value="false">
+          <button type="submit" class="btn-light btn-sm">Odrzuć<span class="sr-only"> wskazanie w {{publicId}}</span></button>
+        </form>{{/pending}}
+        {{#confirmed}}<form method="post" action="/orgs/{{org.slug}}/affected/{{id}}">
+          {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+          <input type="hidden" name="confirmed" value="false">
+          <button type="submit" class="btn-light btn-sm">Wycofaj potwierdzenie<span class="sr-only"> wskazanie w {{publicId}}</span></button>
+        </form>{{/confirmed}}
+      </div>
+    </li>
+    {{/mentions}}
+  </ul>
+  {{^mentions.size}}<div class="card py-10 text-center text-sm muted">Żaden cudzy incydent nie wskazuje tej organizacji.</div>{{/mentions.size}}
+</section>
+{{> layout/footer}}

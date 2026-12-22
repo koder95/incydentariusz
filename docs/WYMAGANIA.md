@@ -95,6 +95,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | CVE/CWE, stan naprawy i raport naprawczy przed publikacją | — | — | — | ✓ | ✓ | ✓ |
 | Zależności projektu i ich CVE/CWE (zastrzeżone, R-DEP-3) | — | — | — | ✓ | ✓ | ✓ |
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
+| Potwierdzanie wskazań organizacji w cudzych incydentach (R-INC-10) | — | — | — | — | ✓ | ✓ |
 | Podgląd zadań i checklist incydentu (R-TASK-4) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Odhaczanie checklisty (R-TASK-2) | — | — | przypisane | przypisane | przypisane | ✓ |
 | Tworzenie zadań i przypisywanie osób (R-TASK-1) | — | — | — | — | ✓ | ✓ |
@@ -167,6 +168,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Osoby spoza zespołu, które widzą szczegóły, dostają tylko listę zmian: co i kiedy, bez dawnej treści, autora i numeru. Lista pomija szkic, zmiany zapisane przy ukrytych szczegółach i samo ukrycie albo odsłonięcie (R-INC-8).
   - Incydenty starsze niż historia mają pierwszą rewizję z treścią z chwili jej włączenia.
 - **R-INC-10** ✅ Dodatkowe dotknięte organizacje i projekty (`incident_affected`), wybierane w formularzu incydentu spośród zarejestrowanych. Należą do szczegółów (R-INC-8). Nie dają wskazanej organizacji żadnych uprawnień i nie zmieniają filtrów ani subskrypcji, które działają według organizacji-właściciela.
+  - **Wskazanie obcej organizacji albo jej projektu wymaga potwierdzenia** przez zarządcę tej organizacji (`/orgs/{slug}/affected`, karta „Wskazania” z liczbą oczekujących). Własne projekty nie wymagają potwierdzenia.
+  - Do potwierdzenia, i po odrzuceniu, wskazanie widzi tylko zespół incydentu i zarządca wskazanej organizacji. Nie tworzy powiązań (R-DIAG-3), a publiczna historia zmian o nim nie wspomina.
+  - Zarządca widzi prośbę dopiero, gdy incydent jest opublikowany, a jego szczegóły są jawne. Decyzję może później zmienić. Ponowne wskazanie po usunięciu wymaga nowej decyzji.
 - **R-INC-11** ⬜ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
   - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
@@ -207,7 +211,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-DIAG-3** ✅ Wyszukiwanie po IoC (`/incidents?ioc=…`) i powiązane incydenty (wspólne IoC, kategorie, podmioty) w szczegółach incydentu.
   - Szukana jest dokładna wartość po normalizacji, także z zapisu rozbrojonego. Obok każdego IoC jest odnośnik do incydentów z tym samym wskaźnikiem.
   - Powiązanych jest najwyżej 5: najpierw wspólne IoC, potem podmioty i kategorie, z podanym powodem. Sama wspólna organizacja-właściciel nie wystarcza.
-  - Incydent o ukrytych szczegółach (R-INC-8) znajdzie się po IoC i dodatkowych podmiotach tylko temu, kto widzi jego szczegóły.
+  - Incydent o ukrytych szczegółach (R-INC-8) znajdzie się po IoC i potwierdzonych dodatkowych podmiotach tylko temu, kto widzi jego szczegóły.
 - **R-DIAG-4** ✅ Źródła: etykieta i pełny adres `https`, np. komunikat producenta.
 - **R-DIAG-5** ✅ Oś czasu, IoC i źródła dodaje, poprawia i usuwa osoba, która może edytować incydent. Należą do szczegółów (R-INC-8). Przy ukrytych szczegółach ich zmiana nie przesuwa publicznej daty aktualizacji incydentu.
 

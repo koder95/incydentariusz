@@ -847,7 +847,11 @@ class PagesIT {
     }
 
     @Test
-    void historyPartiesAndIocSearchDoNotRevealHiddenDetails() {
+    void historyPartiesAndIocSearchDoNotRevealHiddenDetails() throws Exception {
+      // Zarządca wskazanej organizacji; analityk incydentu do niej nie należy.
+      organizationService.create(
+          "wsk", "Wskazana Spółka", users.findByEmail(MANAGER).orElseThrow());
+      RequestPostProcessor manager = user(MANAGER).roles("READER");
       RequestPostProcessor self = user(ANALYST).roles("READER");
       RequestPostProcessor visitor = user("ktos@example.test").roles();
       Map<String, String> form =
@@ -857,14 +861,14 @@ class PagesIT {
               "description", "Dawnatresc88",
               "severity", "HIGH",
               "detectedAt", "2026-12-01T10:00",
-              "affected", "kdr");
+              "affected", "wsk");
       String location =
           post("/incidents", self, form).getMvcResult().getResponse().getRedirectedUrl();
       String id = location.substring("/incidents/".length());
       assertThat(mvc.get().uri(location + "/revisions/1").with(visitor)).hasStatus(404);
       assertThat(mvc.get().uri(location + "/edit"))
           .bodyText()
-          .contains("name=\"affected\" value=\"kdr\" checked")
+          .contains("name=\"affected\" value=\"wsk\" checked")
           .doesNotContain("name=\"affected\" value=\"acme\"");
 
       Map<String, String> changed = new java.util.HashMap<>(form);
@@ -886,10 +890,30 @@ class PagesIT {
           .contains("Dawnatresc88", "Nowatresc88", "/revisions/1", "/revisions/3");
       assertThat(mvc.get().uri(location + "/revisions/99")).hasStatus(404);
 
-      String kdr = organizationService.get("kdr").getName();
+      String party = "<li>Wskazana Spółka</li>";
+      assertThat(mvc.get().uri(location)).bodyText().contains("(czeka na potwierdzenie)");
       assertThat(mvc.get().uri(location).with(visitor))
           .bodyText()
-          .contains("Historia zmian", "Status: Opublikowany", "<li>" + kdr + "</li>")
+          .doesNotContain("Wskazana Spółka");
+      assertThat(mvc.get().uri("/orgs/wsk/affected")).hasStatus(403);
+      assertThat(mvc.get().uri("/orgs/wsk/affected").with(visitor)).hasStatus(403);
+      String page =
+          mvc.get()
+              .uri("/orgs/wsk/affected")
+              .with(manager)
+              .exchange()
+              .getMvcResult()
+              .getResponse()
+              .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+      assertThat(page).contains("Incydent z historią", "Potwierdź", "Odrzuć");
+      var action = java.util.regex.Pattern.compile("/orgs/wsk/affected/\\d+").matcher(page);
+      assertThat(action.find()).isTrue();
+      assertThat(post(action.group(), self, Map.of("confirmed", "true"))).hasStatus(403);
+      assertThat(post(action.group(), manager, Map.of("confirmed", "true")))
+          .hasRedirectedUrl("/orgs/wsk/affected");
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .contains("Historia zmian", "Status: Opublikowany", party)
           .doesNotContain("Utworzono szkic", "Zmieniono: opis", "/revisions/", "Dawnatresc88");
       assertThat(mvc.get().uri(location + "/revisions/2").with(visitor)).hasStatus(403);
       assertThat(mvc.get().uri("/incidents").param("ioc", "historia88[.]example").with(visitor))
@@ -902,8 +926,7 @@ class PagesIT {
       assertThat(mvc.get().uri(location).with(visitor))
           .hasStatusOk()
           .bodyText()
-          .doesNotContain(
-              "Historia zmian", "Powiązane incydenty", "<li>" + kdr + "</li>", "historia88");
+          .doesNotContain("Historia zmian", "Powiązane incydenty", party, "historia88");
       assertThat(mvc.get().uri("/incidents").param("ioc", "historia88.example").with(visitor))
           .bodyText()
           .doesNotContain(id);

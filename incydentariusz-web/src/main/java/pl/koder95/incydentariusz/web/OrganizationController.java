@@ -2,6 +2,7 @@ package pl.koder95.incydentariusz.web;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -16,6 +17,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.ForbiddenException;
+import pl.koder95.incydentariusz.incident.AffectedService;
+import pl.koder95.incydentariusz.incident.AffectedStatus;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatistics;
@@ -57,6 +60,8 @@ class OrganizationController {
   private final MockData data;
   private final SubscriptionService subscriptions;
 
+  private final AffectedService affected;
+
   OrganizationController(
       OrganizationService organizations,
       MembershipService memberships,
@@ -67,7 +72,9 @@ class OrganizationController {
       CurrentAccount account,
       ViewMapper views,
       MockData data,
-      SubscriptionService subscriptions) {
+      SubscriptionService subscriptions,
+      AffectedService affected) {
+    this.affected = affected;
     this.organizations = organizations;
     this.memberships = memberships;
     this.incidents = incidents;
@@ -251,6 +258,50 @@ class OrganizationController {
         + archived.getOrganization().getSlug()
         + "/groups/"
         + archived.getSlug();
+  }
+
+  /** Cudze incydenty, które wskazują tę organizację albo jej projekty; tylko dla zarządcy. */
+  @GetMapping("/orgs/{slug}/affected")
+  String affected(@PathVariable String slug, Model model) {
+    Organization organization = organizations.get(slug);
+    AccessPolicy.require(access.canDecideAffected(account.get(), organization));
+    Org org = header(organization, model, "affected");
+    model.addAttribute("pageTitle", "Wskazania · " + org.name());
+    model.addAttribute(
+        "mentions",
+        affected.of(organization).stream()
+            .sorted(Comparator.comparing(a -> a.getStatus() != AffectedStatus.PENDING))
+            .map(a ->
+                new Mention(
+                    a.getId(),
+                    a.getIncident().getPublicId(),
+                    a.getIncident().getTitle(),
+                    a.getIncident().getOwnerOrganization().getName(),
+                    a.getName(),
+                    a.getStatus() == AffectedStatus.PENDING,
+                    a.isConfirmed(),
+                    a.getDecidedAt() == null
+                        ? ""
+                        : views.display(a.getDecidedAt())
+                            + (a.getDecidedBy() == null
+                                ? ""
+                                : " · " + a.getDecidedBy().getDisplayName())))
+            .toList());
+    return "orgs/affected";
+  }
+
+  @PostMapping("/orgs/{slug}/affected/{id}")
+  String decideAffected(
+      @PathVariable String slug,
+      @PathVariable long id,
+      @RequestParam boolean confirmed,
+      RedirectAttributes redirect) {
+    Organization organization = organizations.get(slug);
+    AccessPolicy.require(access.canDecideAffected(account.get(), organization));
+    affected.decide(organization, id, confirmed, account.get());
+    redirect.addFlashAttribute(
+        "flash", confirmed ? "Potwierdzono wskazanie." : "Odrzucono wskazanie.");
+    return "redirect:/orgs/" + organization.getSlug() + "/affected";
   }
 
   @GetMapping("/orgs/{slug}/members")
@@ -444,6 +495,14 @@ class OrganizationController {
               "members".equals(activeTab),
               memberships.members(org.slug()).size()));
     }
+    if (access.canDecideAffected(user, organization)) {
+      tabs.add(
+          new Tab(
+              "Wskazania",
+              base + "/affected",
+              "affected".equals(activeTab),
+              Math.toIntExact(affected.pending(organization))));
+    }
     model.addAttribute("tabs", tabs);
     model.addAttribute(
         "breadcrumbs", List.of(new Crumb("Organizacje", "/orgs"), new Crumb(org.name(), null)));
@@ -469,6 +528,22 @@ class OrganizationController {
         .map(views::summary)
         .getContent();
   }
+
+  /**
+   * Wskazanie organizacji w cudzym incydencie.
+   *
+   * @param subject wskazany podmiot: organizacja albo jej projekt
+   * @param decision kiedy i kto zdecydował; puste, gdy decyzji nie ma
+   */
+  record Mention(
+      long id,
+      String publicId,
+      String title,
+      String owner,
+      String subject,
+      boolean pending,
+      boolean confirmed,
+      String decision) {}
 
   /**
    * Członek zespołu w widoku. Adres e-mail i przyciski zmian widzi tylko zarządca.
