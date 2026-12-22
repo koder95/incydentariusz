@@ -33,6 +33,7 @@ Podjęte:
 | D3 | Publiczny katalog CVE pokazuje tylko wpisy z opublikowanych raportów incydentów o jawnych szczegółach. | R-VULN-8 | 7.1 |
 | D4 | Token wypisu zostaje w bazie jawny; zmienione jest wymaganie. | R-SEC-4 | 7.1 |
 | D7 | Załączniki leżą na podpiętym wolumenie, z panelem do przeglądania i pobierania. Centrala wie tylko, że jest co najmniej jeden, i przyciskiem „Załączniki” przekierowuje do panelu informatora. | R-INC-11, R-FED-9 | 7.7, 8.3 |
+| D13 | Zadanie to checklista czynności danej roli, wspólna dla wszystkich incydentów organizacji. Może mieć kilka przypisanych osób, a odhaczanie może wyzwalać np. zmianę statusu. | R-TASK-1–4 | 7.8 |
 | D8 | Informator wysyła centrali tylko dane publiczne. Ukryte szczegóły może udostępnić z własnej woli, ale jest to odradzane i domyślnie wyłączone. | R-FED-7 | 8.3, 8.4 |
 | D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator. | R-FED-8 | 8.5 |
 | D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
@@ -44,6 +45,7 @@ Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 |---|---|---|---|
 | D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
 | D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
+| D14 | Czy przypisane osoby mają jedną wspólną checklistę incydentu, czy każda własną? | Wspólną: krok odhacza jedna osoba, więc akcja ma jednoznaczny moment. Własne checklisty wymagałyby reguły, ile osób musi skończyć. | 7.8 |
 | D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
 
 Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
@@ -97,7 +99,14 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Usunięcie szkicu usuwa też jego pliki.
 - **Gotowe, gdy** osoba spoza zespołu nie pobierze pliku ani nie dowie się o jego istnieniu, a załączniki przetrwają ponowne utworzenie kontenera.
 
-**Kolejność:** 7.1 → 7.2 → 7.3 → 7.4 → 7.6. PR 7.5 wymaga 7.1 (katalog CVE), a 7.7 nie zależy od innych, więc oba mogą iść równolegle z resztą.
+### 7.8 Zadania zespołu, R-TASK-1–4 (L)
+- Tabele zadań, kroków, przypisań i odhaczeń (z treścią kroku, osobą i czasem). Reguły `canManageTasks` i `canCheckTask` w `AccessPolicy`.
+- Zakładka „Zadania” w panelu organizacji i sekcja checklist na stronie incydentu, obie poza publicznym `/orgs/**` i publicznym modelem incydentu.
+- Akcje wywołują istniejące `IncidentService.changeStatus` i `RemediationService.publish`, bez osobnej ścieżki zmiany statusu. Odhaczenie i akcja to jedna transakcja z blokadą incydentu, więc równoczesne kliknięcia nie wykonają akcji dwa razy.
+- Zmiana składu zespołu w `MembershipService` usuwa nieważne przypisania.
+- **Gotowe, gdy** przechodzi scenariusz 8, a testy potwierdzają, że spóźnione lub ponowne odhaczenie nie otwiera zakończonego incydentu.
+
+**Kolejność:** 7.1 → 7.2 → 7.3 → 7.4 → 7.6. PR 7.5 wymaga 7.1 (katalog CVE), a 7.7 nie zależy od innych, więc oba mogą iść równolegle z resztą. PR 7.8 wymaga reguły CWE z 7.2.
 
 ## 4. Kamień milowy 8
 
@@ -117,7 +126,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 ### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7 (L)
 - Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
 - Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
-- Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności i pliki załączników nie wychodzą z instancji.
+- Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności, zadania i pliki załączników nie wychodzą z instancji.
 - Opcjonalna informacja, że incydent ma załączniki (R-FED-9): jedna wartość tak/nie, wysyłana ponownie po dodaniu pierwszego i usunięciu ostatniego. Adres panelu centrala składa sama z adresu instancji w rejestrze i identyfikatora incydentu, więc wysłane dane nie skierują nikogo na obcą stronę.
 - Treść do wysłania powstaje z tych samych danych publicznych co API z 7.6. Udostępnianie ukrytych szczegółów to osobne ustawienie, domyślnie wyłączone, z ostrzeżeniem w panelu.
 - Cykliczna synchronizacja także przy pustej kolejce, żeby informator dowiedział się o czekających żądaniach (8.5).
@@ -149,7 +158,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 
 ## 5. Wydanie 1.0
 
-1. Wszystkie siedem scenariuszy z sekcji 16 wymagań, przejście ręczne na obrazie Dockera w profilu `prod`.
+1. Wszystkie osiem scenariuszy z sekcji 16 wymagań, przejście ręczne na obrazie Dockera w profilu `prod`.
 2. Przegląd bezpieczeństwa: ukryte szczegóły i zależności we wszystkich kanałach, federacja, załączniki.
 3. Sprawdzenie widoków na 375, 768 i 1280 px w obu motywach.
 4. Migracja z bazy po KM 6 z danymi, nie tylko z pustej.

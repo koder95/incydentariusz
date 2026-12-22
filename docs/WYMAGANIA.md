@@ -30,6 +30,7 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 | Główny informator | Administrator instancji wskazany przez `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL`. |
 | Informator | Instancja zarejestrowana w centrali, z numerem `INF-NNNN` (KM 8). |
 | Szkic | Incydent w statusie `DRAFT`, widoczny tylko dla zespołu organizacji. |
+| Zadanie | Nazwana lista czynności (checklista), którą przypisane osoby z zespołu wykonują przy każdym incydencie organizacji (R-TASK-1). |
 
 ## 3. Identyfikator incydentu
 
@@ -94,6 +95,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | CVE/CWE, stan naprawy i raport naprawczy przed publikacją | — | — | — | ✓ | ✓ | ✓ |
 | Zależności projektu i ich CVE/CWE (zastrzeżone, R-DEP-3) | — | — | — | ✓ | ✓ | ✓ |
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
+| Podgląd zadań i checklist incydentu (R-TASK-4) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Odhaczanie checklisty (R-TASK-2) | — | — | przypisane | przypisane | przypisane | ✓ |
+| Tworzenie zadań i przypisywanie osób (R-TASK-1) | — | — | — | — | ✓ | ✓ |
 | Panel `/admin` | — | — | — | — | — | ✓ |
 | Informatorzy: lista, szczegóły, rejestracja | — | — | — | — | — | ✓ |
 
@@ -164,6 +168,25 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
   - Formaty dokumentów: PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Typ jest sprawdzany po zawartości.
   - Osoby spoza zespołu nie dowiadują się, że załączniki istnieją.
+
+### Zadania zespołu
+
+- **R-TASK-1** ⬜ (KM 7) **Zadanie** to nazwana lista czynności, które dana rola może wykonywać przy każdym incydencie organizacji. Zadania tworzy, zmienia i archiwizuje zarządca.
+  - Zadanie ma nazwę, wymaganą rolę (`REPORTER`, `ANALYST` albo `MANAGER`) i uporządkowane kroki checklisty.
+  - Do zadania można przypisać kilka osób z zespołu, z rolą co najmniej równą wymaganej. Jedna osoba może mieć wiele zadań.
+  - Przypisanie **nie daje żadnych uprawnień**. Wymagana rola nie może być niższa niż ta, której potrzebują akcje zadania (R-TASK-3).
+  - Usunięcie z zespołu albo obniżenie roli poniżej wymaganej usuwa przypisanie.
+- **R-TASK-2** ⬜ (KM 7) **Checklista incydentu.** Każdy incydent organizacji, także szkic, ma checklistę każdego aktywnego zadania.
+  - Checklista jest wspólna dla przypisanych osób: krok odhacza jedna z nich, a pozostałe widzą kto i kiedy.
+  - Odhaczenie można cofnąć. Nie cofa to skutków akcji.
+  - Zmiana zadania obejmuje incydenty niezakończone. W `RESOLVED` i `REJECTED` checklista zostaje taka, jaka była przy zakończeniu. Odhaczone kroki zachowują treść z chwili odhaczenia.
+- **R-TASK-3** ⬜ (KM 7) **Akcje.** Krok albo ukończenie całej checklisty zadania może wyzwalać akcję: zmianę statusu incydentu (także publikację) albo publikację raportu naprawczego.
+  - Akcję wykonuje osoba odhaczająca, z własnymi uprawnieniami i według tych samych reguł co ręcznie (R-INC-3, R-VULN-4, R-VULN-7). W historii i powiadomieniach wygląda jak jej zwykłe działanie.
+  - Gdy reguła odmawia, krok zostaje nieodhaczony, a komunikat mówi, czego brakuje.
+  - Interfejs pokazuje skutek przed odhaczeniem, np. „zmieni status na: Złagodzony”.
+  - Akcja wykonuje się w incydencie najwyżej raz; ponowne odhaczenie jej nie powtarza.
+  - Akcja nigdy nie cofa incydentu do wcześniejszego etapu ani nie otwiera zakończonego. Gdy incydent jest już w docelowym statusie lub dalej, krok się odhacza bez zmiany statusu.
+- **R-TASK-4** ⬜ (KM 7) Zadania, przypisania i checklisty widzi tylko zespół organizacji i administrator. Nie trafiają na strony publiczne, do API, kanału Atom, powiadomień osób spoza zespołu ani do centrali (KM 8).
 
 ## 8. Diagnoza (KM 7)
 
@@ -323,7 +346,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu dochodzą w KM 7) |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, etap określania słabości, zastrzeżone zależności projektów | ⬜ |
+| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
@@ -342,3 +365,4 @@ Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` trac
 6. (KM 7) Analityk próbuje przenieść opublikowany incydent do „W analizie” bez CWE i dostaje odmowę. Po podpięciu ogólnego CWE-20 przejście się udaje. Zależność projektu z podpiętym CVE widzi analityk organizacji, a gość i członek innej organizacji nie znajdą jej ani na stronach, ani w katalogu `/cve`.
 7. (KM 8) Incydent
  organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Szczegóły ukryte u informatora nie docierają do centrali. Incydent tej organizacji zgłoszony w centrali dostaje numer od informatora. Instancja z obcym kluczem centrali jest odrzucana.
+8. (KM 7) Zarządca tworzy zadanie „Analiza” z krokiem zmieniającym status na „W analizie” i przypisuje dwie osoby z rolą analityka. Jedna odhacza krok bez podpiętego CWE i dostaje odmowę, a po podpięciu CWE status się zmienia. Druga widzi krok jako odhaczony. Analityk bez przypisania nie może go odhaczyć, a gość nie widzi checklisty.
