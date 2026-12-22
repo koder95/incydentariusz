@@ -7,7 +7,9 @@ public class WeaknessRequiredException extends RuleViolationException {
 
   public WeaknessRequiredException(IncidentStatus target) {
     super(
-        "Zanim zmienisz status na „%s”, określ słabość: podepnij co najmniej jedno CWE. Wystarczy ogólne, np. CWE-20, CWE-284 albo CWE-707."
+        ("Zanim zmienisz status na „%s”, wskaż prawdopodobną przyczynę incydentu: podepnij co"
+                + " najmniej jedno CWE. Wystarczy szacunek, np. ogólne CWE-20 albo CWE-284; po"
+                + " analizie możesz go zmienić.")
             .formatted(target.label()));
   }
 }

@@ -1,0 +1,14 @@
+{{! Wyjaśnienie, po co incydent ma CWE (R-VULN-7). }}
+<details class="mt-2">
+  <summary class="cursor-pointer font-medium">Dlaczego pytamy o CWE i jak je wybrać?</summary>
+  <div class="mt-2 grid gap-2">
+    <p>CWE to katalog typowych słabości oprogramowania i systemów. Tutaj wskazuje <strong>prawdopodobną przyczynę incydentu</strong>: szacunek na podstawie tego, co wiadomo na początku, a nie wynik analizy.</p>
+    <p>Taka wskazówka pomaga analitykom zrozumieć kontekst: od czego zacząć, co sprawdzić i z jakimi incydentami porównać ten przypadek.</p>
+    <ul class="list-disc space-y-1 pl-5">
+      <li><strong>Nie musi być trafna.</strong> Analiza może ją zmienić: wtedy podepnij właściwe CWE i odepnij poprzednie.</li>
+      <li><strong>Może być ogólna.</strong> Na przykład <a href="/cwe/CWE-20" class="link">CWE-20</a> (błędne sprawdzanie danych wejściowych), <a href="/cwe/CWE-284" class="link">CWE-284</a> (niewłaściwa kontrola dostępu) albo <a href="/cwe/CWE-707" class="link">CWE-707</a> (niewłaściwa neutralizacja danych, np. wstrzyknięcia).</li>
+      <li><strong>Zostaje w zespole.</strong> Osoby z zewnątrz zobaczą CWE dopiero w opublikowanym raporcie naprawczym.</li>
+    </ul>
+    <p>Gdy przyczyna jest tylko przypuszczeniem, zostaw stan „Podejrzewane”.</p>
+  </div>
+</details>

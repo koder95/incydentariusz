@@ -10,6 +10,13 @@
 </div>
 {{/remediation}}
 
+{{^weaknessMissing}}{{#detail.remediation.canManage}}
+<div class="surface-muted mb-4 p-3 text-sm">
+  <p>CWE wskazują prawdopodobną przyczynę incydentu. Zmień je, gdy analiza pokaże inną.</p>
+  {{> partials/weakness-help}}
+</div>
+{{/detail.remediation.canManage}}{{/weaknessMissing}}
+
 {{#cweSuggestions.size}}
 <section class="card mb-4" aria-labelledby="sugg-h">
   <h2 id="sugg-h" class="mb-1">Podpowiadane CWE</h2>
@@ -120,7 +127,7 @@
       <label for="v-id" class="label">Identyfikator</label>
       <input id="v-id" name="reference" class="input mono" placeholder="CVE-2021-44228 lub CWE-79" list="vuln-suggest" autocomplete="off" required maxlength="40" value="{{rejectedReference}}" data-suggest="/vulnerabilities/suggest">
       <datalist id="vuln-suggest"></datalist>
-      <p class="hint">CVE spoza lokalnego katalogu zostanie pobrane z NVD; powiązane CWE pojawią się w podpowiedziach.</p>
+      <p class="hint">CVE spoza lokalnego katalogu zostanie pobrane z NVD; powiązane CWE pojawią się w podpowiedziach. CWE to prawdopodobna przyczyna incydentu: może być ogólna i zmienić się po analizie.</p>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="field">

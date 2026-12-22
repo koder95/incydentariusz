@@ -43,7 +43,12 @@
 </div>
 {{/showActions}}
 {{#weaknessMissing}}
-<div class="alert-primary mb-6" role="note"><span><strong>Określ słabość przed analizą.</strong> Analiza, złagodzenie i rozwiązanie incydentu wymagają co najmniej jednego CWE. Na początek wystarczy ogólne, np. CWE-20, CWE-284 albo CWE-707. <a href="/incidents/{{publicId}}/vulnerabilities" class="link">Przejdź do CVE / CWE</a></span></div>
+<div class="alert-primary mb-6" role="note">
+  <div class="min-w-0">
+    <p><strong>Określ słabość przed analizą.</strong> Wskaż prawdopodobną przyczynę incydentu, podpinając co najmniej jedno CWE. To szacunek, który analiza może zmienić. Bez niego incydent nie przejdzie do analizy, złagodzenia ani rozwiązania. <a href="/incidents/{{i.publicId}}/vulnerabilities" class="link">Przejdź do CVE / CWE</a></p>
+    {{> partials/weakness-help}}
+  </div>
+</div>
 {{/weaknessMissing}}
 {{/i}}
 {{#detailsHiddenPublicly}}

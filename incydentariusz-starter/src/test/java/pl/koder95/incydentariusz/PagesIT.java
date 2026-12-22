@@ -511,11 +511,15 @@ class PagesIT {
       RequestPostProcessor visitor = user("anonim").roles();
       assertThat(mvc.get().uri(location))
           .bodyText()
-          .contains("Określanie słabości", "Określ słabość przed analizą");
+          .contains(
+              "Określanie słabości",
+              "Określ słabość przed analizą",
+              "prawdopodobną przyczynę incydentu",
+              "href=\"" + location + "/vulnerabilities\"");
       assertThat(mvc.get().uri(location).with(visitor))
           .bodyText()
           .contains("Opublikowany")
-          .doesNotContain("Określanie słabości", "Określ słabość");
+          .doesNotContain("Określanie słabości", "Określ słabość", "Dlaczego pytamy o CWE");
       assertThat(
               mvc.post()
                   .uri(location + "/status")
@@ -535,6 +539,10 @@ class PagesIT {
           .flash()
           .containsEntry("flash", "Podpięto CWE-20.");
       assertThat(mvc.get().uri(location)).bodyText().doesNotContain("Określ słabość");
+      assertThat(mvc.get().uri(location + "/vulnerabilities"))
+          .bodyText()
+          .contains("Dlaczego pytamy o CWE")
+          .doesNotContain("Określ słabość");
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "INVESTIGATING"))
           .hasRedirectedUrl(location);
       long weakness = linkId(body(location + "/vulnerabilities"), "CWE-20");
