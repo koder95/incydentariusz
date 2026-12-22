@@ -18,6 +18,8 @@ Porównanie wymagań z kodem pokazało rzeczy, których brakuje mimo oznaczenia 
 | R-VULN-1 | Przy `INCYDENTARIUSZ_CATALOG_ONLINE=false` katalog CWE jest pusty i nie da się go uzupełnić ręcznie. Po wdrożeniu R-VULN-7 taka instancja nie mogłaby rozpocząć analizy żadnego incydentu. |
 | R-SEC-4 | Token wypisu jest w bazie jawny, a wymaganie mówi o skrócie. |
 
+Wszystko z tej tabeli i katalog CVE domyka PR 7.1, poza R-VULN-1, które trafia do 7.2.
+
 Publiczny katalog `/cve` pokazuje też **każde** CVE z lokalnej bazy, również podpięte tylko do szkicu. Po wdrożeniu zależności (KM 7) zdradzałby, z jakich podatnych bibliotek korzystają organizacje, czyli łamałby R-DEP-3.
 
 ## 2. Decyzje właściciela projektu
@@ -27,6 +29,9 @@ Podjęte:
 | # | Decyzja | Wymaganie | Dotyczy |
 |---|---|---|---|
 | D1 | Organizację zakłada każde konto z potwierdzonym adresem. Znacznik weryfikacji nadaje administrator. | R-ORG-5 | 7.1 |
+| D2 | Przy ukrytych szczegółach powiadomienia o raporcie i osi czasu dostaje tylko zespół organizacji. | R-SUB-5 | 7.1, 7.3 |
+| D3 | Publiczny katalog CVE pokazuje tylko wpisy z opublikowanych raportów incydentów o jawnych szczegółach. | R-VULN-8 | 7.1 |
+| D4 | Token wypisu zostaje w bazie jawny; zmienione jest wymaganie. | R-SEC-4 | 7.1 |
 | D8 | Informator wysyła centrali tylko dane publiczne. Ukryte szczegóły może udostępnić z własnej woli, ale jest to odradzane i domyślnie wyłączone. | R-FED-7 | 8.3, 8.4 |
 | D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator. | R-FED-8 | 8.5 |
 | D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
@@ -36,9 +41,6 @@ Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
 | # | Pytanie | Rekomendacja | Blokuje |
 |---|---|---|---|
-| D2 | Kto dostaje powiadomienia o raporcie i osi czasu przy ukrytych szczegółach? | Tylko zespół organizacji. | 7.1, 7.3 |
-| D3 | Co pokazuje publiczny katalog CVE? | Tylko CVE z opublikowanych raportów incydentów o jawnych szczegółach. Analityk widzi też wpisy swojej organizacji. | 7.1 |
-| D4 | Token wypisu: skrót czy zmiana wymagania? | Zmienić R-SEC-4. Token musi trafiać do każdego e-maila, a pozwala tylko na wypis. | 7.1 |
 | D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
 | D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
 | D7 | Gdzie trzymać załączniki, jakie formaty i limit? | W PostgreSQL, więc kopia bazy obejmuje wszystko. PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Tylko dla zespołu, bez synchronizacji. | 7.7 |
@@ -50,7 +52,7 @@ Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje 
 
 Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) jest względny.
 
-### 7.1 Domknięcie luk (L)
+### 7.1 Domknięcie luk (L) ✅
 - Zakładanie i edycja organizacji i projektów, znacznik weryfikacji.
 - Panel: zastrzeganie i zwalnianie slugów, wyłączanie i włączanie kont. Nie można wyłączyć własnego konta ani właściciela serwisu.
 - Brakujące filtry i stronicowanie listy incydentów.

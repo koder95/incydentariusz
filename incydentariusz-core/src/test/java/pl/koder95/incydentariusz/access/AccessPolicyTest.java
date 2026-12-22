@@ -116,4 +116,19 @@ class AccessPolicyTest {
     when(user.isEnabled()).thenReturn(true);
     return user;
   }
+
+  @Test
+  void organizationsAreCreatedByConfirmedAccountsAndVerifiedByAdministrator() {
+    AppUser confirmed = user(7, Role.READER);
+    when(confirmed.isEmailVerified()).thenReturn(true);
+    assertThat(policy.canCreateOrganization(confirmed)).isTrue();
+    assertThat(policy.canCreateOrganization(admin)).isTrue();
+    assertThat(policy.canCreateOrganization(outsider)).as("niepotwierdzony adres").isFalse();
+    assertThat(policy.canCreateOrganization(null)).isFalse();
+    when(confirmed.isEnabled()).thenReturn(false);
+    assertThat(policy.canCreateOrganization(confirmed)).isFalse();
+
+    assertThat(policy.canVerifyOrganization(admin)).isTrue();
+    assertThat(policy.canVerifyOrganization(outsider)).isFalse();
+  }
 }

@@ -1,10 +1,10 @@
 {{> layout/header}}
 <div class="mb-6"><h1>Administracja</h1><p class="mt-1 muted">Zgłoszenia czekające na weryfikację i konta użytkowników.</p></div>
 {{> partials/tabs}}
-<div class="grid gap-6 lg:grid-cols-2">
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
   <section aria-labelledby="queue-h">
     <h2 id="queue-h" class="mb-3">Do moderacji</h2>
-    <ul class="grid gap-3">
+    <ul class="grid grid-cols-1 gap-3">
       {{#queue}}
       <li class="card p-4">
         <p class="id-tag">{{publicId}}</p>
@@ -31,20 +31,27 @@
   </section>
   <section aria-labelledby="users-h">
     <h2 id="users-h" class="mb-3">Użytkownicy</h2>
-    <div class="table-wrap">
-      <table class="table">
-        <thead><tr><th scope="col">Użytkownik</th><th scope="col">Rola</th><th scope="col" class="hidden sm:table-cell">Od</th></tr></thead>
-        <tbody>
-          {{#users}}
-          <tr>
-            <td><p class="font-medium">{{name}}</p><p class="text-xs muted">{{email}}</p></td>
-            <td><span class="chip-default">{{role}}</span>{{^enabled}} <span class="chip-danger">Zablokowany</span>{{/enabled}}</td>
-            <td class="hidden sm:table-cell muted">{{since}}</td>
-          </tr>
-          {{/users}}
-        </tbody>
-      </table>
-    </div>
+    <ul class="grid grid-cols-1 gap-3">
+      {{#users}}
+      <li class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <p class="font-medium">{{name}}</p>
+          <p class="truncate text-xs muted">{{email}} · od {{since}}</p>
+        </div>
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <span class="chip-default">{{role}}</span>
+          {{^enabled}}<span class="chip-danger">Wyłączone</span>{{/enabled}}
+          {{#changeable}}
+          <form method="post" action="/admin/users/{{id}}/enabled">
+            {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+            <input type="hidden" name="enabled" value="{{#enabled}}false{{/enabled}}{{^enabled}}true{{/enabled}}">
+            <button type="submit" class="btn-light btn-sm">{{#enabled}}Wyłącz{{/enabled}}{{^enabled}}Włącz{{/enabled}}<span class="sr-only"> konto {{email}}</span></button>
+          </form>
+          {{/changeable}}
+        </div>
+      </li>
+      {{/users}}
+    </ul>
   </section>
 </div>
 {{> layout/footer}}

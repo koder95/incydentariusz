@@ -21,13 +21,26 @@
   <aside class="flex flex-col gap-6">
     {{#org}}
     <section class="card" aria-labelledby="about-h">
-      <h2 id="about-h" class="mb-2">O organizacji</h2>
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <h2 id="about-h">O organizacji</h2>
+        {{#canManage}}<button type="button" class="btn-flat btn-sm" data-dialog-open="edit-org">Edytuj</button>{{/canManage}}
+      </div>
       <p class="text-sm muted">{{description}}</p>
       {{#website}}<a href="{{website}}" class="link mt-3 inline-block text-sm" rel="noopener noreferrer">{{website}}</a>{{/website}}
+      {{#currentUser.admin}}
+      <form method="post" action="/orgs/{{slug}}/verified" class="mt-4">
+        {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+        <input type="hidden" name="verified" value="{{#verified}}false{{/verified}}{{^verified}}true{{/verified}}">
+        <button type="submit" class="btn-light btn-sm">{{#verified}}Zdejmij znacznik weryfikacji{{/verified}}{{^verified}}Oznacz jako zweryfikowaną{{/verified}}</button>
+      </form>
+      {{/currentUser.admin}}
     </section>
     {{/org}}
     <section class="card" aria-labelledby="proj-h">
-      <h2 id="proj-h" class="mb-3">Projekty</h2>
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 id="proj-h">Projekty</h2>
+        {{#canManage}}<button type="button" class="btn-flat btn-sm" data-dialog-open="new-project">Dodaj</button>{{/canManage}}
+      </div>
       {{#projects.size}}
       <ul class="grid gap-2">{{#projects}}<li><a href="/projects/{{orgSlug}}/{{slug}}" class="flex items-center justify-between gap-2 rounded-xl p-2 -m-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/50"><span>{{name}}</span><span class="chip-default">{{incidentCount}}</span></a></li>{{/projects}}</ul>
       {{/projects.size}}
@@ -47,4 +60,38 @@
     {{/currentUser.admin}}
   </aside>
 </div>
+{{#canManage}}
+<dialog id="edit-org" class="modal" aria-labelledby="edit-org-h">
+  {{#org}}
+  <form method="post" action="/orgs/{{slug}}" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <h2 id="edit-org-h">Dane organizacji</h2>
+    <div class="field"><label for="o-name" class="label">Nazwa</label><input id="o-name" name="name" value="{{name}}" class="input" maxlength="200" required></div>
+    <div class="field"><label for="o-web" class="label">Strona WWW</label><input id="o-web" name="website" type="url" value="{{website}}" class="input" maxlength="500" placeholder="https://"></div>
+    <div class="field"><label for="o-desc" class="label">Opis</label><textarea id="o-desc" name="description" class="textarea min-h-20" maxlength="2000">{{description}}</textarea></div>
+    <div class="flex justify-end gap-2">
+      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+      <button type="submit" class="btn-primary">Zapisz</button>
+    </div>
+  </form>
+  {{/org}}
+</dialog>
+<dialog id="new-project" class="modal" aria-labelledby="new-project-h">
+  <form method="post" action="/orgs/{{org.slug}}/projects" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <h2 id="new-project-h">Nowy projekt</h2>
+    <div class="field">
+      <label for="p-slug" class="label">Slug</label>
+      <input id="p-slug" name="slug" class="input mono" pattern="[A-Za-z0-9]([A-Za-z0-9\-]{0,38}[A-Za-z0-9])?" required placeholder="sklep-internetowy">
+      <p class="hint">Do 40 liter, cyfr i myślników. Jest częścią adresu i nie można go zmienić.</p>
+    </div>
+    <div class="field"><label for="p-name" class="label">Nazwa</label><input id="p-name" name="name" class="input" maxlength="200" required></div>
+    <div class="field"><label for="p-repo" class="label">Adres repozytorium</label><input id="p-repo" name="repoUrl" type="url" class="input" maxlength="500" placeholder="https://"></div>
+    <div class="flex justify-end gap-2">
+      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+      <button type="submit" class="btn-primary">Dodaj</button>
+    </div>
+  </form>
+</dialog>
+{{/canManage}}
 {{> layout/footer}}

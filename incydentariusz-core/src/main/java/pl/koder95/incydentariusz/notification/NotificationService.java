@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentRepository;
@@ -41,6 +42,7 @@ public class NotificationService {
   private final SubscriptionService subscriptionService;
   private final MailOutbox outbox;
   private final NotificationMessages messages;
+  private final AccessPolicy access;
   private final Clock clock;
 
   NotificationService(
@@ -50,6 +52,7 @@ public class NotificationService {
       SubscriptionService subscriptionService,
       MailOutbox outbox,
       NotificationMessages messages,
+      AccessPolicy access,
       Clock clock) {
     this.notifications = notifications;
     this.incidents = incidents;
@@ -57,6 +60,7 @@ public class NotificationService {
     this.subscriptionService = subscriptionService;
     this.outbox = outbox;
     this.messages = messages;
+    this.access = access;
     this.clock = clock;
   }
 
@@ -81,7 +85,8 @@ public class NotificationService {
 
   /**
    * Po zatwierdzonej publikacji raportu naprawczego powiadamia subskrybentów incydentu (z tymi
-   * samymi regułami co przy zmianie statusu).
+   * samymi regułami co przy zmianie statusu). Przy ukrytych szczegółach raport jest tajemnicą
+   * zespołu, więc powiadomienie dostają tylko członkowie organizacji (R-SUB-5).
    */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -107,6 +112,7 @@ public class NotificationService {
       if (Objects.equals(user.getId(), actorId)
           || !user.isEnabled()
           || !user.isEmailVerified()
+          || type.concernsDetails() && !access.canSeeDetails(user, incident)
           || !incident.getSeverity().atLeast(s.getMinSeverity())) {
         continue;
       }

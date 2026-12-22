@@ -102,7 +102,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-ROLE-3** ✅ Do zespołu można dodać tylko konto z potwierdzonym adresem.
   - Organizacja zawsze ma co najmniej jednego zarządcę: nie da się usunąć ani zdegradować ostatniego.
 - **R-ROLE-4** ✅ Twórca organizacji zostaje jej zarządcą.
-- **R-ROLE-5** ✅ Wyłączone konto traci wszystkie uprawnienia.
+- **R-ROLE-5** ✅ Wyłączone konto traci wszystkie uprawnienia, a jego trwająca sesja się kończy. Konta wyłącza i włącza administrator; nie może wyłączyć własnego konta ani konta właściciela serwisu.
 - **R-ROLE-6** ✅ Informatorzy są widoczni tylko dla administracji instancji: `/informants`, `/informants/{numer}` i `/orgs/{slug}/informants/**` wymagają roli `ADMIN` (gość trafia do logowania, inne konta dostają 403). Pozostałym nie pokazuje się też odnośników ani oznaczeń informatorów: pozycji w menu i stopce, licznika na stronie głównej, sekcji na stronie organizacji, oznaczeń „przez informatora” i „prowadzona przez” ani numeru `INF-NNNN` tej instancji.
 
 ## 6. Organizacje, grupy, projekty, zastrzeżone slugi
@@ -110,10 +110,10 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-ORG-1** ✅ Organizacja ma slug, nazwę, stronę WWW, opis, znacznik weryfikacji i właściciela.
 - **R-ORG-2** ✅ Slugi `acme` i `kdr` należą do właściciela serwisu. Chroni je tabela `reserved_slug` oraz lista z konfiguracji (`INCYDENTARIUSZ_RESERVED_SLUGS`), więc działa to także bez centrali.
   - Porównanie bez względu na wielkość liter.
-  - Zastrzeżenia dodaje i zdejmuje tylko administrator.
+  - Zastrzeżenia dodaje i zdejmuje tylko administrator. Slugów z listy w konfiguracji nie da się zwolnić.
 - **R-ORG-3** ✅ Grupy incydentów są własne dla każdej organizacji; slug grupy jest unikalny w organizacji. Zarchiwizowana grupa nie przyjmuje nowych incydentów.
 - **R-ORG-4** ⬜ (KM 8) Slug grupy `inf` jest zastrzeżony dla incydentów samej instancji informatora.
-- **R-ORG-5** ⬜ (KM 7) Organizację może założyć każde konto z potwierdzonym adresem; zostaje jej zarządcą (R-ROLE-4). Zastrzeżone slugi pozostają chronione (R-ORG-2). Znacznik weryfikacji nadaje i zdejmuje tylko administrator.
+- **R-ORG-5** ✅ Organizację może założyć każde konto z potwierdzonym adresem; zostaje jej zarządcą (R-ROLE-4). Zastrzeżone slugi pozostają chronione (R-ORG-2). Znacznik weryfikacji nadaje i zdejmuje tylko administrator. Zarządca zmienia nazwę, stronę i opis organizacji oraz dodaje i zmienia projekty. Adresy stron i repozytoriów muszą być pełnymi adresami HTTP lub HTTPS.
 
 ## 7. Incydenty
 
@@ -146,9 +146,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - surowy HTML jest wyświetlany jako tekst;
   - dozwolone nagłówki, listy, linki, kod i tabele.
 - **R-INC-6** ✅ Lista incydentów:
-  - filtry: ważność, status, organizacja, grupa, projekt, kategoria, zakres dat;
+  - filtry: ważność, status, organizacja, grupa, projekt, kategoria, zakres dat wykrycia (grupa i projekt po wybraniu organizacji);
   - wyszukiwanie pełnotekstowe w PostgreSQL (`websearch_to_tsquery`, wagi: tytuł A, podsumowanie B, opis C);
-  - strona ma 50 pozycji; wyszukiwanie zwraca najwyżej 1000 dopasowań.
+  - strona ma 50 pozycji, z przejściem do następnych; wyszukiwanie zwraca najwyżej 1000 dopasowań.
 - **R-INC-7** ✅ Zapisywany jest autor incydentu (pokazywany jako „Zgłosił”).
 - **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
   - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
@@ -196,6 +196,12 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Po wyjściu z etapu nie da się odpiąć ostatniego CWE incydentu; można je najpierw zastąpić innym.
   - Odmowa przejścia mówi, czego brakuje, i prowadzi do zakładki CVE/CWE. Incydenty, które już są dalej niż `PUBLISHED`, nie są cofane.
 
+- **R-VULN-8** ✅ **Katalog CVE nie zdradza nieopublikowanych prac.** Lista, strona wpisu (404), podpowiedzi, liczniki i „CVE z tą słabością” pokazują:
+  - wszystkim: CVE z opublikowanych raportów incydentów o jawnych szczegółach;
+  - członkom organizacji: także CVE z jej opublikowanych raportów przy ukrytych szczegółach;
+  - analitykom organizacji: także wszystkie CVE podpięte do jej incydentów;
+  - administratorowi: cały katalog.
+
 ### Zależności projektów
 
 - **R-DEP-1** ⬜ (KM 7) W przestrzeni projektu analityk i zarządca organizacji prowadzą listę zależności:
@@ -225,7 +231,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   Pasują subskrypcje organizacji-właściciela, projektu, grupy i samego incydentu. Jedna osoba dostaje jedno powiadomienie na zdarzenie, nawet przy kilku pasujących subskrypcjach; liczy się wtedy najsilniejszy kanał (e-mail od razu > raz dziennie > w aplikacji). Powiadomienia nie dostają: autor zmiany, konta wyłączone i niepotwierdzone, subskrypcje z progiem wyższym niż ważność incydentu.
 - **R-SUB-3** ✅ E-maile trafiają do kolejki (`outbox_email`) w tej samej transakcji co powiadomienie. Wysyła je zadanie cykliczne (`for update skip locked`, więc kilka instancji nie wyśle wiadomości dwa razy). Nieudaną wysyłkę ponawia po 1 min, 5 min, 30 min i 2 h; po 5 próbach wiadomość dostaje status `FAILED`. Każdy e-mail ma link wypisu z losowym tokenem subskrypcji oraz nagłówki `List-Unsubscribe` i `List-Unsubscribe-Post` (wypis jednym kliknięciem, RFC 8058). `GET /unsubscribe` tylko pyta o potwierdzenie (skanery poczty otwierają linki); wypisuje `POST` bez logowania i bez tokenu CSRF.
 - **R-SUB-4** ✅ Licznik nieprzeczytanych w nawigacji. Kliknięcie powiadomienia oznacza je jako przeczytane i prowadzi do incydentu; jest też „Oznacz wszystkie jako przeczytane”. Cudze powiadomienia i subskrypcje dają 404.
-- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji.
+- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji. O publikacji raportu naprawczego przy ukrytych szczegółach dowiaduje się tylko zespół organizacji.
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
@@ -277,7 +283,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
   Skrypty JS tylko jako pliki statyczne.
 - **R-SEC-3** ✅ Sekrety tylko w zmiennych środowiskowych, nigdy w repozytorium. `.env` jest w `.gitignore`.
-- **R-SEC-4** ✅ Tokeny (aktywacja konta, w przyszłości informatorów i wypisu) są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją.
+- **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, w przyszłości informatorów), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji.
 - **R-SEC-5** ✅ Treść od użytkowników jest zawsze escapowana albo sanityzowana (R-INC-5). Żaden szablon nie wstawia niesanityzowanego HTML.
 
 ## 14. Wymagania techniczne

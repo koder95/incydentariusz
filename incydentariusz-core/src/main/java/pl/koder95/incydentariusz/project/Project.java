@@ -49,6 +49,12 @@ public class Project {
     this.createdAt = Objects.requireNonNull(createdAt);
   }
 
+  /** Zmienia nazwę i adres repozytorium; slug pozostaje bez zmian. */
+  public void describe(String name, String repoUrl) {
+    this.name = Objects.requireNonNull(name);
+    this.repoUrl = repoUrl;
+  }
+
   public Long getId() {
     return id;
   }

@@ -278,11 +278,21 @@ public final class Views {
 
   public record Category(String code, String name, String description, List<Category> children) {}
 
-  public record ReservedSlug(String slug, String owner, String reason, String since) {}
+  /** Zastrzeżony slug; {@code releasable}: czy administrator może go zwolnić. */
+  public record ReservedSlug(
+      String slug, String owner, String reason, String since, boolean releasable) {}
 
   public record ModerationItem(String publicId, String title, String author, String submittedAt) {}
 
-  public record User(String name, String email, String role, String since, boolean enabled) {}
+  /** Konto w panelu; {@code changeable}: czy można je wyłączyć lub włączyć. */
+  public record User(
+      long id,
+      String name,
+      String email,
+      String role,
+      String since,
+      boolean enabled,
+      boolean changeable) {}
 
   public record SeverityStat(Chip severity, int count) {}
 

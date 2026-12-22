@@ -85,7 +85,76 @@ class OrganizationController {
     Map<Long, Long> counts = statistics.perOrganization();
     model.addAttribute("pageTitle", "Organizacje");
     model.addAttribute("orgs", organizations.list().stream().map(o -> org(o, counts)).toList());
+    model.addAttribute("canCreate", access.canCreateOrganization(account.get()));
     return "orgs/list";
+  }
+
+  @PostMapping("/orgs")
+  String create(
+      @RequestParam String slug,
+      @RequestParam String name,
+      @RequestParam(required = false) String website,
+      @RequestParam(required = false) String description,
+      RedirectAttributes redirect) {
+    AppUser user = account.get();
+    AccessPolicy.require(access.canCreateOrganization(user));
+    try {
+      Organization created = organizations.create(slug, name, website, description, user);
+      redirect.addFlashAttribute(
+          "flash",
+          "Założono organizację " + created.getCode() + ". Dodaj grupę, żeby zgłaszać incydenty.");
+      return "redirect:/orgs/" + created.getSlug() + "/groups";
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+      return "redirect:/orgs";
+    }
+  }
+
+  @PostMapping("/orgs/{slug}")
+  String describe(
+      @PathVariable String slug,
+      @RequestParam String name,
+      @RequestParam(required = false) String website,
+      @RequestParam(required = false) String description,
+      RedirectAttributes redirect) {
+    Organization organization = manageable(slug);
+    try {
+      organizations.describe(organization.getSlug(), name, website, description);
+      redirect.addFlashAttribute("flash", "Zapisano dane organizacji.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/orgs/" + organization.getSlug();
+  }
+
+  @PostMapping("/orgs/{slug}/verified")
+  String verify(
+      @PathVariable String slug, @RequestParam boolean verified, RedirectAttributes redirect) {
+    Organization organization = organizations.get(slug);
+    AccessPolicy.require(access.canVerifyOrganization(account.get()));
+    organizations.markVerified(organization.getSlug(), verified);
+    redirect.addFlashAttribute(
+        "flash", verified ? "Oznaczono jako zweryfikowaną." : "Zdjęto znacznik weryfikacji.");
+    return "redirect:/orgs/" + organization.getSlug();
+  }
+
+  @PostMapping("/orgs/{slug}/projects")
+  String createProject(
+      @PathVariable String slug,
+      @RequestParam("slug") String projectSlug,
+      @RequestParam String name,
+      @RequestParam(required = false) String repoUrl,
+      RedirectAttributes redirect) {
+    Organization organization = manageable(slug);
+    try {
+      Project project =
+          organizations.createProject(organization.getSlug(), projectSlug, name, repoUrl);
+      redirect.addFlashAttribute("flash", "Dodano projekt " + project.getName() + ".");
+      return "redirect:/projects/" + organization.getSlug() + "/" + project.getSlug();
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+      return "redirect:/orgs/" + organization.getSlug();
+    }
   }
 
   @GetMapping("/orgs/{slug}")
@@ -133,8 +202,7 @@ class OrganizationController {
       @RequestParam String name,
       @RequestParam(required = false) String description,
       RedirectAttributes redirect) {
-    Organization organization = organizations.get(slug);
-    AccessPolicy.require(access.canManage(account.get(), organization));
+    Organization organization = manageable(slug);
     try {
       IncidentGroup group =
           organizations.createGroup(organization.getSlug(), groupSlug, name, description);
@@ -251,6 +319,24 @@ class OrganizationController {
     return "redirect:/orgs/" + organization.getSlug() + "/members";
   }
 
+  @PostMapping("/projects/{org}/{slug}")
+  String describeProject(
+      @PathVariable("org") String orgSlug,
+      @PathVariable String slug,
+      @RequestParam String name,
+      @RequestParam(required = false) String repoUrl,
+      RedirectAttributes redirect) {
+    Project project = organizations.getProject(orgSlug, slug);
+    Organization organization = manageable(orgSlug);
+    try {
+      organizations.describeProject(organization.getSlug(), project.getSlug(), name, repoUrl);
+      redirect.addFlashAttribute("flash", "Zapisano dane projektu.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/projects/" + organization.getSlug() + "/" + project.getSlug();
+  }
+
   @GetMapping("/projects/{org}/{slug}")
   String project(@PathVariable("org") String orgSlug, @PathVariable String slug, Model model) {
     Project project = organizations.getProject(orgSlug, slug);
@@ -260,6 +346,7 @@ class OrganizationController {
     model.addAttribute("pageTitle", view.name() + " · " + org.name());
     model.addAttribute("org", org);
     model.addAttribute("project", view);
+    model.addAttribute("canManage", access.canManage(account.get(), organization));
     model.addAttribute(
         "follow", SubscriptionController.project(subscriptions, account.get(), project));
     model.addAttribute(

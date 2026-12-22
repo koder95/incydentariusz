@@ -7,8 +7,27 @@
     <h1 class="mt-1">{{name}}</h1>
     {{#repoUrl}}<a href="{{repoUrl}}" class="link mt-1 inline-block text-sm" rel="noopener noreferrer">{{repoUrl}}</a>{{/repoUrl}}
   </div>
-  {{> partials/follow}}
+  <div class="flex flex-wrap gap-2">
+    {{#canManage}}<button type="button" class="btn-light" data-dialog-open="edit-project">Edytuj</button>{{/canManage}}
+    {{> partials/follow}}
+  </div>
 </div>
 {{/project}}
 {{> partials/incident-list}}
+{{#canManage}}
+{{#project}}
+<dialog id="edit-project" class="modal" aria-labelledby="edit-project-h">
+  <form method="post" action="/projects/{{orgSlug}}/{{slug}}" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <h2 id="edit-project-h">Dane projektu</h2>
+    <div class="field"><label for="p-name" class="label">Nazwa</label><input id="p-name" name="name" value="{{name}}" class="input" maxlength="200" required></div>
+    <div class="field"><label for="p-repo" class="label">Adres repozytorium</label><input id="p-repo" name="repoUrl" type="url" value="{{repoUrl}}" class="input" maxlength="500" placeholder="https://"></div>
+    <div class="flex justify-end gap-2">
+      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+      <button type="submit" class="btn-primary">Zapisz</button>
+    </div>
+  </form>
+</dialog>
+{{/project}}
+{{/canManage}}
 {{> layout/footer}}
