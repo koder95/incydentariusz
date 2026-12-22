@@ -195,9 +195,13 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 8. Diagnoza (KM 7)
 
-- **R-DIAG-1** 🟡 Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma czas, treść w Markdownie i autora.
-- **R-DIAG-2** 🟡 IoC typów `IP`, `DOMAIN`, `URL`, `FILE_HASH`, `IDENTITY`, `FILE`, `OTHER`, z wartością i notatką.
+- **R-DIAG-1** ✅ Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma czas (nie z przyszłości), treść w Markdownie (do 10 000 znaków) i autora. Wpisy są ułożone według czasu zdarzenia.
+- **R-DIAG-2** ✅ IoC typów `IP`, `DOMAIN`, `URL`, `FILE_HASH`, `IDENTITY`, `FILE`, `OTHER`, z wartością i notatką (wymaganą dla `OTHER`).
+  - Wartość jest sprawdzana i normalizowana według typu, także z zapisu rozbrojonego (`hxxps://zly[.]example`), więc ten sam wskaźnik ma zawsze tę samą postać. W incydencie może wystąpić raz.
+  - Wartości są pokazywane jako tekst, nigdy jako link do wskazanego adresu.
 - **R-DIAG-3** ⬜ Wyszukiwanie po IoC (`/incidents?ioc=…`) i powiązane incydenty (wspólne IoC, kategorie, podmioty) w szczegółach incydentu.
+- **R-DIAG-4** ✅ Źródła: etykieta i pełny adres `https`, np. komunikat producenta.
+- **R-DIAG-5** ✅ Oś czasu, IoC i źródła dodaje, poprawia i usuwa osoba, która może edytować incydent. Należą do szczegółów (R-INC-8). Przy ukrytych szczegółach ich zmiana nie przesuwa publicznej daty aktualizacji incydentu.
 
 ## 9. CVE / CWE i raporty naprawcze (KM 6)
 
@@ -256,16 +260,16 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - e-mail raz dziennie (podsumowanie o 7:00 w strefie serwisu, tylko gdy coś się wydarzyło).
 
   Nowa subskrypcja dostaje domyślny kanał konta (ustawienia w `/account/subscriptions`). Gość zamiast przycisku subskrypcji dostaje link do logowania. Incydentu, którego konto nie widzi (cudzy szkic), nie da się obserwować (404).
-- **R-SUB-2** 🟡 Te zdarzenia tworzą powiadomienia po zatwierdzeniu transakcji (`AFTER_COMMIT`):
+- **R-SUB-2** ✅ Te zdarzenia tworzą powiadomienia po zatwierdzeniu transakcji (`AFTER_COMMIT`):
   - ✅ publikacja incydentu;
   - ✅ zmiana statusu;
-  - ⬜ nowy wpis osi czasu (KM 7);
+  - ✅ nowy wpis osi czasu (poprawki wpisu nie powiadamiają);
   - ✅ publikacja raportu naprawczego.
 
   Pasują subskrypcje organizacji-właściciela, projektu, grupy i samego incydentu. Jedna osoba dostaje jedno powiadomienie na zdarzenie, nawet przy kilku pasujących subskrypcjach; liczy się wtedy najsilniejszy kanał (e-mail od razu > raz dziennie > w aplikacji). Powiadomienia nie dostają: autor zmiany, konta wyłączone i niepotwierdzone, subskrypcje z progiem wyższym niż ważność incydentu.
 - **R-SUB-3** ✅ E-maile trafiają do kolejki (`outbox_email`) w tej samej transakcji co powiadomienie. Wysyła je zadanie cykliczne (`for update skip locked`, więc kilka instancji nie wyśle wiadomości dwa razy). Nieudaną wysyłkę ponawia po 1 min, 5 min, 30 min i 2 h; po 5 próbach wiadomość dostaje status `FAILED`. Każdy e-mail ma link wypisu z losowym tokenem subskrypcji oraz nagłówki `List-Unsubscribe` i `List-Unsubscribe-Post` (wypis jednym kliknięciem, RFC 8058). `GET /unsubscribe` tylko pyta o potwierdzenie (skanery poczty otwierają linki); wypisuje `POST` bez logowania i bez tokenu CSRF.
 - **R-SUB-4** ✅ Licznik nieprzeczytanych w nawigacji. Kliknięcie powiadomienia oznacza je jako przeczytane i prowadzi do incydentu; jest też „Oznacz wszystkie jako przeczytane”. Cudze powiadomienia i subskrypcje dają 404.
-- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji. O publikacji raportu naprawczego przy ukrytych szczegółach dowiaduje się tylko zespół organizacji.
+- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji. O publikacji raportu naprawczego i nowym wpisie osi czasu przy ukrytych szczegółach dowiaduje się tylko zespół organizacji.
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
@@ -350,9 +354,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 2 | Design system, makiety wszystkich widoków | ✅ |
 | 3 | Model danych, organizacje, grupy, zastrzeżone slugi, generator ID, incydenty, wyszukiwanie | ✅ |
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
-| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu dochodzą w KM 7) |
+| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, powiązania, historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):

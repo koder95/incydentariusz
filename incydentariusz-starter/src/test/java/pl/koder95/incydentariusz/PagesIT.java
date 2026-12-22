@@ -282,6 +282,12 @@ class PagesIT {
         .hasStatus3xxRedirection()
         .redirectedUrl()
         .endsWith("/login");
+    for (String section : List.of("timeline", "iocs", "references")) {
+      assertThat(mvc.post().uri("/incidents/" + LOG4SHELL + "/" + section).with(csrf()))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .endsWith("/login");
+    }
     assertThat(mvc.post().uri("/incidents/" + LOG4SHELL + "/remediation/publish").with(csrf()))
         .hasStatus3xxRedirection()
         .redirectedUrl()
@@ -751,6 +757,92 @@ class PagesIT {
           .hasStatusOk()
           .bodyText()
           .contains("zarchiwizowana");
+    }
+
+    @Test
+    void documentsDiagnosisWhichHiddenDetailsRemoveFromResponse() {
+      RequestPostProcessor self = user(ANALYST).roles("READER");
+      RequestPostProcessor visitor = user("ktos@example.test").roles();
+      String location =
+          post(
+                  "/incidents",
+                  self,
+                  Map.of(
+                      "target", "acme/web",
+                      "title", "Incydent z diagnozą",
+                      "severity", "HIGH",
+                      "detectedAt", "2026-12-01T10:00"))
+              .getMvcResult()
+              .getResponse()
+              .getRedirectedUrl();
+      // Cudzy szkic nie istnieje dla osoby spoza zespołu.
+      assertThat(post(location + "/iocs", visitor, Map.of("type", "FILE", "value", "x")))
+          .hasStatus(404);
+      post(location + "/status", self, Map.of("status", "PUBLISHED"));
+
+      assertThat(
+              post(
+                  location + "/timeline",
+                  self,
+                  Map.of(
+                      "type", "DETECTION",
+                      "at", "2026-12-01T10:05",
+                      "text", "**Alarm** osiczasu77 <script>alert(1)</script>")))
+          .hasRedirectedUrl(location + "#timeline");
+      post(location + "/iocs", self, Map.of("type", "URL", "value", "hxxps://ioc77[.]example/A"));
+      post(
+          location + "/references",
+          self,
+          Map.of("label", "Raport zrodlo77", "url", "https://cert.example/77"));
+
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("timeline-new", "iocs-new", "references-new", "Usuń wpis");
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .contains(
+              "<strong>Alarm</strong> osiczasu77",
+              "Wykrycie",
+              "https://ioc77.example/A",
+              "href=\"https://cert.example/77\"")
+          .doesNotContain(
+              "<script>alert(1)",
+              "href=\"https://ioc77.example",
+              "<dialog",
+              "timeline-new",
+              "Usuń wpis");
+
+      // Odrzucony formularz wraca z wpisaną treścią i powodem.
+      MvcTestResult rejected =
+          post(
+              location + "/timeline",
+              self,
+              Map.of(
+                  "type", "NOTE", "at", "2999-01-01T00:00", "text", "Długa treść do zachowania"));
+      assertThat(rejected).flash().containsKeys("flashError", "rejected");
+      assertThat(
+              mvc.get()
+                  .uri(location)
+                  .flashAttr("rejected", rejected.getMvcResult().getFlashMap().get("rejected")))
+          .bodyText()
+          .contains("data-dialog-auto", "Długa treść do zachowania", "przyszłości");
+      assertThat(post(location + "/iocs", self, Map.of("type", "IP", "value", "nie-adres")))
+          .flash()
+          .containsKey("flashError");
+      assertThat(post(location + "/timeline/999999/delete", self, Map.of())).hasStatus(404);
+
+      for (String section : List.of("timeline", "iocs", "references")) {
+        assertThat(post(location + "/" + section, visitor, Map.of())).hasStatus(403);
+        assertThat(post(location + "/" + section + "/1/delete", visitor, Map.of())).hasStatus(403);
+      }
+
+      incidentService.hideDetails(
+          IncidentId.parse(location.substring("/incidents/".length())), true);
+      assertThat(mvc.get().uri(location).with(visitor))
+          .hasStatusOk()
+          .bodyText()
+          .doesNotContain("osiczasu77", "ioc77", "zrodlo77", "Oś czasu", "IoC", "Źródła", "ukryt");
+      assertThat(mvc.get().uri(location)).bodyText().contains("osiczasu77", "ioc77", "zrodlo77");
     }
 
     @Test

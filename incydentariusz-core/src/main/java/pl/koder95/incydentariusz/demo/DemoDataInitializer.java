@@ -17,12 +17,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentRepository;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.IocType;
 import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.MemberRole;
 import pl.koder95.incydentariusz.organization.MembershipService;
@@ -61,6 +64,7 @@ class DemoDataInitializer implements ApplicationRunner {
   private final IncydentariuszProperties properties;
   private final Clock clock;
   private final RemediationService remediation;
+  private final DiagnosisService diagnosis;
   private final IncidentVulnerabilityRepository vulnerabilityLinks;
 
   DemoDataInitializer(
@@ -74,7 +78,9 @@ class DemoDataInitializer implements ApplicationRunner {
       IncydentariuszProperties properties,
       Clock clock,
       RemediationService remediation,
-      IncidentVulnerabilityRepository vulnerabilityLinks) {
+      IncidentVulnerabilityRepository vulnerabilityLinks,
+      DiagnosisService diagnosis) {
+    this.diagnosis = diagnosis;
     this.remediation = remediation;
     this.vulnerabilityLinks = vulnerabilityLinks;
     this.organizations = organizations;
@@ -91,6 +97,8 @@ class DemoDataInitializer implements ApplicationRunner {
   @Override
   @Transactional
   public void run(ApplicationArguments args) {
+    boolean withoutDiagnosis =
+        jdbc.sql("select count(*) from timeline_entry").query(Long.class).single() == 0;
     boolean withoutLinks = vulnerabilityLinks.count() == 0;
     if (incidents.count() == 0) {
       AppUser owner = users.findByServiceOwnerTrue().orElse(null);
@@ -106,6 +114,37 @@ class DemoDataInitializer implements ApplicationRunner {
       vulnerabilities();
       log.info("Założono demonstracyjne wpisy CVE/CWE i raporty naprawcze.");
     }
+    if (withoutDiagnosis && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+      diagnosis(id("ACME", "WEB", 42));
+    }
+  }
+
+  /** Oś czasu, IoC i źródła incydentu ACME; adresy z puli zarezerwowanej dla dokumentacji. */
+  private void diagnosis(IncidentId id) {
+    AppUser analyst = users.findByEmail("analityk@incydentariusz.local").orElse(null);
+    diagnosis.addEntry(
+        id,
+        TimelineEntryType.DETECTION,
+        at(2026, 11, 28, 9, 14),
+        "Monitoring zgłosił połączenia wychodzące z serwera sklepu.",
+        analyst);
+    diagnosis.addEntry(
+        id,
+        TimelineEntryType.CONTAINMENT,
+        at(2026, 11, 28, 9, 40),
+        "Odcięto dotknięte hosty i zabezpieczono **obrazy dysków**.",
+        analyst);
+    diagnosis.addEntry(
+        id,
+        TimelineEntryType.ERADICATION,
+        at(2026, 11, 28, 15, 30),
+        "Wdrożono obrazy z biblioteką w wersji `2.17.1`.",
+        analyst);
+    diagnosis.addIoc(id, IocType.IP, "203.0.113.45", "Serwer LDAP atakującego");
+    diagnosis.addIoc(id, IocType.URL, "ldap://203.0.113.45:1389/Exploit", null);
+    diagnosis.addIoc(id, IocType.DOMAIN, "aktualizacje.example", "Domena z ładunkiem");
+    diagnosis.addReference(
+        id, "Komunikat Apache o Log4j", "https://logging.apache.org/log4j/2.x/security.html");
   }
 
   /** Konta zespołów organizacji (z hasłem {@link #DEMO_PASSWORD}) do sprawdzania uprawnień. */

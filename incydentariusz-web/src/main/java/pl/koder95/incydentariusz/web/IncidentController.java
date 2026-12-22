@@ -31,6 +31,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.incident.Diagnosis;
+import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
@@ -51,6 +53,8 @@ import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
+import pl.koder95.incydentariusz.web.view.DiagnosisForms;
+import pl.koder95.incydentariusz.web.view.DiagnosisForms.Rejected;
 import pl.koder95.incydentariusz.web.view.Pagers;
 import pl.koder95.incydentariusz.web.view.RemediationViews;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
@@ -88,6 +92,8 @@ class IncidentController {
   private final SubscriptionService subscriptions;
   private final RemediationService remediation;
   private final RemediationViews remediationViews;
+  private final DiagnosisService diagnosis;
+  private final DiagnosisForms forms;
 
   IncidentController(
       IncidentService incidents,
@@ -99,7 +105,11 @@ class IncidentController {
       Clock clock,
       SubscriptionService subscriptions,
       RemediationService remediation,
-      RemediationViews remediationViews) {
+      RemediationViews remediationViews,
+      DiagnosisService diagnosis,
+      DiagnosisForms forms) {
+    this.diagnosis = diagnosis;
+    this.forms = forms;
     this.remediation = remediation;
     this.remediationViews = remediationViews;
     this.subscriptions = subscriptions;
@@ -623,7 +633,15 @@ class IncidentController {
     IncidentDetail detail;
     if (revealed) {
       RemediationViews.Remediation fix = remediationViews.of(incident, user);
-      detail = views.detail(incident, fix.vulnerabilities(), fix.report());
+      Diagnosis diagnosed = diagnosis.of(incident);
+      detail = views.detail(incident, diagnosed, fix.vulnerabilities(), fix.report());
+      if ("overview".equals(activeTab) && access.canEdit(user, incident)) {
+        Rejected rejected = (Rejected) model.getAttribute("rejected");
+        String target = incident.getPublicId();
+        model.addAttribute("entryForms", forms.timeline(target, diagnosed, rejected));
+        model.addAttribute("iocForms", forms.iocs(target, diagnosed, rejected));
+        model.addAttribute("referenceForms", forms.references(target, diagnosed, rejected));
+      }
     } else {
       detail = views.withheldDetail(incident);
     }

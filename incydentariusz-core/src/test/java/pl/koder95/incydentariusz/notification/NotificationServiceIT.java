@@ -29,15 +29,19 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import pl.koder95.incydentariusz.PostgresTestcontainersConfiguration;
 import pl.koder95.incydentariusz.TestData;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.mail.OutboxEmail;
 import pl.koder95.incydentariusz.mail.OutboxEmailRepository;
 import pl.koder95.incydentariusz.mail.OutboxSender;
+import pl.koder95.incydentariusz.organization.MemberRole;
+import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.subscription.NotificationChannel;
 import pl.koder95.incydentariusz.subscription.Subscription;
@@ -61,6 +65,8 @@ class NotificationServiceIT {
   @Autowired OrganizationService organizations;
   @Autowired IncidentService incidents;
   @Autowired RemediationService remediation;
+  @Autowired DiagnosisService diagnosis;
+  @Autowired MembershipService memberships;
   @Autowired SubscriptionService subscriptions;
   @Autowired NotificationService notifications;
   @Autowired OutboxEmailRepository outbox;
@@ -353,5 +359,41 @@ class NotificationServiceIT {
         Instant.now(),
         null,
         Set.of());
+  }
+
+  @Test
+  void timelineEntryNotifiesOnlyThoseWhoSeeDetails() {
+    AppUser member = verified(TestData.user(users, Role.READER));
+    memberships.add(org, member.getEmail(), MemberRole.REPORTER);
+    follow(reader, SubscriptionTarget.ORGANIZATION, orgId(), NotificationChannel.EMAIL_INSTANT);
+    follow(member, SubscriptionTarget.ORGANIZATION, orgId(), NotificationChannel.IN_APP);
+
+    IncidentId draft =
+        incidents.create(org, "web", details("Szkic", null, Severity.LOW), analyst).getIncidentId();
+    entry(draft);
+    assertThat(inbox(member)).isEmpty();
+
+    IncidentId id = publish("web", null, Severity.HIGH).getIncidentId();
+    entry(id);
+    assertThat(inbox(reader))
+        .extracting(Notification::getEventType)
+        .contains(NotificationEvent.TIMELINE_ENTRY);
+    assertThat(outbox.findByRecipientOrderByIdAsc(reader.getEmail()).getLast())
+        .satisfies(mail -> {
+          assertThat(mail.getSubject()).contains("nowy wpis osi czasu");
+          assertThat(mail.getBody()).doesNotContain("Poufny przebieg");
+        });
+
+    incidents.hideDetails(id, true);
+    int before = inbox(reader).size();
+    entry(id);
+    assertThat(inbox(reader)).hasSize(before);
+    assertThat(inbox(member))
+        .filteredOn(n -> n.getEventType() == NotificationEvent.TIMELINE_ENTRY)
+        .hasSize(2);
+  }
+
+  private void entry(IncidentId id) {
+    diagnosis.addEntry(id, TimelineEntryType.ANALYSIS, Instant.now(), "Poufny przebieg", analyst);
   }
 }

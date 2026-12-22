@@ -8,6 +8,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.MarkdownRenderer;
+import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
@@ -87,13 +88,6 @@ public class ViewMapper {
   }
 
   /**
-   * Strona szczegółów incydentu. Oś czasu, IoC, źródła, CVE/CWE i historia zmian dochodzą w
-   * kolejnych kamieniach milowych, więc na razie są puste.
-   *
-   * @param incident incydent z kategoriami
-   * @return model szczegółów
-   */
-  /**
    * Szczegóły incydentu bez treści ukrytej przed osobami spoza organizacji: zostaje nagłówek i
    * podsumowanie, a opis, diagnoza i listy są puste. Ukryta treść w ogóle nie trafia do szablonu.
    */
@@ -127,12 +121,14 @@ public class ViewMapper {
    * Pełne szczegóły incydentu.
    *
    * @param incident incydent z kategoriami
+   * @param diagnosis oś czasu, IoC i źródła
    * @param vulnerabilities CVE/CWE widoczne dla oglądającego (zob. {@link RemediationViews})
    * @param remediation raport naprawczy widoczny dla oglądającego
    * @return model strony szczegółów
    */
   public IncidentDetail detail(
       pl.koder95.incydentariusz.incident.Incident incident,
+      Diagnosis diagnosis,
       List<Views.VulnerabilityLink> vulnerabilities,
       RemediationReport remediation) {
     String description = incident.getDescriptionMd();
@@ -142,9 +138,30 @@ public class ViewMapper {
         markdown.render(incident.getImpact()),
         markdown.render(incident.getRootCause()),
         markdown.render(incident.getRecommendations()),
-        List.of(),
-        List.of(),
-        List.of(),
+        diagnosis.timeline().stream()
+            .map(e ->
+                new Views.TimelineEntry(
+                    DiagnosisForms.key(DiagnosisForms.TIMELINE, e.getId()),
+                    display(e.getOccurredAt()),
+                    Chip.of(e.getType()),
+                    markdown.render(e.getTextMd()),
+                    e.getAuthor() == null ? "" : e.getAuthor().getDisplayName()))
+            .toList(),
+        diagnosis.iocs().stream()
+            .map(x ->
+                new Views.Ioc(
+                    DiagnosisForms.key(DiagnosisForms.IOCS, x.getId()),
+                    DiagnosisForms.label(x.getType()),
+                    x.getValue(),
+                    x.getNote() == null ? "" : x.getNote()))
+            .toList(),
+        diagnosis.references().stream()
+            .map(r ->
+                new Views.Reference(
+                    DiagnosisForms.key(DiagnosisForms.REFERENCES, r.getId()),
+                    r.getLabel(),
+                    r.getUrl()))
+            .toList(),
         vulnerabilities,
         List.of(),
         List.of(),

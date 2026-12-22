@@ -33,6 +33,7 @@ Podjęte:
 | D3 | Publiczny katalog CVE pokazuje tylko wpisy z opublikowanych raportów incydentów o jawnych szczegółach. | R-VULN-8 | 7.1 |
 | D4 | Token wypisu zostaje w bazie jawny; zmienione jest wymaganie. | R-SEC-4 | 7.1 |
 | D5 | Ponowne otwarcie odrzuconego incydentu wymaga CWE, tak samo jak wyjście z `PUBLISHED`. Przyjęte według rekomendacji. | R-VULN-7 | 7.2 |
+| D6 | Źródła mają etykietę i adres `https`; edytuje je osoba, która może edytować incydent. Przyjęte według rekomendacji. | R-DIAG-4 | 7.3 |
 | D7 | Załączniki leżą na podpiętym wolumenie, z panelem do przeglądania i pobierania. Centrala wie tylko, że jest co najmniej jeden, i przyciskiem „Załączniki” przekierowuje do panelu informatora. | R-INC-11, R-FED-9 | 7.7, 8.3 |
 | D13 | Zadanie to checklista czynności danej roli, wspólna dla wszystkich incydentów organizacji. Może mieć kilka przypisanych osób, a odhaczanie może wyzwalać np. zmianę statusu. | R-TASK-1–4 | 7.8 |
 | D14 | Przypisane osoby mają jedną wspólną checklistę incydentu. Swoje nieodhaczone kroki widzą razem w „Moje zadania”. | R-TASK-2, R-TASK-5 | 7.8 |
@@ -45,7 +46,6 @@ Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
 | # | Pytanie | Rekomendacja | Blokuje |
 |---|---|---|---|
-| D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
 | D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
 
 Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
@@ -68,7 +68,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Dane demo i testy zmieniają dziś status bez CWE: trzeba je dostosować.
 - **Gotowe, gdy** przechodzi pierwsza część scenariusza 6, także bez dostępu do sieci.
 
-### 7.3 Oś czasu, IoC i źródła, R-DIAG-1, R-DIAG-2, R-SUB-2 (L)
+### 7.3 Oś czasu, IoC i źródła, R-DIAG-1, R-DIAG-2, R-DIAG-4, R-DIAG-5, R-SUB-2 (L) ✅
 - Tabele `timeline_entry`, `incident_ioc`, `incident_reference` i edycja na stronie incydentu.
 - Walidacja i normalizacja IoC według typu. Wartości typu URL i domena wyświetlane jako tekst, nigdy jako link.
 - Zdarzenie nowego wpisu osi czasu → powiadomienia, według D2.

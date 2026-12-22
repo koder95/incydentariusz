@@ -1,0 +1,74 @@
+# Kamień milowy 7: diagnoza incydentu, czyli oś czasu, wskaźniki kompromitacji (IoC) i źródła.
+databaseChangeLog:
+  - changeSet:
+      id: 012-timeline-entry
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: timeline_entry
+            remarks: Oś czasu incydentu według faz NIST SP 800-61.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_timeline_entry } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_timeline_entry_incident, references: incident(id), deleteCascade: true }
+              - column: { name: type, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: occurred_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: text_md, type: text, constraints: { nullable: false } }
+              - column:
+                  name: author_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_timeline_entry_author, references: app_user(id), deleteSetNull: true }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table timeline_entry add constraint ck_timeline_entry_type
+              check (type in ('DETECTION', 'ANALYSIS', 'CONTAINMENT', 'ERADICATION', 'RECOVERY', 'NOTE'));
+              create index ix_timeline_entry_incident on timeline_entry (incident_id, occurred_at);
+
+  - changeSet:
+      id: 012-incident-ioc
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident_ioc
+            remarks: Wskaźniki kompromitacji incydentu; wartość w postaci znormalizowanej według typu.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_incident_ioc } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_ioc_incident, references: incident(id), deleteCascade: true }
+              - column: { name: type, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: value, type: varchar(1000), constraints: { nullable: false } }
+              - column: { name: note, type: varchar(500) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table incident_ioc add constraint ck_incident_ioc_type
+              check (type in ('IP', 'DOMAIN', 'URL', 'FILE_HASH', 'IDENTITY', 'FILE', 'OTHER'));
+              create unique index uq_incident_ioc_value on incident_ioc (incident_id, type, md5(value));
+
+  - changeSet:
+      id: 012-incident-reference
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident_reference
+            remarks: Źródła incydentu, np. komunikat producenta.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_incident_reference } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_reference_incident, references: incident(id), deleteCascade: true }
+              - column: { name: label, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: url, type: varchar(500), constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createIndex:
+            tableName: incident_reference
+            indexName: ix_incident_reference_incident
+            columns:
+              - column: { name: incident_id }

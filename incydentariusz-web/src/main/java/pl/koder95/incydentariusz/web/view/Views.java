@@ -60,11 +60,13 @@ public final class Views {
       int vulnerabilityCount,
       String origin) {}
 
-  public record TimelineEntry(String at, Chip type, String text, String author) {}
+  /** Wpis osi czasu; {@code text} to bezpieczny HTML, {@code formKey} wskazuje okno edycji. */
+  public record TimelineEntry(String formKey, String at, Chip type, String text, String author) {}
 
-  public record Ioc(String type, String value, String note) {}
+  /** Wskaźnik kompromitacji; wartość jest zawsze pokazywana jako tekst, nigdy jako link. */
+  public record Ioc(String formKey, String type, String value, String note) {}
 
-  public record Reference(String label, String url) {}
+  public record Reference(String formKey, String label, String url) {}
 
   /**
    * CVE albo CWE na incydencie.

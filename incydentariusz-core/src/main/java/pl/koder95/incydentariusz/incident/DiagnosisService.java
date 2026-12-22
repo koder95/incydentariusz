@@ -1,0 +1,206 @@
+package pl.koder95.incydentariusz.incident;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.common.RuleViolationException;
+import pl.koder95.incydentariusz.common.WebAddresses;
+import pl.koder95.incydentariusz.user.AppUser;
+
+/**
+ * Oś czasu, wskaźniki kompromitacji i źródła incydentu. Uprawnienia sprawdza warstwa web (edycja
+ * jak dla treści incydentu, odczyt jak dla szczegółów); serwis pilnuje reguł domeny.
+ */
+@Service
+@Transactional
+public class DiagnosisService {
+
+  /** Największa długość wpisu osi czasu. */
+  public static final int MAX_ENTRY_LENGTH = 10_000;
+
+  /** Tolerancja zegara przeglądarki przy wpisie „teraz”. */
+  private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
+
+  private final IncidentService incidents;
+  private final TimelineEntryRepository timeline;
+  private final IncidentIocRepository iocs;
+  private final IncidentReferenceRepository references;
+  private final ApplicationEventPublisher events;
+  private final Clock clock;
+
+  DiagnosisService(
+      IncidentService incidents,
+      TimelineEntryRepository timeline,
+      IncidentIocRepository iocs,
+      IncidentReferenceRepository references,
+      ApplicationEventPublisher events,
+      Clock clock) {
+    this.incidents = incidents;
+    this.timeline = timeline;
+    this.iocs = iocs;
+    this.references = references;
+    this.events = events;
+    this.clock = clock;
+  }
+
+  /** Diagnoza incydentu; pokazuj ją tylko osobom, które widzą szczegóły. */
+  @Transactional(readOnly = true)
+  public Diagnosis of(Incident incident) {
+    Long id = incident.getId();
+    return new Diagnosis(
+        timeline.findByIncidentIdOrderByOccurredAtAscIdAsc(id),
+        iocs.findByIncidentIdOrderByTypeAscValueAsc(id),
+        references.findByIncidentIdOrderByIdAsc(id));
+  }
+
+  /**
+   * Dodaje wpis osi czasu i powiadamia subskrybentów (po zatwierdzeniu transakcji).
+   *
+   * @param id incydent
+   * @param type faza
+   * @param occurredAt kiedy to się stało; nie może być w przyszłości
+   * @param textMd treść w Markdownie
+   * @param actor osoba dodająca wpis
+   */
+  public TimelineEntry addEntry(
+      IncidentId id, TimelineEntryType type, Instant occurredAt, String textMd, AppUser actor) {
+    Incident incident = change(id);
+    TimelineEntry entry = new TimelineEntry(incident, actor, clock.instant());
+    describe(entry, type, occurredAt, textMd);
+    timeline.save(entry);
+    events.publishEvent(
+        new TimelineEntryAdded(incident.getId(), actor == null ? null : actor.getId()));
+    return entry;
+  }
+
+  /** Poprawia wpis osi czasu. Autor zostaje ten sam, a subskrybenci nie dostają powiadomienia. */
+  public TimelineEntry changeEntry(
+      IncidentId id, long entryId, TimelineEntryType type, Instant occurredAt, String textMd) {
+    TimelineEntry entry = found(timeline.findByIdAndIncidentId(entryId, change(id).getId()));
+    describe(entry, type, occurredAt, textMd);
+    return entry;
+  }
+
+  public void removeEntry(IncidentId id, long entryId) {
+    timeline.delete(found(timeline.findByIdAndIncidentId(entryId, change(id).getId())));
+  }
+
+  /**
+   * Dodaje wskaźnik kompromitacji.
+   *
+   * @throws RuleViolationException gdy wartość nie pasuje do rodzaju albo incydent już ją ma
+   */
+  public IncidentIoc addIoc(IncidentId id, IocType type, String value, String note) {
+    Incident incident = change(id);
+    IncidentIoc ioc = new IncidentIoc(incident, clock.instant());
+    describe(incident, ioc, type, value, note);
+    return iocs.save(ioc);
+  }
+
+  public IncidentIoc changeIoc(IncidentId id, long iocId, IocType type, String value, String note) {
+    Incident incident = change(id);
+    IncidentIoc ioc = found(iocs.findByIdAndIncidentId(iocId, incident.getId()));
+    describe(incident, ioc, type, value, note);
+    return ioc;
+  }
+
+  public void removeIoc(IncidentId id, long iocId) {
+    iocs.delete(found(iocs.findByIdAndIncidentId(iocId, change(id).getId())));
+  }
+
+  /**
+   * Dodaje źródło.
+   *
+   * @throws RuleViolationException gdy brakuje etykiety albo adres nie jest pełnym adresem HTTPS
+   */
+  public IncidentReference addReference(IncidentId id, String label, String url) {
+    IncidentReference reference = new IncidentReference(change(id), clock.instant());
+    describe(reference, label, url);
+    return references.save(reference);
+  }
+
+  public IncidentReference changeReference(
+      IncidentId id, long referenceId, String label, String url) {
+    IncidentReference reference =
+        found(references.findByIdAndIncidentId(referenceId, change(id).getId()));
+    describe(reference, label, url);
+    return reference;
+  }
+
+  public void removeReference(IncidentId id, long referenceId) {
+    references.delete(found(references.findByIdAndIncidentId(referenceId, change(id).getId())));
+  }
+
+  /** Incydent zablokowany na czas zmiany, z nową datą aktualizacji. */
+  private Incident change(IncidentId id) {
+    Incident incident = incidents.lock(id);
+    // Data aktualizacji jest publiczna, więc przy ukrytych szczegółach zdradzałaby prace zespołu.
+    if (!incident.isDetailsHidden()) {
+      incident.touch(clock.instant());
+    }
+    return incident;
+  }
+
+  private void describe(
+      TimelineEntry entry, TimelineEntryType type, Instant occurredAt, String textMd) {
+    if (type == null) {
+      throw new RuleViolationException("Wybierz fazę wpisu.");
+    }
+    if (occurredAt == null) {
+      throw new RuleViolationException("Podaj datę i godzinę wpisu.");
+    }
+    Instant now = clock.instant();
+    if (occurredAt.isAfter(now.plus(CLOCK_SKEW))) {
+      throw new RuleViolationException("Wpis osi czasu nie może dotyczyć przyszłości.");
+    }
+    entry.describe(type, occurredAt, required(textMd, MAX_ENTRY_LENGTH, "treść wpisu"), now);
+  }
+
+  private void describe(
+      Incident incident, IncidentIoc ioc, IocType type, String value, String note) {
+    if (type == null) {
+      throw new RuleViolationException("Wybierz rodzaj wskaźnika.");
+    }
+    String normalized = IocValues.normalize(type, value);
+    String text = note == null || note.isBlank() ? null : required(note, 500, "notatkę");
+    if (type == IocType.OTHER && text == null) {
+      throw new RuleViolationException("Wskaźnik innego rodzaju opisz w notatce.");
+    }
+    iocs.findByIncidentIdAndTypeAndValue(incident.getId(), type, normalized)
+        .filter(other -> !other.getId().equals(ioc.getId()))
+        .ifPresent(other -> {
+          throw new RuleViolationException("Incydent ma już ten wskaźnik.");
+        });
+    ioc.describe(type, normalized, text);
+  }
+
+  private static void describe(IncidentReference reference, String label, String url) {
+    String text = required(label, 200, "etykietę źródła");
+    String address = WebAddresses.optional(url);
+    if (address == null || !address.toLowerCase(Locale.ROOT).startsWith("https://")) {
+      throw new RuleViolationException("Podaj pełny adres źródła zaczynający się od https://.");
+    }
+    reference.describe(text, address);
+  }
+
+  private static String required(String text, int max, String what) {
+    if (text == null || text.isBlank()) {
+      throw new RuleViolationException("Podaj " + what + ".");
+    }
+    String stripped = text.strip();
+    if (stripped.length() > max) {
+      throw new RuleViolationException("Tekst może mieć najwyżej " + max + " znaków.");
+    }
+    return stripped;
+  }
+
+  private static <T> T found(Optional<T> item) {
+    return item.orElseThrow(() -> new ResourceNotFoundException("Nie ma takiego wpisu."));
+  }
+}

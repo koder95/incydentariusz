@@ -1,0 +1,86 @@
+{{! Okna edycji diagnozy; listy są puste dla osób bez prawa edycji. }}
+{{#entryForms}}
+<dialog id="{{key}}" class="modal" aria-labelledby="{{key}}-h"{{#error}} data-dialog-auto{{/error}}>
+  <div class="grid gap-4 p-6">
+    <form method="post" action="{{action}}" class="grid gap-4">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <h2 id="{{key}}-h">{{#isNew}}Nowy wpis osi czasu{{/isNew}}{{^isNew}}Wpis osi czasu{{/isNew}}</h2>
+      {{#error}}<div class="alert-danger" role="alert">{{error}}</div>{{/error}}
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="field"><label for="{{key}}-type" class="label">Faza</label><select id="{{key}}-type" name="type" class="select" required>{{#options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/options}}</select></div>
+        <div class="field"><label for="{{key}}-at" class="label">Data i godzina</label><input id="{{key}}-at" name="at" type="datetime-local" class="input" value="{{at}}" required></div>
+      </div>
+      <div class="field">
+        <label for="{{key}}-text" class="label">Treść</label>
+        <textarea id="{{key}}-text" name="text" class="textarea min-h-32" maxlength="10000" required>{{text}}</textarea>
+        <p class="hint">Możesz używać Markdownu. Opisz, co się stało albo co zrobiono.</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+        <button type="submit" class="btn-primary">{{#isNew}}Dodaj{{/isNew}}{{^isNew}}Zapisz{{/isNew}}</button>
+      </div>
+    </form>
+    {{^isNew}}
+    <form method="post" action="{{action}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <button type="submit" class="btn-light btn-sm text-danger">Usuń wpis</button>
+    </form>
+    {{/isNew}}
+  </div>
+</dialog>
+{{/entryForms}}
+{{#iocForms}}
+<dialog id="{{key}}" class="modal" aria-labelledby="{{key}}-h"{{#error}} data-dialog-auto{{/error}}>
+  <div class="grid gap-4 p-6">
+    <form method="post" action="{{action}}" class="grid gap-4">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <h2 id="{{key}}-h">{{#isNew}}Nowy wskaźnik kompromitacji{{/isNew}}{{^isNew}}Wskaźnik kompromitacji{{/isNew}}</h2>
+      {{#error}}<div class="alert-danger" role="alert">{{error}}</div>{{/error}}
+      <div class="field"><label for="{{key}}-type" class="label">Rodzaj</label><select id="{{key}}-type" name="type" class="select" required>{{#options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/options}}</select></div>
+      <div class="field">
+        <label for="{{key}}-value" class="label">Wartość</label>
+        <input id="{{key}}-value" name="value" class="input mono" maxlength="1000" value="{{value}}" autocomplete="off" required>
+        <p class="hint">Zapis rozbrojony, np. hxxps://zly[.]example, zostanie zamieniony na zwykły.</p>
+      </div>
+      <div class="field">
+        <label for="{{key}}-note" class="label">Notatka</label>
+        <input id="{{key}}-note" name="note" class="input" maxlength="500" value="{{note}}">
+        <p class="hint">Wymagana dla rodzaju „Inny”.</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+        <button type="submit" class="btn-primary">{{#isNew}}Dodaj{{/isNew}}{{^isNew}}Zapisz{{/isNew}}</button>
+      </div>
+    </form>
+    {{^isNew}}
+    <form method="post" action="{{action}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <button type="submit" class="btn-light btn-sm text-danger">Usuń wpis</button>
+    </form>
+    {{/isNew}}
+  </div>
+</dialog>
+{{/iocForms}}
+{{#referenceForms}}
+<dialog id="{{key}}" class="modal" aria-labelledby="{{key}}-h"{{#error}} data-dialog-auto{{/error}}>
+  <div class="grid gap-4 p-6">
+    <form method="post" action="{{action}}" class="grid gap-4">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <h2 id="{{key}}-h">{{#isNew}}Nowe źródło{{/isNew}}{{^isNew}}Źródło{{/isNew}}</h2>
+      {{#error}}<div class="alert-danger" role="alert">{{error}}</div>{{/error}}
+      <div class="field"><label for="{{key}}-label" class="label">Etykieta</label><input id="{{key}}-label" name="label" class="input" maxlength="200" value="{{label}}" placeholder="np. Komunikat producenta" required></div>
+      <div class="field"><label for="{{key}}-url" class="label">Adres</label><input id="{{key}}-url" name="url" type="url" class="input" maxlength="500" value="{{url}}" placeholder="https://" pattern="[hH][tT][tT][pP][sS]://.+" required></div>
+      <div class="flex justify-end gap-2">
+        <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+        <button type="submit" class="btn-primary">{{#isNew}}Dodaj{{/isNew}}{{^isNew}}Zapisz{{/isNew}}</button>
+      </div>
+    </form>
+    {{^isNew}}
+    <form method="post" action="{{action}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <button type="submit" class="btn-light btn-sm text-danger">Usuń wpis</button>
+    </form>
+    {{/isNew}}
+  </div>
+</dialog>
+{{/referenceForms}}
