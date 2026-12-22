@@ -235,25 +235,28 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   2. grupa `INF` w tej organizacji;
   3. informator z numerem `INF-NNNN` i tokenem `inf_…` (256 bitów, pokazywany raz; w bazie tylko SHA-256, z możliwością rotacji i unieważnienia).
 - **R-FED-3** ⬜ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`.
-- **R-FED-4** ⬜ Synchronizacja dwukierunkowa (`/api/federation/v1`):
-  - **wysyłanie (informator → centrala):** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
-  - **pobieranie (centrala → informator):** kanał zmian od kursora;
-  - szkice nigdy nie opuszczają instancji, w której powstały (zgłoszenie z centrali: R-FED-8);
+- **R-FED-4** ⬜ Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
+  - **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
+  - **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);
+  - **odbiór żądań utworzenia incydentu:** po nagłówku w odpowiedzi centrali (R-FED-8);
+  - szkice nigdy nie opuszczają instancji, w której powstały;
   - centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora.
 - **R-FED-5** ⬜ Zaufanie wyłącznie do oficjalnej centrali właściciela:
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
   - klucz publiczny klucza głównego jest wbudowany w aplikację;
   - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem.
   - Centrala bez ważnego klucza roboczego nie startuje w trybie `CENTRAL`.
-- **R-FED-6** ⬜ Rekordy pobrane z centrali są lokalnie tylko do odczytu i oznaczone źródłem (`INF-NNNN`).
+- **R-FED-6** ⬜ **Informator nie zapisuje w swojej bazie informacji o cudzych incydentach.** Pobiera je z centrali w chwili wyświetlania, pokazuje tylko do odczytu i oznacza źródłem (`INF-NNNN`, z zachowaniem R-ROLE-6). Gdy centrala nie odpowiada, własne incydenty działają normalnie, a w miejscu cudzych jest komunikat.
 - **R-FED-7** ⬜ **Informator wysyła centrali tylko dane publiczne.**
   - Z incydentu o ukrytych szczegółach (R-INC-8) wychodzi tylko to, co widać publicznie. Centrala nie żąda ukrytych danych i nie dostaje informacji, że je pominięto.
   - Informator może włączyć udostępnianie centrali ukrytych szczegółów. Domyślnie jest wyłączone, a interfejs i dokumentacja je odradzają. Udostępnione szczegóły idą z flagą ukrycia, są chronione w centrali tak samo jak lokalnie i nie trafiają do innych informatorów.
-  - Ukrycie szczegółów już wysłanego incydentu wysyła nową rewizję bez nich. Centrala i pozostali informatorzy usuwają je wtedy także z historii zmian.
-- **R-FED-8** ⬜ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.**
-  - Centrala nie nadaje mu numeru, tylko wysyła podpisane żądanie do informatora. Informator tworzy incydent, nadaje identyfikator (R-ID-3) i zwraca go w odpowiedzi.
-  - Ponowione żądanie zwraca ten sam identyfikator i nie tworzy drugiego incydentu.
-  - Gdy informator nie odpowiada albo odmawia, incydent nie powstaje, a zgłaszająca osoba widzi przyczynę i może ponowić zgłoszenie.
+  - Ukrycie szczegółów już wysłanego incydentu wysyła nową rewizję bez nich. Centrala usuwa je wtedy także z historii zmian.
+- **R-FED-8** ⬜ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.** Numer nadaje informator:
+  1. centrala zapisuje żądanie utworzenia, bez numeru, w stanie „oczekuje”;
+  2. przy najbliższej synchronizacji informator dostaje w odpowiedzi nagłówek z informacją, że czekają na niego żądania;
+  3. informator pobiera je z osobnego punktu końcowego, tworzy incydent, nadaje identyfikator (R-ID-3) i odsyła go centrali albo odmawia z podaniem przyczyny.
+
+  Osoba zgłaszająca widzi w centrali stan żądania, a po przyjęciu numer. Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
 
 ## 12. Interfejs
 

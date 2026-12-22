@@ -28,7 +28,9 @@ Podjęte:
 |---|---|---|---|
 | D1 | Organizację zakłada każde konto z potwierdzonym adresem. Znacznik weryfikacji nadaje administrator. | R-ORG-5 | 7.1 |
 | D8 | Informator wysyła centrali tylko dane publiczne. Ukryte szczegóły może udostępnić z własnej woli, ale jest to odradzane i domyślnie wyłączone. | R-FED-7 | 8.3, 8.4 |
-| D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator w odpowiedzi na żądanie centrali. | R-FED-8 | 8.5 |
+| D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator. | R-FED-8 | 8.5 |
+| D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
+| D12 | O żądaniach utworzenia incydentu informator dowiaduje się z nagłówka odpowiedzi podczas synchronizacji i sam je pobiera. Centrala nigdy nie łączy się z informatorem. | R-FED-4, R-FED-8 | 8.3, 8.5 |
 
 Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
@@ -40,7 +42,7 @@ Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 | D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
 | D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
 | D7 | Gdzie trzymać załączniki, jakie formaty i limit? | W PostgreSQL, więc kopia bazy obejmuje wszystko. PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Tylko dla zespołu, bez synchronizacji. | 7.7 |
-| D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Do tego czasu centrala przechowuje tylko numer i stan zgłoszenia, a dalsza edycja odbywa się u informatora. | 8.5 |
+| D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
 
 Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
 
@@ -111,21 +113,24 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
 - Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności i załączniki nie wychodzą z instancji.
 - Treść do wysłania powstaje z tych samych danych publicznych co API z 7.6. Udostępnianie ukrytych szczegółów to osobne ustawienie, domyślnie wyłączone, z ostrzeżeniem w panelu.
+- Cykliczna synchronizacja także przy pustej kolejce, żeby informator dowiedział się o czekających żądaniach (8.5).
 - Ukrycie szczegółów po wysłaniu usuwa je w centrali, także z historii zmian.
 - **Gotowe, gdy** ponowiona rewizja nic nie zmienia, starsza daje 409, a obcy slug i szkic są odrzucane. Test potwierdza, że żądanie z domyślnymi ustawieniami nie zawiera ukrytej treści ani informacji o jej pominięciu.
 
-### 8.4 Pobieranie z centrali, R-FED-4, R-FED-6 (L)
-- Podpisany kanał zmian z kursorem, zapisywanym w tej samej transakcji co dane.
-- Rekordy z centrali są tylko do odczytu. Pilnuje tego `AccessPolicy` i serwis, a nie sam brak przycisków.
-- Import omija regułę CWE z 7.2 i lokalne nadawanie numerów.
-- Szczegóły udostępnione centrali jako ukryte nie wchodzą do kanału zmian dla innych informatorów.
+### 8.4 Cudze incydenty na żywo, R-FED-6 (M)
+- Klient API centrali u informatora: lista, wyszukiwanie i szczegóły. Bez tabel, kursora i kopii w bazie.
+- Odpowiedzi są podpisane i sprawdzane według R-FED-5. Treść z centrali jest sanityzowana tak samo jak lokalna.
+- Krótki limit czasu i komunikat, gdy centrala nie odpowiada. Własne incydenty nie mogą na nią czekać.
+- Własne incydenty są też w centrali, więc wyniki z niej pomijają organizacje tego informatora.
+- Skutek uboczny: subskrypcje i powiadomienia u informatora obejmują tylko własne incydenty. Cudze obserwuje się w centrali.
+- **Gotowe, gdy** test potwierdza, że przeglądanie cudzych incydentów nic nie zapisuje w bazie, a szczegóły udostępnione centrali jako ukryte nie trafiają do innych informatorów.
 
-### 8.5 Zgłaszanie w centrali, R-FED-8 (L)
-- Jedyne połączenie w kierunku centrala → informator, więc adres instancji musi być osiągalny z centrali. Informator za zaporą nadal może synchronizować dane, ale nie przyjmie zgłoszeń z centrali.
-- Żądanie podpisane kluczem roboczym centrali, z terminem ważności i unikalnym numerem. Numer chroni przed powtórzeniem i dublowaniem incydentu, gdy odpowiedź zginie.
-- Ochrona centrali przed wywołaniem adresów wewnętrznych: tylko HTTPS, bez przekierowań, bez adresów prywatnych, z limitem czasu.
+### 8.5 Zgłaszanie w centrali, R-FED-8 (M)
+- Tabela żądań w centrali ze stanami: oczekuje, przyjęte (z numerem), odrzucone (z przyczyną). Zgłaszająca osoba widzi stan i może wycofać żądanie, dopóki nie zostało przyjęte.
+- Nagłówek `Incydentariusz-Pending-Requests` z liczbą żądań w odpowiedziach dla informatora, punkt końcowy do ich pobrania i drugi do odesłania wyniku.
+- Informator zapisuje numer żądania razem z incydentem w jednej transakcji, więc zgubiona odpowiedź nie tworzy duplikatu.
 - Zgłaszać może osoba z rolą co najmniej zgłaszającej w tej organizacji w centrali.
-- **Gotowe, gdy** ponowione żądanie zwraca ten sam numer, a niedostępny informator nie zostawia w centrali incydentu ani zużytego numeru.
+- **Gotowe, gdy** działa to z informatorem niedostępnym z sieci centrali, ponowne pobranie daje ten sam numer, a cudzych żądań nie da się odczytać.
 
 ### 8.6 Panel synchronizacji i test całości (M)
 - Prawdziwy stan i kolejka w `/admin/sync`, „Synchronizuj teraz”.
