@@ -24,6 +24,12 @@ public interface IncidentRepository
   @EntityGraph(attributePaths = {"ownerOrganization", "group", "project", "author"})
   Page<Incident> findAll(Specification<Incident> spec, Pageable pageable);
 
+  /** Czy do incydentu podpięto co najmniej jedno CWE. */
+  @Query(
+      "select count(v) > 0 from IncidentVulnerability v"
+          + " where v.incident.id = :incidentId and v.cwe is not null")
+  boolean hasWeakness(@Param("incidentId") Long incidentId);
+
   boolean existsByOwnerOrganization(Organization organization);
 
   boolean existsByGroup(IncidentGroup group);

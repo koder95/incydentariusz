@@ -38,6 +38,7 @@ import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.incident.WeaknessRequiredException;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
@@ -480,6 +481,9 @@ class IncidentController {
       incidents.changeStatus(id, target, account.get());
       redirect.addFlashAttribute(
           "flash", "Status " + id.format() + ": " + Chip.of(target).label() + ".");
+    } catch (WeaknessRequiredException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+      return "redirect:/incidents/" + id.format() + "/vulnerabilities";
     } catch (DomainException e) {
       redirect.addFlashAttribute("flashError", e.getMessage());
     }
@@ -636,6 +640,17 @@ class IncidentController {
                 .map(views::option)
                 .toList()
             : List.of());
+    // Etap określania słabości (R-VULN-7) widzi zespół; pozostali widzą zwykły status.
+    boolean identifying =
+        incident.getStatus() == IncidentStatus.PUBLISHED
+            && access.isMember(user, incident.getOwnerOrganization());
+    model.addAttribute("stage", identifying ? Chip.identifyingWeakness() : null);
+    model.addAttribute(
+        "weaknessMissing",
+        access.canChangeStatus(user, incident)
+            && (incident.getStatus() == IncidentStatus.PUBLISHED
+                || incident.getStatus() == IncidentStatus.REJECTED)
+            && detail.vulnerabilities().stream().noneMatch(v -> "CWE".equals(v.kind())));
     model.addAttribute("canEdit", access.canEdit(user, incident));
     model.addAttribute("follow", SubscriptionController.incident(subscriptions, user, incident));
     model.addAttribute(

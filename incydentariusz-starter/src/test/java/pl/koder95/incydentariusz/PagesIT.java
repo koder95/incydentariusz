@@ -507,6 +507,42 @@ class PagesIT {
 
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "PUBLISHED"))
           .hasStatus3xxRedirection();
+      // Bez określonej słabości nie ma analizy: odmowa prowadzi do zakładki CVE/CWE.
+      RequestPostProcessor visitor = user("anonim").roles();
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("Określanie słabości", "Określ słabość przed analizą");
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .contains("Opublikowany")
+          .doesNotContain("Określanie słabości", "Określ słabość");
+      assertThat(
+              mvc.post()
+                  .uri(location + "/status")
+                  .with(csrf())
+                  .param("status", "INVESTIGATING")
+                  .param("back", location))
+          .hasRedirectedUrl(location + "/vulnerabilities")
+          .flash()
+          .extractingByKey("flashError")
+          .asString()
+          .contains("CWE-20");
+      assertThat(
+              mvc.post()
+                  .uri(location + "/vulnerabilities")
+                  .with(csrf())
+                  .param("reference", "CWE-20"))
+          .flash()
+          .containsEntry("flash", "Podpięto CWE-20.");
+      assertThat(mvc.get().uri(location)).bodyText().doesNotContain("Określ słabość");
+      assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "INVESTIGATING"))
+          .hasRedirectedUrl(location);
+      long weakness = linkId(body(location + "/vulnerabilities"), "CWE-20");
+      assertThat(mvc.post().uri(location + "/vulnerabilities/" + weakness + "/delete").with(csrf()))
+          .flash()
+          .extractingByKey("flashError")
+          .asString()
+          .contains("jedyne CWE");
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "RESOLVED"))
           .hasStatus3xxRedirection();
 
@@ -627,6 +663,10 @@ class PagesIT {
           .containsKey("flash");
 
       // Po publikacji zmiany zespołu nie zmieniają tego, co widzą inni.
+      // Jedyne CWE trzeba najpierw zastąpić innym (R-VULN-7).
+      assertThat(mvc.post().uri(vulns).with(csrf()).param("reference", "CWE-20"))
+          .flash()
+          .containsKey("flash");
       assertThat(mvc.post().uri(vulns + "/" + cwe + "/delete").with(csrf()))
           .hasRedirectedUrl(vulns);
       var outsider = user("ktos@example.test").roles();

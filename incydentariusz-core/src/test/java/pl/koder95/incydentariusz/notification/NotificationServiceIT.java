@@ -46,6 +46,8 @@ import pl.koder95.incydentariusz.subscription.SubscriptionTarget;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
+import pl.koder95.incydentariusz.vulnerability.RemediationService;
+import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
 /**
  * Przepływ publikacja → powiadomienia → kolejka e-maili. Test nie jest transakcyjny, bo
@@ -58,6 +60,7 @@ class NotificationServiceIT {
 
   @Autowired OrganizationService organizations;
   @Autowired IncidentService incidents;
+  @Autowired RemediationService remediation;
   @Autowired SubscriptionService subscriptions;
   @Autowired NotificationService notifications;
   @Autowired OutboxEmailRepository outbox;
@@ -106,6 +109,7 @@ class NotificationServiceIT {
 
     IncidentId id = IncidentId.parse(draft.getPublicId());
     incidents.changeStatus(id, IncidentStatus.PUBLISHED, analyst);
+    remediation.link(id, "CWE-20", RemediationStatus.SUSPECTED, null, null, null);
     incidents.changeStatus(id, IncidentStatus.INVESTIGATING, analyst);
 
     assertThat(inbox(reader))

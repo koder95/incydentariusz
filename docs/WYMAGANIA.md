@@ -143,7 +143,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   | `MITIGATED` | `INVESTIGATING`, `RESOLVED` |
   | `RESOLVED`, `REJECTED` | `INVESTIGATING` |
 
-  Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści. Wyjście z `PUBLISHED` wymaga określenia słabości (R-VULN-7).
+  Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści. Wejście do dalszych etapów z `PUBLISHED` i ponowne otwarcie z `REJECTED` wymagają określenia słabości (R-VULN-7).
 - **R-INC-4** ✅ Usunąć można tylko szkic. Opublikowany incydent można najwyżej odrzucić (`REJECTED`).
 - **R-INC-5** ✅ Markdown jest renderowany do bezpiecznego HTML.
   - commonmark z sanityzacją OWASP;
@@ -204,7 +204,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-VULN-1** ✅ Lokalne katalogi:
   - CVE trafiają do katalogu przy podpinaniu: z NVD API 2.0 (opcjonalny klucz API `INCYDENTARIUSZ_CATALOG_NVD_API_KEY`) albo ręcznie z tytułem i oceną, gdy NVD nie zna wpisu lub nie odpowiada. Z NVD brany jest tytuł (nazwa CISA albo pierwsze zdanie opisu), ocena (CVSS 4.0, potem 3.1, 3.0, 2.0; najpierw ocena główna) i CWE. Podpięte CVE z NVD starsze niż 7 dni są odświeżane codziennie w tle, najwyżej 20 naraz;
   - CWE: import z archiwum XML MITRE (bez encji zewnętrznych, bez wpisów wycofanych; rodzic z widoku 1000). Import rusza w tle, gdy katalog jest pusty albo starszy niż 30 dni, a administrator uruchamia go ręcznie na stronie `/cwe`. Import dodaje i aktualizuje wpisy, nigdy ich nie usuwa;
-  - `INCYDENTARIUSZ_CATALOG_ONLINE=false` wyłącza pobieranie z sieci: zostaje lokalny katalog i wpisy ręczne.
+  - `INCYDENTARIUSZ_CATALOG_ONLINE=false` wyłącza pobieranie z sieci: zostaje lokalny katalog i wpisy ręczne. Ogólne słabości (wszystkie filary i klasy CWE) są w bazie od początku, więc incydent da się klasyfikować także bez sieci.
 - **R-VULN-2** ✅ Analityk podpina CVE/CWE do incydentu (identyfikator bez względu na wielkość liter, opcjonalnie projekt organizacji) z autouzupełnianiem z lokalnego katalogu. Ten sam wpis można podpiąć do incydentu tylko raz. CWE przypisane przez NVD do podpiętych CVE są podpowiadane do podpięcia jednym kliknięciem.
 - **R-VULN-3** ✅ Stany naprawy i dozwolone przejścia:
   - `SUSPECTED` → `CONFIRMED`, `NOT_AFFECTED`;
@@ -222,11 +222,11 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   Publikacja zapisuje migawkę wpisów (usunięte, nieusunięte z uzasadnieniem, otwarte) i powiadamia subskrybentów. Ponowna publikacja zastępuje migawkę. Bieżący stan naprawy widzą tylko analitycy organizacji; pozostali widzą wyłącznie ostatnią opublikowaną migawkę (ochrona niezałatanych luk), a przy ukrytych szczegółach (R-INC-8) nic.
 - **R-VULN-5** ✅ `/cve/{id}` i `/cwe/{id}` pokazują incydenty z danym wpisem i stan ich naprawy: analityk organizacji widzi bieżący stan swoich incydentów, pozostali stan z opublikowanych raportów. Liczby incydentów w katalogu i „Najczęstsze CWE” na stronie głównej liczą tylko opublikowane raporty incydentów o jawnych szczegółach.
 - **R-VULN-6** ✅ Ocena CVSS incydentu nie jest wpisywana w formularzu. Szczegóły incydentu pokazują najwyższą ocenę CVSS spośród podpiętych CVE widocznych dla oglądającego, z odnośnikiem do CVE, z którego pochodzi (CWE nie mają własnej oceny). Przy ukrytych szczegółach (R-INC-8) ocena jest ukryta razem z listą CVE.
-- **R-VULN-7** ⬜ (KM 7) **Etap określania słabości przed analizą.** Opublikowany incydent (`PUBLISHED`) jest w etapie określania słabości; interfejs pokazuje go zespołowi jako „Określanie słabości”.
+- **R-VULN-7** ✅ **Etap określania słabości przed analizą.** Opublikowany incydent (`PUBLISHED`) jest w etapie określania słabości; interfejs pokazuje go zespołowi jako „Określanie słabości”.
   - Przejście do `INVESTIGATING`, a także od razu do `MITIGATED` albo `RESOLVED`, wymaga co najmniej jednego podpiętego CWE. Wystarczy słabość ogólna (np. filar lub klasa, jak CWE-20, CWE-284, CWE-707); dokładniejsze CWE dochodzą w trakcie analizy.
   - Samo CVE nie wystarcza, ale CWE przypisane mu przez NVD są podpowiadane do podpięcia (R-VULN-2).
-  - Odrzucenie (`REJECTED`) nie wymaga określenia słabości.
-  - Po wyjściu z etapu nie da się odpiąć ostatniego CWE incydentu; można je najpierw zastąpić innym.
+  - Odrzucenie (`REJECTED`) nie wymaga określenia słabości. Ponowne otwarcie odrzuconego incydentu (przejście do `INVESTIGATING`) już tak.
+  - Po wyjściu z etapu (`INVESTIGATING`, `MITIGATED`, `RESOLVED`) nie da się odpiąć ostatniego CWE incydentu; można je najpierw zastąpić innym.
   - Odmowa przejścia mówi, czego brakuje, i prowadzi do zakładki CVE/CWE. Incydenty, które już są dalej niż `PUBLISHED`, nie są cofane.
 
 - **R-VULN-8** ✅ **Katalog CVE nie zdradza nieopublikowanych prac.** Lista, strona wpisu (404), podpowiedzi, liczniki i „CVE z tą słabością” pokazują:
@@ -351,7 +351,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu dochodzą w KM 7) |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
+| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):

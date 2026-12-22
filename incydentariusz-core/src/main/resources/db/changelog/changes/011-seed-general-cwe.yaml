@@ -1,0 +1,159 @@
+# Kamień milowy 7: startowy zestaw ogólnych słabości (R-VULN-1, R-VULN-7), żeby także instancja
+# bez dostępu do sieci mogła określić słabość incydentu. Wszystkie filary i klasy z CWE 4.14.
+# Data importu jest celowo dawna: nie wstrzymuje pełnego importu z MITRE. Istniejące wpisy zostają.
+#
+# CWE: Copyright © 2006–2024, The MITRE Corporation. Warunki (https://cwe.mitre.org/about/termsofuse.html):
+#
+# CWE Usage: MITRE hereby grants you a non-exclusive, royalty-free license to use
+# CWE for research, development, and commercial purposes. Any copy you make for
+# such purposes is authorized on the condition that you reproduce MITRE’s
+# copyright designation and this license in any such copy.
+#
+# DISCLAIMERS
+#
+# ALL DOCUMENTS AND THE INFORMATION CONTAINED IN THE CWE ARE PROVIDED ON AN
+# "AS IS" BASIS AND THE CONTRIBUTOR, THE ORGANIZATION HE/SHE REPRESENTS OR IS
+# SPONSORED BY (IF ANY), THE MITRE CORPORATION, ITS BOARD OF TRUSTEES, OFFICERS,
+# AGENTS, AND EMPLOYEES, DISCLAIM ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING
+# BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION THEREIN WILL NOT
+# INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR
+# A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+#
+# IN NO EVENT SHALL THE CONTRIBUTOR, THE ORGANIZATION HE/SHE REPRESENTS OR IS
+# SPONSORED BY (IF ANY), THE MITRE CORPORATION, ITS BOARD OF TRUSTEES, OFFICERS,
+# AGENTS, AND EMPLOYEES BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+# WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+# CONNECTION WITH THE INFORMATION OR THE USE OR OTHER DEALINGS IN THE CWE.
+databaseChangeLog:
+  - changeSet:
+      id: 011-seed-general-cwe
+      author: incydentariusz
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |-
+              insert into cwe_entry (cwe_id, name, parent_id, imported_at)
+              select seed.cwe_id, seed.name, seed.parent_id, timestamp with time zone '2000-01-01 00:00:00+00'
+              from (values
+                ('CWE-20', 'Improper Input Validation', 'CWE-707'),
+                ('CWE-74', 'Improper Neutralization of Special Elements in Output Used by a Downstream Component (''Injection'')', 'CWE-707'),
+                ('CWE-75', 'Failure to Sanitize Special Elements into a Different Plane (Special Element Injection)', 'CWE-74'),
+                ('CWE-77', 'Improper Neutralization of Special Elements used in a Command (''Command Injection'')', 'CWE-74'),
+                ('CWE-99', 'Improper Control of Resource Identifiers (''Resource Injection'')', 'CWE-74'),
+                ('CWE-114', 'Process Control', 'CWE-73'),
+                ('CWE-116', 'Improper Encoding or Escaping of Output', 'CWE-707'),
+                ('CWE-118', 'Incorrect Access of Indexable Resource (''Range Error'')', 'CWE-664'),
+                ('CWE-119', 'Improper Restriction of Operations within the Bounds of a Memory Buffer', 'CWE-118'),
+                ('CWE-138', 'Improper Neutralization of Special Elements', 'CWE-707'),
+                ('CWE-159', 'Improper Handling of Invalid Use of Special Elements', 'CWE-138'),
+                ('CWE-172', 'Encoding Error', 'CWE-707'),
+                ('CWE-185', 'Incorrect Regular Expression', 'CWE-697'),
+                ('CWE-200', 'Exposure of Sensitive Information to an Unauthorized Actor', 'CWE-668'),
+                ('CWE-221', 'Information Loss or Omission', 'CWE-664'),
+                ('CWE-228', 'Improper Handling of Syntactically Invalid Structure', 'CWE-707'),
+                ('CWE-269', 'Improper Privilege Management', 'CWE-284'),
+                ('CWE-271', 'Privilege Dropping / Lowering Errors', 'CWE-269'),
+                ('CWE-282', 'Improper Ownership Management', 'CWE-284'),
+                ('CWE-284', 'Improper Access Control', null),
+                ('CWE-285', 'Improper Authorization', 'CWE-284'),
+                ('CWE-286', 'Incorrect User Management', 'CWE-284'),
+                ('CWE-287', 'Improper Authentication', 'CWE-284'),
+                ('CWE-300', 'Channel Accessible by Non-Endpoint', 'CWE-923'),
+                ('CWE-311', 'Missing Encryption of Sensitive Data', 'CWE-693'),
+                ('CWE-326', 'Inadequate Encryption Strength', 'CWE-693'),
+                ('CWE-327', 'Use of a Broken or Risky Cryptographic Algorithm', 'CWE-693'),
+                ('CWE-330', 'Use of Insufficiently Random Values', 'CWE-693'),
+                ('CWE-340', 'Generation of Predictable Numbers or Identifiers', 'CWE-330'),
+                ('CWE-345', 'Insufficient Verification of Data Authenticity', 'CWE-693'),
+                ('CWE-346', 'Origin Validation Error', 'CWE-345'),
+                ('CWE-362', 'Concurrent Execution using Shared Resource with Improper Synchronization (''Race Condition'')', 'CWE-691'),
+                ('CWE-377', 'Insecure Temporary File', 'CWE-668'),
+                ('CWE-400', 'Uncontrolled Resource Consumption', 'CWE-664'),
+                ('CWE-402', 'Transmission of Private Resources into a New Sphere (''Resource Leak'')', 'CWE-668'),
+                ('CWE-404', 'Improper Resource Shutdown or Release', 'CWE-664'),
+                ('CWE-405', 'Asymmetric Resource Consumption (Amplification)', 'CWE-400'),
+                ('CWE-406', 'Insufficient Control of Network Message Volume (Network Amplification)', 'CWE-405'),
+                ('CWE-407', 'Inefficient Algorithmic Complexity', 'CWE-405'),
+                ('CWE-424', 'Improper Protection of Alternate Path', 'CWE-638'),
+                ('CWE-435', 'Improper Interaction Between Multiple Correctly-Behaving Entities', null),
+                ('CWE-436', 'Interpretation Conflict', 'CWE-435'),
+                ('CWE-441', 'Unintended Proxy or Intermediary (''Confused Deputy'')', 'CWE-610'),
+                ('CWE-446', 'UI Discrepancy for Security Feature', 'CWE-684'),
+                ('CWE-451', 'User Interface (UI) Misrepresentation of Critical Information', 'CWE-684'),
+                ('CWE-506', 'Embedded Malicious Code', 'CWE-912'),
+                ('CWE-514', 'Covert Channel', 'CWE-1229'),
+                ('CWE-522', 'Insufficiently Protected Credentials', 'CWE-1390'),
+                ('CWE-573', 'Improper Following of Specification by Caller', 'CWE-710'),
+                ('CWE-602', 'Client-Side Enforcement of Server-Side Security', 'CWE-693'),
+                ('CWE-610', 'Externally Controlled Reference to a Resource in Another Sphere', 'CWE-664'),
+                ('CWE-636', 'Not Failing Securely (''Failing Open'')', 'CWE-657'),
+                ('CWE-637', 'Unnecessary Complexity in Protection Mechanism (Not Using ''Economy of Mechanism'')', 'CWE-657'),
+                ('CWE-638', 'Not Using Complete Mediation', 'CWE-657'),
+                ('CWE-642', 'External Control of Critical State Data', 'CWE-668'),
+                ('CWE-653', 'Improper Isolation or Compartmentalization', 'CWE-657'),
+                ('CWE-655', 'Insufficient Psychological Acceptability', 'CWE-657'),
+                ('CWE-656', 'Reliance on Security Through Obscurity', 'CWE-657'),
+                ('CWE-657', 'Violation of Secure Design Principles', 'CWE-710'),
+                ('CWE-662', 'Improper Synchronization', 'CWE-664'),
+                ('CWE-664', 'Improper Control of a Resource Through its Lifetime', null),
+                ('CWE-665', 'Improper Initialization', 'CWE-664'),
+                ('CWE-666', 'Operation on Resource in Wrong Phase of Lifetime', 'CWE-664'),
+                ('CWE-667', 'Improper Locking', 'CWE-662'),
+                ('CWE-668', 'Exposure of Resource to Wrong Sphere', 'CWE-664'),
+                ('CWE-669', 'Incorrect Resource Transfer Between Spheres', 'CWE-664'),
+                ('CWE-670', 'Always-Incorrect Control Flow Implementation', 'CWE-691'),
+                ('CWE-671', 'Lack of Administrator Control over Security', 'CWE-657'),
+                ('CWE-672', 'Operation on a Resource after Expiration or Release', 'CWE-666'),
+                ('CWE-673', 'External Influence of Sphere Definition', 'CWE-664'),
+                ('CWE-674', 'Uncontrolled Recursion', 'CWE-834'),
+                ('CWE-675', 'Multiple Operations on Resource in Single-Operation Context', 'CWE-573'),
+                ('CWE-682', 'Incorrect Calculation', null),
+                ('CWE-684', 'Incorrect Provision of Specified Functionality', 'CWE-710'),
+                ('CWE-691', 'Insufficient Control Flow Management', null),
+                ('CWE-693', 'Protection Mechanism Failure', null),
+                ('CWE-696', 'Incorrect Behavior Order', 'CWE-691'),
+                ('CWE-697', 'Incorrect Comparison', null),
+                ('CWE-703', 'Improper Check or Handling of Exceptional Conditions', null),
+                ('CWE-704', 'Incorrect Type Conversion or Cast', 'CWE-664'),
+                ('CWE-705', 'Incorrect Control Flow Scoping', 'CWE-691'),
+                ('CWE-706', 'Use of Incorrectly-Resolved Name or Reference', 'CWE-664'),
+                ('CWE-707', 'Improper Neutralization', null),
+                ('CWE-710', 'Improper Adherence to Coding Standards', null),
+                ('CWE-732', 'Incorrect Permission Assignment for Critical Resource', 'CWE-285'),
+                ('CWE-754', 'Improper Check for Unusual or Exceptional Conditions', 'CWE-703'),
+                ('CWE-755', 'Improper Handling of Exceptional Conditions', 'CWE-703'),
+                ('CWE-758', 'Reliance on Undefined, Unspecified, or Implementation-Defined Behavior', 'CWE-710'),
+                ('CWE-790', 'Improper Filtering of Special Elements', 'CWE-138'),
+                ('CWE-799', 'Improper Control of Interaction Frequency', 'CWE-691'),
+                ('CWE-834', 'Excessive Iteration', 'CWE-691'),
+                ('CWE-862', 'Missing Authorization', 'CWE-285'),
+                ('CWE-863', 'Incorrect Authorization', 'CWE-285'),
+                ('CWE-909', 'Missing Initialization of Resource', 'CWE-665'),
+                ('CWE-912', 'Hidden Functionality', 'CWE-684'),
+                ('CWE-913', 'Improper Control of Dynamically-Managed Code Resources', 'CWE-664'),
+                ('CWE-922', 'Insecure Storage of Sensitive Information', 'CWE-664'),
+                ('CWE-923', 'Improper Restriction of Communication Channel to Intended Endpoints', 'CWE-284'),
+                ('CWE-943', 'Improper Neutralization of Special Elements in Data Query Logic', 'CWE-74'),
+                ('CWE-1023', 'Incomplete Comparison with Missing Factors', 'CWE-697'),
+                ('CWE-1038', 'Insecure Automated Optimizations', 'CWE-435'),
+                ('CWE-1039', 'Automated Recognition Mechanism with Inadequate Detection or Handling of Adversarial Input Perturbations', 'CWE-693'),
+                ('CWE-1059', 'Insufficient Technical Documentation', 'CWE-710'),
+                ('CWE-1061', 'Insufficient Encapsulation', 'CWE-710'),
+                ('CWE-1076', 'Insufficient Adherence to Expected Conventions', 'CWE-710'),
+                ('CWE-1078', 'Inappropriate Source Code Style or Formatting', 'CWE-1076'),
+                ('CWE-1093', 'Excessively Complex Data Representation', 'CWE-710'),
+                ('CWE-1120', 'Excessive Code Complexity', 'CWE-710'),
+                ('CWE-1164', 'Irrelevant Code', 'CWE-710'),
+                ('CWE-1176', 'Inefficient CPU Computation', 'CWE-405'),
+                ('CWE-1177', 'Use of Prohibited Code', 'CWE-710'),
+                ('CWE-1229', 'Creation of Emergent Resource', 'CWE-664'),
+                ('CWE-1263', 'Improper Physical Access Control', 'CWE-284'),
+                ('CWE-1294', 'Insecure Security Identifier Mechanism', 'CWE-284'),
+                ('CWE-1357', 'Reliance on Insufficiently Trustworthy Component', 'CWE-710'),
+                ('CWE-1384', 'Improper Handling of Physical or Environmental Conditions', 'CWE-703'),
+                ('CWE-1390', 'Weak Authentication', 'CWE-287'),
+                ('CWE-1391', 'Use of Weak Credentials', 'CWE-1390'),
+                ('CWE-1395', 'Dependency on Vulnerable Third-Party Component', 'CWE-657'),
+                ('CWE-1419', 'Incorrect Initialization of Resource', 'CWE-665')
+              ) as seed (cwe_id, name, parent_id)
+              on conflict (cwe_id) do nothing;

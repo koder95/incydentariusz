@@ -1,5 +1,7 @@
 package pl.koder95.incydentariusz.incident;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.Valid;
@@ -20,6 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
@@ -53,6 +56,7 @@ public class IncidentService {
   private final JdbcClient jdbc;
   private final Clock clock;
   private final ApplicationEventPublisher events;
+  private final EntityManager entityManager;
 
   IncidentService(
       IncidentRepository incidents,
@@ -61,7 +65,9 @@ public class IncidentService {
       CategoryRepository categories,
       JdbcClient jdbc,
       Clock clock,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      EntityManager entityManager) {
+    this.entityManager = entityManager;
     this.incidents = incidents;
     this.idGenerator = idGenerator;
     this.organizations = organizations;
@@ -131,10 +137,16 @@ public class IncidentService {
    * @param actor konto zmieniające status; nie dostaje powiadomienia o własnej zmianie
    * @return zmieniony incydent
    * @throws RuleViolationException gdy przejście jest niedozwolone
+   * @throws WeaknessRequiredException gdy przejście wymaga podpiętego CWE
    */
   public Incident changeStatus(IncidentId id, IncidentStatus target, AppUser actor) {
-    Incident incident = get(id);
+    Incident incident = lock(id);
     IncidentStatus previous = incident.getStatus();
+    if (previous.canTransitionTo(target)
+        && previous.needsWeaknessBefore(target)
+        && !incidents.hasWeakness(incident.getId())) {
+      throw new WeaknessRequiredException(target);
+    }
     Instant now = clock.instant();
     incident.changeStatus(target, now);
     incident.touch(now);
@@ -185,6 +197,23 @@ public class IncidentService {
   public Incident get(IncidentId id) {
     return find(id)
         .orElseThrow(() -> new ResourceNotFoundException("Nie ma incydentu " + id.format() + "."));
+  }
+
+  /**
+   * Zwraca incydent z blokadą wiersza do końca transakcji i z aktualnym stanem z bazy. Używają jej
+   * operacje, których reguły zależą jednocześnie od statusu i podpiętych CWE.
+   *
+   * @param id identyfikator incydentu
+   * @return incydent
+   * @throws ResourceNotFoundException gdy incydent nie istnieje
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Incident lock(IncidentId id) {
+    Incident incident = get(id);
+    // Odczyt sprzed blokady mógł się zdezaktualizować, dlatego stan jest czytany ponownie.
+    entityManager.flush();
+    entityManager.refresh(incident, LockModeType.PESSIMISTIC_WRITE);
+    return incident;
   }
 
   /**

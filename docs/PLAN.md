@@ -32,6 +32,7 @@ Podjęte:
 | D2 | Przy ukrytych szczegółach powiadomienia o raporcie i osi czasu dostaje tylko zespół organizacji. | R-SUB-5 | 7.1, 7.3 |
 | D3 | Publiczny katalog CVE pokazuje tylko wpisy z opublikowanych raportów incydentów o jawnych szczegółach. | R-VULN-8 | 7.1 |
 | D4 | Token wypisu zostaje w bazie jawny; zmienione jest wymaganie. | R-SEC-4 | 7.1 |
+| D5 | Ponowne otwarcie odrzuconego incydentu wymaga CWE, tak samo jak wyjście z `PUBLISHED`. Przyjęte według rekomendacji. | R-VULN-7 | 7.2 |
 | D7 | Załączniki leżą na podpiętym wolumenie, z panelem do przeglądania i pobierania. Centrala wie tylko, że jest co najmniej jeden, i przyciskiem „Załączniki” przekierowuje do panelu informatora. | R-INC-11, R-FED-9 | 7.7, 8.3 |
 | D13 | Zadanie to checklista czynności danej roli, wspólna dla wszystkich incydentów organizacji. Może mieć kilka przypisanych osób, a odhaczanie może wyzwalać np. zmianę statusu. | R-TASK-1–4 | 7.8 |
 | D14 | Przypisane osoby mają jedną wspólną checklistę incydentu. Swoje nieodhaczone kroki widzą razem w „Moje zadania”. | R-TASK-2, R-TASK-5 | 7.8 |
@@ -44,7 +45,6 @@ Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
 | # | Pytanie | Rekomendacja | Blokuje |
 |---|---|---|---|
-| D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
 | D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
 | D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
 
@@ -61,7 +61,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Powiadomienia według D2, katalog CVE według D3 (lista, strona wpisu, podpowiedzi, liczniki).
 - **Gotowe, gdy** na pustej bazie, bez danych demo, da się przejść od rejestracji do opublikowanego incydentu (scenariusz 1).
 
-### 7.2 Etap określania słabości, R-VULN-7 (M)
+### 7.2 Etap określania słabości, R-VULN-7 (M) ✅
 - Reguła w `IncidentService.changeStatus`, blokada odpięcia ostatniego CWE w `RemediationService.unlink`. Obie operacje blokują wiersz incydentu, żeby równoległe żądania nie ominęły reguły.
 - `RemediationService` zależy już od `IncidentService`, więc sprawdzenie CWE idzie przez repozytorium, bez cyklu między serwisami.
 - Startowy zestaw ogólnych CWE w nowym changesecie, z datą importu, która nie wstrzyma pełnego importu z MITRE.

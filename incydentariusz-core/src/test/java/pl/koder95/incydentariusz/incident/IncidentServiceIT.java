@@ -33,6 +33,8 @@ import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
+import pl.koder95.incydentariusz.vulnerability.RemediationService;
+import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
 @SpringBootTest
 @Import(PostgresTestcontainersConfiguration.class)
@@ -40,6 +42,7 @@ import pl.koder95.incydentariusz.user.Role;
 class IncidentServiceIT {
 
   @Autowired IncidentService incidents;
+  @Autowired RemediationService remediation;
   @Autowired IncidentIdGenerator idGenerator;
   @Autowired OrganizationService organizations;
   @Autowired AppUserRepository users;
@@ -163,6 +166,7 @@ class IncidentServiceIT {
         .isInstanceOf(RuleViolationException.class);
 
     assertThat(incidents.changeStatus(id, IncidentStatus.PUBLISHED).getPublishedAt()).isNotNull();
+    remediation.link(id, "CWE-20", RemediationStatus.SUSPECTED, null, null, null);
     assertThat(incidents.changeStatus(id, IncidentStatus.RESOLVED).getResolvedAt()).isNotNull();
     Incident reopened = incidents.changeStatus(id, IncidentStatus.INVESTIGATING);
     assertThat(reopened.getResolvedAt()).isNull();

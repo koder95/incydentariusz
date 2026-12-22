@@ -76,6 +76,25 @@ public enum IncidentStatus {
   }
 
   /**
+   * Czy przejście do wskazanego statusu wymaga określonej słabości, czyli podpiętego CWE
+   * (R-VULN-7). Dotyczy wejścia do analizy z publikacji i ponownego otwarcia odrzuconego incydentu.
+   *
+   * @param target status docelowy
+   * @return {@code true}, gdy bez CWE przejście ma być odrzucone
+   */
+  public boolean needsWeaknessBefore(IncidentStatus target) {
+    return (this == PUBLISHED || this == REJECTED) && target != REJECTED;
+  }
+
+  /**
+   * Czy incydent jest już po etapie określania słabości i musi mieć co najmniej jedno CWE
+   * (R-VULN-7).
+   */
+  public boolean keepsWeakness() {
+    return this == INVESTIGATING || this == MITIGATED || this == RESOLVED;
+  }
+
+  /**
    * Czy można przejść z bieżącego statusu do wskazanego.
    *
    * @param target status docelowy
