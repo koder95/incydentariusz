@@ -47,6 +47,7 @@
     </div>
     <div class="field"><label for="f-from" class="label">Wykryto od</label><input id="f-from" name="from" type="date" value="{{from}}" class="input"></div>
     <div class="field"><label for="f-to" class="label">Wykryto do</label><input id="f-to" name="to" type="date" value="{{to}}" class="input"></div>
+    <div class="field"><label for="f-ioc" class="label">IoC</label><input id="f-ioc" name="ioc" value="{{ioc}}" class="input mono" maxlength="1000" autocomplete="off" placeholder="np. adres IP, domena" title="Dokładna wartość wskaźnika kompromitacji, także w zapisie zly[.]example"></div>
     {{#groupOptions.size}}
     <div class="field">
       <label for="f-group" class="label">Grupa</label>
@@ -65,7 +66,7 @@
       </select>
     </div>
     {{/projectOptions.size}}
-    {{^groupOptions.size}}<p class="hint self-end sm:col-span-2">Wybierz organizację, żeby filtrować też po grupie i projekcie.</p>{{/groupOptions.size}}
+    {{^groupOptions.size}}<p class="hint self-end">Wybierz organizację, żeby filtrować też po grupie i projekcie.</p>{{/groupOptions.size}}
   </div>
 </form>
 

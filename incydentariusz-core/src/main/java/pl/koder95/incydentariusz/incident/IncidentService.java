@@ -4,6 +4,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import jakarta.validation.Valid;
 import java.time.Clock;
 import java.time.Instant;
@@ -29,6 +31,7 @@ import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.Slugs;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
+import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.project.Project;
 import pl.koder95.incydentariusz.taxonomy.Category;
@@ -57,6 +60,7 @@ public class IncidentService {
   private final Clock clock;
   private final ApplicationEventPublisher events;
   private final EntityManager entityManager;
+  private final RevisionService revisions;
 
   IncidentService(
       IncidentRepository incidents,
@@ -66,7 +70,9 @@ public class IncidentService {
       JdbcClient jdbc,
       Clock clock,
       ApplicationEventPublisher events,
-      EntityManager entityManager) {
+      EntityManager entityManager,
+      RevisionService revisions) {
+    this.revisions = revisions;
     this.entityManager = entityManager;
     this.incidents = incidents;
     this.idGenerator = idGenerator;
@@ -90,6 +96,21 @@ public class IncidentService {
    */
   public Incident create(
       String organizationSlug, String groupSlug, @Valid IncidentDetails details, AppUser author) {
+    return create(organizationSlug, groupSlug, details, false, author);
+  }
+
+  /**
+   * Tworzy szkic jak {@link #create(String, String, IncidentDetails, AppUser)}, od razu z wybraną
+   * widocznością szczegółów.
+   *
+   * @param detailsHidden czy ukryć szczegóły przed osobami spoza organizacji
+   */
+  public Incident create(
+      String organizationSlug,
+      String groupSlug,
+      @Valid IncidentDetails details,
+      boolean detailsHidden,
+      AppUser author) {
     IncidentGroup group = organizations.getGroup(organizationSlug, groupSlug);
     if (group.isArchived()) {
       throw new RuleViolationException(
@@ -99,8 +120,11 @@ public class IncidentService {
     Instant now = clock.instant();
     IncidentId id = idGenerator.next(group, Year.now(clock).getValue());
     Incident incident = new Incident(id, group, author, now);
-    incident.applyDetails(details, project(group, details), categories(details));
-    return incidents.save(incident);
+    apply(incident, details);
+    incident.hideDetails(detailsHidden);
+    incidents.save(incident);
+    revisions.created(incident, author);
+    return incident;
   }
 
   /**
@@ -108,12 +132,18 @@ public class IncidentService {
    *
    * @param id identyfikator incydentu
    * @param details nowa treść
-   * @return zmieniony incydent
+   * @param detailsHidden czy szczegóły mają być ukryte; zapisuje się razem z treścią, więc nowa
+   *     treść ani przez chwilę nie jest publiczna
+   * @param actor osoba zapisująca zmianę
+   * @return zmieniony incydent; zapis bez zmian nie tworzy rewizji ani nie przesuwa daty
+   *     aktualizacji
    */
-  public Incident update(IncidentId id, @Valid IncidentDetails details) {
-    Incident incident = get(id);
-    incident.applyDetails(details, project(incident.getGroup(), details), categories(details));
-    incident.touch(clock.instant());
+  public Incident update(
+      IncidentId id, @Valid IncidentDetails details, boolean detailsHidden, AppUser actor) {
+    Incident incident = lock(id);
+    apply(incident, details);
+    incident.hideDetails(detailsHidden);
+    recordChange(incident, actor);
     return incident;
   }
 
@@ -149,7 +179,7 @@ public class IncidentService {
     }
     Instant now = clock.instant();
     incident.changeStatus(target, now);
-    incident.touch(now);
+    recordChange(incident, actor);
     events.publishEvent(
         new IncidentStatusChanged(
             incident.getId(), previous, target, actor == null ? null : actor.getId()));
@@ -164,11 +194,9 @@ public class IncidentService {
    * @return zmieniony incydent
    */
   public Incident hideDetails(IncidentId id, boolean hidden) {
-    Incident incident = get(id);
-    if (incident.isDetailsHidden() != hidden) {
-      incident.hideDetails(hidden);
-      incident.touch(clock.instant());
-    }
+    Incident incident = lock(id);
+    incident.hideDetails(hidden);
+    recordChange(incident, null);
     return incident;
   }
 
@@ -243,6 +271,13 @@ public class IncidentService {
               pageable.getPageSize(),
               Sort.by(Sort.Order.desc("detectedAt"), Sort.Order.desc("id")));
     }
+    Set<String> iocs = null;
+    if (query.ioc() != null && !query.ioc().isBlank()) {
+      iocs = IocValues.candidates(query.ioc());
+      if (iocs.isEmpty()) {
+        return Page.empty(pageable);
+      }
+    }
     List<Long> textMatches = null;
     String text = query.text() == null ? null : query.text().strip();
     Optional<IncidentId> typedId = IncidentId.tryParse(text);
@@ -252,7 +287,7 @@ public class IncidentService {
         return Page.empty(pageable);
       }
     }
-    return incidents.findAll(specification(query, typedId, textMatches), pageable);
+    return incidents.findAll(specification(query, typedId, textMatches, iocs), pageable);
   }
 
   private List<Long> fullTextMatches(String text) {
@@ -274,12 +309,28 @@ public class IncidentService {
   }
 
   private static Specification<Incident> specification(
-      IncidentQuery q, Optional<IncidentId> typedId, List<Long> textMatches) {
+      IncidentQuery q, Optional<IncidentId> typedId, List<Long> textMatches, Set<String> iocs) {
     return (root, criteria, cb) -> {
       List<Predicate> where = new ArrayList<>();
       typedId.ifPresent(id -> where.add(cb.equal(root.get("publicId"), id.format())));
       if (textMatches != null) {
         where.add(root.get("id").in(textMatches));
+      }
+      if (iocs != null) {
+        Subquery<Long> withIoc = criteria.subquery(Long.class);
+        Root<IncidentIoc> ioc = withIoc.from(IncidentIoc.class);
+        withIoc.select(ioc.get("incident").get("id")).where(ioc.get("value").in(iocs));
+        where.add(root.get("id").in(withIoc));
+        // Trafienie zdradzałoby ukryte IoC, więc liczą się tylko szczegóły widoczne dla pytającego.
+        DetailsScope scope = q.detailsScope();
+        if (!scope.all()) {
+          Predicate open = cb.isFalse(root.get("detailsHidden"));
+          where.add(
+              scope.organizationIds().isEmpty()
+                  ? open
+                  : cb.or(
+                      open, root.get("ownerOrganization").get("id").in(scope.organizationIds())));
+        }
       }
       if (!q.includeDrafts()) {
         where.add(cb.notEqual(root.get("status"), IncidentStatus.DRAFT));
@@ -315,6 +366,40 @@ public class IncidentService {
       }
       return cb.and(where.toArray(Predicate[]::new));
     };
+  }
+
+  private void apply(Incident incident, IncidentDetails details) {
+    Project project = project(incident.getGroup(), details);
+    incident.applyDetails(details, project, categories(details));
+    incident.applyAffected(affected(incident, details));
+  }
+
+  /** Zapisuje rewizję i datę aktualizacji, jeśli coś się zmieniło. */
+  private void recordChange(Incident incident, AppUser actor) {
+    if (revisions.changed(incident, actor)) {
+      incident.touch(clock.instant());
+    }
+  }
+
+  /** Dodatkowe podmioty; organizacja-właściciel i główny projekt są już w samym incydencie. */
+  private List<IncidentAffected.Party> affected(Incident incident, IncidentDetails details) {
+    Organization owner = incident.getOwnerOrganization();
+    List<IncidentAffected.Party> parties = new ArrayList<>();
+    for (String reference : details.affected()) {
+      String[] slugs = reference.split("/", 2);
+      Organization organization = organizations.get(slugs[0]);
+      Project project =
+          slugs.length < 2 ? null : organizations.getProject(organization.getSlug(), slugs[1]);
+      boolean own = organization.getId().equals(owner.getId());
+      boolean main =
+          project != null
+              && incident.getProject() != null
+              && project.getId().equals(incident.getProject().getId());
+      if (!(own && project == null) && !main) {
+        parties.add(new IncidentAffected.Party(organization, project));
+      }
+    }
+    return parties;
   }
 
   private Project project(IncidentGroup group, IncidentDetails details) {

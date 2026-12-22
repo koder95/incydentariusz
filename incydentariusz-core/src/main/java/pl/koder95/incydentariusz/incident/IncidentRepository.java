@@ -17,7 +17,17 @@ import pl.koder95.incydentariusz.organization.Organization;
 public interface IncidentRepository
     extends JpaRepository<Incident, Long>, JpaSpecificationExecutor<Incident> {
 
-  @EntityGraph(attributePaths = {"ownerOrganization", "group", "project", "categories", "author"})
+  @EntityGraph(
+      attributePaths = {
+        "ownerOrganization",
+        "group",
+        "project",
+        "categories",
+        "author",
+        "affected",
+        "affected.organization",
+        "affected.project"
+      })
   Optional<Incident> findByPublicId(String publicId);
 
   @Override

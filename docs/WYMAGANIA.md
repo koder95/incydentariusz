@@ -156,13 +156,17 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-INC-7** ✅ Zapisywany jest autor incydentu (pokazywany jako „Zgłosił”).
 - **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
   - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
-  - **Ukryte są:** opis, diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła i raport naprawczy.
+  - **Ukryte są:** opis, diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła, dodatkowe podmioty, powiązane incydenty, historia zmian i raport naprawczy.
   - Ukryta treść **nie może trafić do odpowiedzi HTTP** (jest usuwana z modelu widoku w kontrolerze, nie tylko w szablonie). Dotyczy to także przyszłego API i kanału Atom (KM 7).
   - Wyszukiwarka dopasowuje ukryte incydenty tylko po tytule i podsumowaniu.
-  - Przy edycji ukrycie zapisuje się **przed** nową treścią.
+  - Przy edycji ukrycie i nowa treść zapisują się razem, w jednej transakcji.
   - Osoby spoza organizacji nie dostają informacji, że szczegóły ukryto: strona wygląda jak incydent, który ma tylko podsumowanie. Komunikat „Szczegóły ukryte publicznie” widzi tylko zespół.
-- **R-INC-9** ⬜ (KM 7) Historia zmian (`incident_revision`: kolejne rewizje ze snapshotem treści, autorem i czasem).
-- **R-INC-10** ⬜ (KM 7) Dodatkowe dotknięte organizacje i projekty (`incident_affected`).
+- **R-INC-9** ✅ **Historia zmian** (`incident_revision`: kolejne rewizje ze snapshotem treści, autorem i czasem).
+  - Rewizję tworzy utworzenie szkicu, zmiana treści, widoczności i statusu. Jeden zapis daje jedną rewizję, a zapis bez zmian żadnej. Oś czasu, IoC, źródła i CVE/CWE nie wchodzą do rewizji.
+  - Zespół widzi 10 ostatnich rewizji na stronie incydentu, a w widoku `/incidents/{id}/revisions/{n}` pełną treść z wartościami przed zmianą i po niej.
+  - Osoby spoza zespołu, które widzą szczegóły, dostają tylko listę zmian: co i kiedy, bez dawnej treści, autora i numeru. Lista pomija szkic, zmiany zapisane przy ukrytych szczegółach i samo ukrycie albo odsłonięcie (R-INC-8).
+  - Incydenty starsze niż historia mają pierwszą rewizję z treścią z chwili jej włączenia.
+- **R-INC-10** ✅ Dodatkowe dotknięte organizacje i projekty (`incident_affected`), wybierane w formularzu incydentu spośród zarejestrowanych. Należą do szczegółów (R-INC-8). Nie dają wskazanej organizacji żadnych uprawnień i nie zmieniają filtrów ani subskrypcji, które działają według organizacji-właściciela.
 - **R-INC-11** ⬜ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
   - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
@@ -200,7 +204,10 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Wartość jest sprawdzana i normalizowana według typu, także z zapisu rozbrojonego (`hxxps://zly[.]example`), więc ten sam wskaźnik ma zawsze tę samą postać. W incydencie może wystąpić raz.
   - Sekcja IoC krótko wyjaśnia, czym są wskaźniki, co oznaczają ich rodzaje i jak z nich skorzystać.
   - Wartości są pokazywane jako tekst, nigdy jako link do wskazanego adresu.
-- **R-DIAG-3** ⬜ Wyszukiwanie po IoC (`/incidents?ioc=…`) i powiązane incydenty (wspólne IoC, kategorie, podmioty) w szczegółach incydentu.
+- **R-DIAG-3** ✅ Wyszukiwanie po IoC (`/incidents?ioc=…`) i powiązane incydenty (wspólne IoC, kategorie, podmioty) w szczegółach incydentu.
+  - Szukana jest dokładna wartość po normalizacji, także z zapisu rozbrojonego. Obok każdego IoC jest odnośnik do incydentów z tym samym wskaźnikiem.
+  - Powiązanych jest najwyżej 5: najpierw wspólne IoC, potem podmioty i kategorie, z podanym powodem. Sama wspólna organizacja-właściciel nie wystarcza.
+  - Incydent o ukrytych szczegółach (R-INC-8) znajdzie się po IoC i dodatkowych podmiotach tylko temu, kto widzi jego szczegóły.
 - **R-DIAG-4** ✅ Źródła: etykieta i pełny adres `https`, np. komunikat producenta.
 - **R-DIAG-5** ✅ Oś czasu, IoC i źródła dodaje, poprawia i usuwa osoba, która może edytować incydent. Należą do szczegółów (R-INC-8). Przy ukrytych szczegółach ich zmiana nie przesuwa publicznej daty aktualizacji incydentu.
 
@@ -357,7 +364,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | ✅ oś czasu, IoC i źródła, powiązania, historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):

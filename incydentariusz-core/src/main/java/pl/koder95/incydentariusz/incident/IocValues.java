@@ -3,6 +3,7 @@ package pl.koder95.incydentariusz.incident;
 import java.net.IDN;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -65,6 +66,25 @@ public final class IocValues {
       throw new RuleViolationException("Wskaźnik może mieć najwyżej " + MAX_LENGTH + " znaków.");
     }
     return normalized;
+  }
+
+  /**
+   * Możliwe postacie szukanego wskaźnika. Szukający nie podaje rodzaju, więc wartość jest
+   * normalizowana na każdy pasujący sposób.
+   *
+   * @param raw wpisany tekst, także w zapisie rozbrojonym
+   * @return postacie kanoniczne; puste, gdy taki wskaźnik nie może istnieć
+   */
+  public static Set<String> candidates(String raw) {
+    Set<String> values = new LinkedHashSet<>();
+    for (IocType type : IocType.values()) {
+      try {
+        values.add(normalize(type, raw));
+      } catch (RuleViolationException e) {
+        // Wartość nie pasuje do tego rodzaju.
+      }
+    }
+    return values;
   }
 
   private static String refang(String value) {

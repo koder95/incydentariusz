@@ -143,6 +143,11 @@ class DemoDataInitializer implements ApplicationRunner {
     diagnosis.addIoc(id, IocType.IP, "203.0.113.45", "Serwer LDAP atakującego");
     diagnosis.addIoc(id, IocType.URL, "ldap://203.0.113.45:1389/Exploit", null);
     diagnosis.addIoc(id, IocType.DOMAIN, "aktualizacje.example", "Domena z ładunkiem");
+    // Ten sam adres w drugim incydencie pokazuje powiązane incydenty i szukanie po IoC.
+    IncidentId vpn = id("ACME", "WEB", 41);
+    if (incidents.findByPublicId(vpn.format()).isPresent()) {
+      diagnosis.addIoc(vpn, IocType.IP, "203.0.113.45", null);
+    }
     diagnosis.addReference(
         id, "Komunikat Apache o Log4j", "https://logging.apache.org/log4j/2.x/security.html");
   }

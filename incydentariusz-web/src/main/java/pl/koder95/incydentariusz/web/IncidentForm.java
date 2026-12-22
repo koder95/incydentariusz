@@ -32,6 +32,9 @@ public class IncidentForm {
 
   private List<String> categories = new ArrayList<>();
 
+  /** Dodatkowe podmioty: {@code organizacja} albo {@code organizacja/projekt} (slugi). */
+  private List<String> affected = new ArrayList<>();
+
   /** Szczegóły widoczne tylko dla członków organizacji. */
   private boolean hideDetails;
 
@@ -143,6 +146,14 @@ public class IncidentForm {
 
   public void setCategories(List<String> categories) {
     this.categories = categories == null ? new ArrayList<>() : categories;
+  }
+
+  public List<String> getAffected() {
+    return affected;
+  }
+
+  public void setAffected(List<String> affected) {
+    this.affected = affected == null ? new ArrayList<>() : affected;
   }
 
   public boolean isHideDetails() {

@@ -15,6 +15,8 @@ import java.time.Instant;
  * @param categorySlug slug kategorii
  * @param detectedFrom wykryte nie wcześniej niż
  * @param detectedTo wykryte przed
+ * @param ioc wskaźnik kompromitacji; pasuje dokładna wartość po normalizacji
+ * @param detailsScope czyje ukryte szczegóły widzi pytający; ogranicza wyniki szukania po IoC
  * @param includeDrafts czy uwzględniać szkice (tylko dla analityków)
  */
 public record IncidentQuery(
@@ -27,6 +29,8 @@ public record IncidentQuery(
     String categorySlug,
     Instant detectedFrom,
     Instant detectedTo,
+    String ioc,
+    DetailsScope detailsScope,
     boolean includeDrafts) {
 
   /** Zapytanie bez filtrów: wszystkie incydenty widoczne publicznie. */
@@ -49,6 +53,8 @@ public record IncidentQuery(
     private String categorySlug;
     private Instant detectedFrom;
     private Instant detectedTo;
+    private String ioc;
+    private DetailsScope detailsScope = DetailsScope.PUBLIC;
     private boolean includeDrafts;
 
     private Builder() {}
@@ -94,6 +100,16 @@ public record IncidentQuery(
       return this;
     }
 
+    /**
+     * Szuka po wskaźniku kompromitacji. IoC należy do szczegółów, więc incydent z ukrytymi
+     * szczegółami pasuje tylko w zakresie oglądającego.
+     */
+    public Builder ioc(String ioc, DetailsScope detailsScope) {
+      this.ioc = ioc;
+      this.detailsScope = detailsScope;
+      return this;
+    }
+
     public Builder includeDrafts(boolean includeDrafts) {
       this.includeDrafts = includeDrafts;
       return this;
@@ -110,6 +126,8 @@ public record IncidentQuery(
           categorySlug,
           detectedFrom,
           detectedTo,
+          ioc,
+          detailsScope,
           includeDrafts);
     }
   }

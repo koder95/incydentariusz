@@ -189,7 +189,8 @@ class IncidentServiceIT {
   void updateKeepsIdentityAndReplacesContent() {
     IncidentId id = incidents.create(org, "web", details("Przed"), analyst).getIncidentId();
     Incident updated =
-        incidents.update(id, details("Po zmianie", null, Set.of("rce", "injection")));
+        incidents.update(
+            id, details("Po zmianie", null, Set.of("rce", "injection")), false, analyst);
     assertThat(updated.getPublicId()).isEqualTo(id.format());
     assertThat(incidents.get(id).getTitle()).isEqualTo("Po zmianie");
     assertThat(incidents.get(id).getCategories()).extracting("slug").contains("rce", "injection");

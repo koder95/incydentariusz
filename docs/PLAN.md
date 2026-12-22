@@ -74,7 +74,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Zdarzenie nowego wpisu osi czasu → powiadomienia, według D2.
 - **Gotowe, gdy** test potwierdza brak tych danych w odpowiedzi HTTP przy ukrytych szczegółach.
 
-### 7.4 Historia zmian i powiązania, R-INC-9, R-INC-10, R-DIAG-3 (L)
+### 7.4 Historia zmian i powiązania, R-INC-9, R-INC-10, R-DIAG-3 (L) ✅
 - `incident_revision` ze snapshotem. Zapis formularza (ukrycie i treść) staje się jedną operacją, więc jeden zapis daje jedną rewizję.
 - `incident_affected`, wyszukiwanie `?ioc=` i powiązane incydenty.
 - Szablon pokazuje dziś „Powiązane incydenty” i „Historię zmian” także przy ukrytych szczegółach. Obie sekcje muszą znikać, a wspólne IoC liczą się tylko z incydentów o szczegółach widocznych dla oglądającego.

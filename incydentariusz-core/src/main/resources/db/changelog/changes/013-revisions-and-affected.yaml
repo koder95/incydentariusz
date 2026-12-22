@@ -1,0 +1,102 @@
+# Kamień milowy 7: historia zmian (R-INC-9), dodatkowe podmioty (R-INC-10), wyszukiwanie po IoC (R-DIAG-3).
+databaseChangeLog:
+  - changeSet:
+      id: 013-incident-affected
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident_affected
+            remarks: Dodatkowe organizacje i projekty dotknięte incydentem; bez projektu chodzi o całą organizację.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_incident_affected } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_affected_incident, references: incident(id), deleteCascade: true }
+              - column:
+                  name: organization_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_affected_organization, references: organization(id) }
+              - column:
+                  name: project_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_incident_affected_project, references: project(id) }
+        - sql:
+            sql: >-
+              alter table incident_affected add constraint uq_incident_affected
+              unique nulls not distinct (incident_id, organization_id, project_id);
+              create index ix_incident_affected_organization on incident_affected (organization_id);
+              create index ix_incident_affected_project on incident_affected (project_id);
+
+  - changeSet:
+      id: 013-incident-ioc-value-index
+      author: incydentariusz
+      changes:
+        - sql:
+            sql: create index ix_incident_ioc_value on incident_ioc using hash (value)
+
+  - changeSet:
+      id: 013-incident-revision
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident_revision
+            remarks: Historia zmian incydentu; każda rewizja ma pełną treść w JSON.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_incident_revision } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_revision_incident, references: incident(id), deleteCascade: true }
+              - column: { name: number, type: int, constraints: { nullable: false } }
+              - column: { name: kind, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: changed_fields, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: status, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: details_hidden, type: boolean, constraints: { nullable: false } }
+              - column: { name: snapshot, type: text, constraints: { nullable: false } }
+              - column:
+                  name: author_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_incident_revision_author, references: app_user(id), deleteSetNull: true }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: incident_revision
+            columnNames: incident_id, number
+            constraintName: uq_incident_revision_number
+        - sql:
+            sql: >-
+              alter table incident_revision add constraint ck_incident_revision_kind
+              check (kind in ('CREATED', 'BASELINE', 'CHANGED'))
+
+  - changeSet:
+      id: 013-incident-revision-baseline
+      author: incydentariusz
+      comment: Dotychczasowe incydenty dostają rewizję z bieżącą treścią, żeby następna zmiana miała punkt odniesienia.
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |
+              insert into incident_revision
+                (incident_id, number, kind, changed_fields, status, details_hidden, snapshot, created_at)
+              select i.id, 1, 'BASELINE', '', i.status, i.details_hidden,
+                jsonb_build_object(
+                  'title', i.title,
+                  'summary', replace(i.summary, chr(13) || chr(10), chr(10)),
+                  'description', replace(i.description_md, chr(13) || chr(10), chr(10)),
+                  'impact', replace(i.impact, chr(13) || chr(10), chr(10)),
+                  'rootCause', replace(i.root_cause, chr(13) || chr(10), chr(10)),
+                  'recommendations', replace(i.recommendations, chr(13) || chr(10), chr(10)),
+                  'severity', i.severity,
+                  'status', i.status,
+                  'project', case when p.id is null then null
+                    else jsonb_build_object('key', p.id::text, 'name', p.name) end,
+                  'categories', coalesce(
+                    (select jsonb_agg(jsonb_build_object('key', c.id::text, 'name', c.name) order by c.name)
+                     from incident_category ic join category c on c.id = ic.category_id
+                     where ic.incident_id = i.id), '[]'::jsonb),
+                  'affected', '[]'::jsonb,
+                  'detectedAt', to_char(i.detected_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:00"Z"'),
+                  'occurredAt', to_char(i.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:00"Z"'),
+                  'detailsHidden', i.details_hidden)::text,
+                now()
+              from incident i left join project p on p.id = i.project_id

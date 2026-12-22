@@ -1,0 +1,264 @@
+package pl.koder95.incydentariusz.incident;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+import static pl.koder95.incydentariusz.TestData.uniqueSlug;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Pageable;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import pl.koder95.incydentariusz.PostgresTestcontainersConfiguration;
+import pl.koder95.incydentariusz.TestData;
+import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.incident.RelatedIncidents.Related;
+import pl.koder95.incydentariusz.organization.OrganizationService;
+import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.user.AppUserRepository;
+import pl.koder95.incydentariusz.user.Role;
+
+/** Historia zmian, dodatkowe podmioty, szukanie po IoC i powiązane incydenty. */
+@SpringBootTest
+@Import(PostgresTestcontainersConfiguration.class)
+@Testcontainers(disabledWithoutDocker = true)
+class IncidentHistoryIT {
+
+  @Autowired IncidentService incidents;
+  @Autowired RevisionService revisions;
+  @Autowired RelatedIncidents related;
+  @Autowired DiagnosisService diagnosis;
+  @Autowired OrganizationService organizations;
+  @Autowired AppUserRepository users;
+
+  final Instant now = Instant.now();
+  AppUser analyst;
+  String org;
+  String other;
+
+  @BeforeEach
+  void setUp() {
+    analyst = TestData.user(users, Role.READER);
+    org = organization();
+    other = organization();
+  }
+
+  @Test
+  void everySaveMakesOneRevisionAndUnchangedSaveMakesNone() {
+    IncidentId id = create(org, details("Tytuł", "Opis\nwiersz", null, Set.of()));
+    Instant created = incidents.get(id).getUpdatedAt();
+    // Przeglądarka odsyła CRLF; to nie jest zmiana treści.
+    incidents.update(id, details("Tytuł", "Opis\r\nwiersz", null, Set.of()), false, analyst);
+    assertThat(latest(id)).hasSize(1);
+    assertThat(incidents.get(id).getUpdatedAt()).isEqualTo(created);
+
+    incidents.update(id, details("Nowy", "Inny opis", "sklep", Set.of()), true, analyst);
+    incidents.changeStatus(id, IncidentStatus.PUBLISHED, analyst);
+    assertThat(latest(id))
+        .extracting(RevisionEntry::number, RevisionEntry::kind, RevisionEntry::changed)
+        .containsExactly(
+            tuple(3, RevisionKind.CHANGED, List.of(RevisionField.STATUS)),
+            tuple(
+                2,
+                RevisionKind.CHANGED,
+                List.of(
+                    RevisionField.TITLE,
+                    RevisionField.PROJECT,
+                    RevisionField.DESCRIPTION,
+                    RevisionField.VISIBILITY)),
+            tuple(1, RevisionKind.CREATED, List.of()));
+    assertThat(latest(id)).extracting(RevisionEntry::author).containsOnly(analyst.getDisplayName());
+
+    Revision second = revisions.get(incidents.get(id), 2);
+    assertThat(second.previous().title()).isEqualTo("Tytuł");
+    assertThat(second.content().title()).isEqualTo("Nowy");
+    assertThat(second.content().project().name()).isEqualTo("Sklep");
+    assertThat(second.last()).isFalse();
+    assertThatThrownBy(() -> revisions.get(incidents.get(id), 4))
+        .isInstanceOf(ResourceNotFoundException.class);
+  }
+
+  @Test
+  void publicHistoryOmitsDraftsHiddenChangesAndVisibility() {
+    IncidentId id = create(org, details("Szkic", null, null, Set.of()));
+    incidents.update(id, details("Szkic 2", null, null, Set.of()), false, analyst);
+    incidents.changeStatus(id, IncidentStatus.PUBLISHED, analyst);
+    incidents.update(id, details("Jawna zmiana", null, null, Set.of()), false, analyst);
+    incidents.hideDetails(id, true);
+    incidents.update(id, details("Ukryta", "Tajne", null, Set.of()), true, analyst);
+    incidents.hideDetails(id, false);
+    incidents.hideDetails(id, true);
+    incidents.update(id, details("Ukryta", "Odsłonięte", null, Set.of()), false, analyst);
+
+    assertThat(revisions.latestPublic(incidents.get(id)))
+        .extracting(RevisionEntry::changed)
+        .containsExactly(
+            List.of(RevisionField.DESCRIPTION),
+            List.of(RevisionField.TITLE),
+            List.of(RevisionField.STATUS));
+    assertThat(revisions.latestPublic(incidents.get(id)))
+        .extracting(RevisionEntry::author)
+        .containsOnlyNulls();
+  }
+
+  @Test
+  void additionalPartiesAreStoredWithoutOwnerAndMainProject() {
+    IncidentId id =
+        create(
+            org,
+            details(
+                "Podmioty",
+                null,
+                "sklep",
+                Set.of(org, org + "/sklep", org + "/api", other, other + "/sklep")));
+    assertThat(incidents.get(id).getAffected())
+        .extracting(IncidentAffected::getReference)
+        .containsExactlyInAnyOrder(org + "/api", other, other + "/sklep");
+    incidents.update(
+        id, details("Podmioty", null, "sklep", Set.of(other, other + "/api")), false, analyst);
+    assertThat(incidents.get(id).getAffected())
+        .extracting(IncidentAffected::getReference)
+        .containsExactlyInAnyOrder(other, other + "/api");
+    assertThat(latest(id).getFirst().changed()).containsExactly(RevisionField.AFFECTED);
+    assertThatThrownBy(
+            () -> incidents.update(id, details("X", null, null, Set.of("nie-ma")), false, analyst))
+        .isInstanceOf(ResourceNotFoundException.class);
+    incidents.deleteDraft(id);
+    assertThat(incidents.find(id)).isEmpty();
+  }
+
+  @Test
+  void iocSearchFindsHiddenIncidentsOnlyInScope() {
+    String host = org + ".example";
+    IncidentId open = published(org, details("Jawny", null, null, Set.of()));
+    IncidentId hidden = published(org, details("Ukryty", null, null, Set.of()));
+    IncidentId draft = create(org, details("Szkic", null, null, Set.of()));
+    for (IncidentId id : List.of(open, hidden, draft)) {
+      diagnosis.addIoc(id, IocType.DOMAIN, host, null);
+    }
+    incidents.hideDetails(hidden, true);
+
+    Long own = incidents.get(open).getOwnerOrganization().getId();
+    assertThat(byIoc(org + "[.]EXAMPLE", DetailsScope.PUBLIC)).containsExactly(open.format());
+    assertThat(byIoc(host, new DetailsScope(false, Set.of(-5L)))).containsExactly(open.format());
+    assertThat(byIoc(host, new DetailsScope(false, Set.of(own))))
+        .containsExactlyInAnyOrder(open.format(), hidden.format());
+    assertThat(byIoc(host, new DetailsScope(true, Set.of())))
+        .containsExactlyInAnyOrder(open.format(), hidden.format());
+    assertThat(byIoc("inny." + host, DetailsScope.PUBLIC)).isEmpty();
+    assertThat(byIoc("x".repeat(1001), DetailsScope.PUBLIC)).isEmpty();
+  }
+
+  @Test
+  void relatedIncidentsRespectHiddenDetails() {
+    IncidentId base = published(org, details("Bazowy", null, "sklep", Set.of(other)));
+    IncidentId sameOwner = published(org, details("Ten sam właściciel", null, null, Set.of()));
+    IncidentId sameProject = published(org, details("Ten sam projekt", null, "sklep", Set.of()));
+    IncidentId party = published(other, details("Dotknięta", null, "api", Set.of()));
+    IncidentId ioc = published(organization(), details("Wspólny IoC", null, null, Set.of()));
+    IncidentId draft = create(org, details("Szkic", null, "sklep", Set.of()));
+    diagnosis.addIoc(base, IocType.FILE, org + ".exe", null);
+    diagnosis.addIoc(ioc, IocType.FILE, org + ".exe", null);
+
+    assertThat(of(base, DetailsScope.PUBLIC))
+        .extracting(Related::publicId)
+        .startsWith(ioc.format())
+        .containsExactlyInAnyOrder(ioc.format(), sameProject.format(), party.format())
+        .doesNotContain(sameOwner.format(), draft.format());
+    // Powiązanie działa też z drugiej strony, przez jawnie wskazany podmiot.
+    assertThat(of(party, DetailsScope.PUBLIC))
+        .extracting(Related::publicId)
+        .containsExactly(base.format());
+
+    incidents.hideDetails(ioc, true);
+    incidents.hideDetails(base, true);
+    Long iocOwner = incidents.get(ioc).getOwnerOrganization().getId();
+    assertThat(of(base, DetailsScope.PUBLIC))
+        .extracting(Related::publicId)
+        .doesNotContain(ioc.format());
+    assertThat(of(base, new DetailsScope(false, Set.of(iocOwner))))
+        .extracting(Related::publicId)
+        .contains(ioc.format());
+    assertThat(of(party, DetailsScope.PUBLIC)).isEmpty();
+  }
+
+  @Test
+  void sharedCategoryRelatesIncidents() {
+    IncidentId first = published(org, categorized("rce"));
+    IncidentId second = published(other, categorized("rce"));
+    assertThat(of(first, DetailsScope.PUBLIC))
+        .filteredOn(r -> r.publicId().equals(second.format()))
+        .singleElement()
+        .satisfies(r -> assertThat(r.sharedCategories()).isEqualTo(1));
+  }
+
+  private List<Related> of(IncidentId id, DetailsScope scope) {
+    return related.of(incidents.get(id), scope);
+  }
+
+  private List<String> byIoc(String ioc, DetailsScope scope) {
+    return incidents
+        .search(IncidentQuery.builder().ioc(ioc, scope).build(), Pageable.ofSize(20))
+        .map(Incident::getPublicId)
+        .getContent();
+  }
+
+  private List<RevisionEntry> latest(IncidentId id) {
+    return revisions.latest(incidents.get(id));
+  }
+
+  private IncidentId published(String organization, IncidentDetails details) {
+    IncidentId id = create(organization, details);
+    incidents.changeStatus(id, IncidentStatus.PUBLISHED, analyst);
+    return id;
+  }
+
+  private IncidentId create(String organization, IncidentDetails details) {
+    return incidents.create(organization, "web", details, analyst).getIncidentId();
+  }
+
+  private String organization() {
+    String slug = uniqueSlug();
+    organizations.create(slug, "Organizacja " + slug, analyst);
+    organizations.createGroup(slug, "web", "Aplikacje webowe", null);
+    organizations.createProject(slug, "sklep", "Sklep", null);
+    organizations.createProject(slug, "api", "API", null);
+    return slug;
+  }
+
+  private IncidentDetails categorized(String category) {
+    // Przyszła data wykrycia stawia incydent testu przed innymi o tej samej sile powiązania.
+    return new IncidentDetails(
+        "Kategoria",
+        null,
+        null,
+        Severity.LOW,
+        null,
+        now.plusSeconds(86_400),
+        null,
+        Set.of(category));
+  }
+
+  private IncidentDetails details(
+      String title, String description, String project, Set<String> affected) {
+    return new IncidentDetails(
+        title,
+        null,
+        description,
+        null,
+        null,
+        null,
+        Severity.HIGH,
+        project,
+        now,
+        null,
+        Set.of(),
+        affected);
+  }
+}

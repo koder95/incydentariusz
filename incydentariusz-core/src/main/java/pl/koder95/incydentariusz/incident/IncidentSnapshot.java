@@ -1,0 +1,109 @@
+package pl.koder95.incydentariusz.incident;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * Treść incydentu zapisana w rewizji. Nazwy podmiotów i kategorii są takie jak w chwili zapisu.
+ * Zapisywana jako JSON, więc nazw składowych nie wolno zmieniać.
+ */
+public record IncidentSnapshot(
+    String title,
+    String summary,
+    String description,
+    String impact,
+    String rootCause,
+    String recommendations,
+    Severity severity,
+    IncidentStatus status,
+    Named project,
+    List<Named> categories,
+    List<Named> affected,
+    Instant detectedAt,
+    Instant occurredAt,
+    boolean detailsHidden) {
+
+  /**
+   * Nazwany element treści.
+   *
+   * @param key stały klucz; sama zmiana nazwy nie jest zmianą incydentu
+   * @param name nazwa z chwili zapisu
+   */
+  public record Named(String key, String name) {}
+
+  static IncidentSnapshot of(Incident i) {
+    return new IncidentSnapshot(
+        i.getTitle(),
+        lines(i.getSummary()),
+        lines(i.getDescriptionMd()),
+        lines(i.getImpact()),
+        lines(i.getRootCause()),
+        lines(i.getRecommendations()),
+        i.getSeverity(),
+        i.getStatus(),
+        i.getProject() == null
+            ? null
+            : new Named(i.getProject().getId().toString(), i.getProject().getName()),
+        i.getCategories().stream()
+            .map(c -> new Named(c.getId().toString(), c.getName()))
+            .sorted(Comparator.comparing(Named::name))
+            .toList(),
+        i.getAffected().stream()
+            .map(a -> new Named(a.party().key(), a.getName()))
+            .sorted(Comparator.comparing(Named::name))
+            .toList(),
+        minutes(i.getDetectedAt()),
+        minutes(i.getOccurredAt()),
+        i.isDetailsHidden());
+  }
+
+  /** Pola różniące się od wcześniejszej treści. */
+  Set<RevisionField> changesSince(IncidentSnapshot before) {
+    Set<RevisionField> changed = EnumSet.noneOf(RevisionField.class);
+    for (RevisionField field : RevisionField.values()) {
+      Function<IncidentSnapshot, Object> value = comparable(field);
+      if (!Objects.equals(value.apply(before), value.apply(this))) {
+        changed.add(field);
+      }
+    }
+    return changed;
+  }
+
+  private static Function<IncidentSnapshot, Object> comparable(RevisionField field) {
+    return switch (field) {
+      case TITLE -> IncidentSnapshot::title;
+      case SUMMARY -> IncidentSnapshot::summary;
+      case DESCRIPTION -> IncidentSnapshot::description;
+      case IMPACT -> IncidentSnapshot::impact;
+      case ROOT_CAUSE -> IncidentSnapshot::rootCause;
+      case RECOMMENDATIONS -> IncidentSnapshot::recommendations;
+      case SEVERITY -> IncidentSnapshot::severity;
+      case STATUS -> IncidentSnapshot::status;
+      case PROJECT -> s -> s.project() == null ? null : s.project().key();
+      case CATEGORIES -> s -> keys(s.categories());
+      case AFFECTED -> s -> keys(s.affected());
+      case DETECTED_AT -> IncidentSnapshot::detectedAt;
+      case OCCURRED_AT -> IncidentSnapshot::occurredAt;
+      case VISIBILITY -> IncidentSnapshot::detailsHidden;
+    };
+  }
+
+  private static Set<String> keys(List<Named> items) {
+    return items.stream().map(Named::key).collect(java.util.stream.Collectors.toSet());
+  }
+
+  private static String lines(String text) {
+    return text == null ? null : text.replace("\r\n", "\n");
+  }
+
+  /** Dokładność formularza. Baza zaokrągla ułamki sekund, co wyglądałoby jak zmiana. */
+  private static Instant minutes(Instant instant) {
+    return instant == null ? null : instant.truncatedTo(ChronoUnit.MINUTES);
+  }
+}

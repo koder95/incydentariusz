@@ -847,6 +847,73 @@ class PagesIT {
     }
 
     @Test
+    void historyPartiesAndIocSearchDoNotRevealHiddenDetails() {
+      RequestPostProcessor self = user(ANALYST).roles("READER");
+      RequestPostProcessor visitor = user("ktos@example.test").roles();
+      Map<String, String> form =
+          Map.of(
+              "target", "acme/web",
+              "title", "Incydent z historią",
+              "description", "Dawnatresc88",
+              "severity", "HIGH",
+              "detectedAt", "2026-12-01T10:00",
+              "affected", "kdr");
+      String location =
+          post("/incidents", self, form).getMvcResult().getResponse().getRedirectedUrl();
+      String id = location.substring("/incidents/".length());
+      assertThat(mvc.get().uri(location + "/revisions/1").with(visitor)).hasStatus(404);
+      assertThat(mvc.get().uri(location + "/edit"))
+          .bodyText()
+          .contains("name=\"affected\" value=\"kdr\" checked")
+          .doesNotContain("name=\"affected\" value=\"acme\"");
+
+      Map<String, String> changed = new java.util.HashMap<>(form);
+      changed.put("description", "Nowatresc88");
+      post(location, self, changed);
+      post(location + "/status", self, Map.of("status", "PUBLISHED"));
+      post(location + "/iocs", self, Map.of("type", "DOMAIN", "value", "historia88.example"));
+
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains(
+              "Utworzono szkic",
+              "Zmieniono: opis",
+              location + "/revisions/2",
+              "/incidents?ioc&#x3D;historia88.example");
+      assertThat(mvc.get().uri(location + "/revisions/2"))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Dawnatresc88", "Nowatresc88", "/revisions/1", "/revisions/3");
+      assertThat(mvc.get().uri(location + "/revisions/99")).hasStatus(404);
+
+      String kdr = organizationService.get("kdr").getName();
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .contains("Historia zmian", "Status: Opublikowany", "<li>" + kdr + "</li>")
+          .doesNotContain("Utworzono szkic", "Zmieniono: opis", "/revisions/", "Dawnatresc88");
+      assertThat(mvc.get().uri(location + "/revisions/2").with(visitor)).hasStatus(403);
+      assertThat(mvc.get().uri("/incidents").param("ioc", "historia88[.]example").with(visitor))
+          .bodyText()
+          .contains(id);
+
+      Map<String, String> hidden = new java.util.HashMap<>(changed);
+      hidden.put("hideDetails", "true");
+      post(location, self, hidden);
+      assertThat(mvc.get().uri(location).with(visitor))
+          .hasStatusOk()
+          .bodyText()
+          .doesNotContain(
+              "Historia zmian", "Powiązane incydenty", "<li>" + kdr + "</li>", "historia88");
+      assertThat(mvc.get().uri("/incidents").param("ioc", "historia88.example").with(visitor))
+          .bodyText()
+          .doesNotContain(id);
+      assertThat(mvc.get().uri("/incidents").param("ioc", "historia88.example"))
+          .bodyText()
+          .contains(id);
+      assertThat(mvc.get().uri(location)).bodyText().contains("Ukryto szczegóły");
+    }
+
+    @Test
     void hiddenDetailsAreVisibleOnlyToTeam() {
       MvcTestResult created =
           mvc.post()

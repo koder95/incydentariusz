@@ -45,7 +45,7 @@
           <span class="chip-default w-fit shrink-0">{{type}}</span>
           <span class="mono min-w-0 break-all">{{value}}</span>
           <span class="text-xs muted sm:ml-auto">{{note}}</span>
-          {{#canEdit}}<button type="button" class="btn-light btn-sm w-fit shrink-0" data-dialog-open="{{formKey}}">Edytuj<span class="sr-only"> wskaźnik {{value}}</span></button>{{/canEdit}}
+          <span class="flex shrink-0 gap-1"><a href="{{searchUrl}}" class="btn-light btn-sm" title="Incydenty z tym samym wskaźnikiem">Szukaj<span class="sr-only"> incydentów ze wskaźnikiem {{value}}</span></a>{{#canEdit}}<button type="button" class="btn-light btn-sm" data-dialog-open="{{formKey}}">Edytuj<span class="sr-only"> wskaźnik {{value}}</span></button>{{/canEdit}}</span>
         </li>
         {{/iocs}}
       </ul>
@@ -99,18 +99,19 @@
     <section class="card" aria-labelledby="rel-h">
       <h2 id="rel-h" class="mb-3">Powiązane incydenty</h2>
       <ul class="grid gap-3">
-        {{#related}}<li><a href="/incidents/{{publicId}}" class="block text-sm hover:text-primary"><span class="id-tag block">{{publicId}}</span>{{title}}</a></li>{{/related}}
+        {{#related}}<li><a href="/incidents/{{publicId}}" class="block text-sm hover:text-primary"><span class="id-tag block">{{publicId}}</span>{{title}}</a><p class="text-xs muted">{{reason}}</p></li>{{/related}}
       </ul>
     </section>
     {{/related.size}}
 
+    {{#revisions.size}}
     <section class="card" aria-labelledby="rev-h">
       <h2 id="rev-h" class="mb-3">Historia zmian</h2>
       <ol class="grid gap-3 text-sm">
-        {{#revisions}}<li><span class="chip-default mr-1">r{{number}}</span>{{change}}<p class="text-xs muted">{{at}} · {{author}}</p></li>{{/revisions}}
+        {{#revisions}}<li>{{#url}}<a href="{{url}}" class="chip-default mr-1 hover:text-primary"><span class="sr-only">Rewizja </span>{{number}}</a>{{/url}}{{change}}<p class="text-xs muted">{{at}}{{#author}} · {{.}}{{/author}}</p></li>{{/revisions}}
       </ol>
-      {{^revisions.size}}<p class="text-sm muted">Historia zmian powstanie w kamieniu milowym 7.</p>{{/revisions.size}}
     </section>
+    {{/revisions.size}}
   </aside>
 </div>
 {{/detail}}
