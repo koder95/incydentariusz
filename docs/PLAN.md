@@ -34,6 +34,7 @@ Podjęte:
 | D4 | Token wypisu zostaje w bazie jawny; zmienione jest wymaganie. | R-SEC-4 | 7.1 |
 | D7 | Załączniki leżą na podpiętym wolumenie, z panelem do przeglądania i pobierania. Centrala wie tylko, że jest co najmniej jeden, i przyciskiem „Załączniki” przekierowuje do panelu informatora. | R-INC-11, R-FED-9 | 7.7, 8.3 |
 | D13 | Zadanie to checklista czynności danej roli, wspólna dla wszystkich incydentów organizacji. Może mieć kilka przypisanych osób, a odhaczanie może wyzwalać np. zmianę statusu. | R-TASK-1–4 | 7.8 |
+| D14 | Przypisane osoby mają jedną wspólną checklistę incydentu. Swoje nieodhaczone kroki widzą razem w „Moje zadania”. | R-TASK-2, R-TASK-5 | 7.8 |
 | D8 | Informator wysyła centrali tylko dane publiczne. Ukryte szczegóły może udostępnić z własnej woli, ale jest to odradzane i domyślnie wyłączone. | R-FED-7 | 8.3, 8.4 |
 | D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator. | R-FED-8 | 8.5 |
 | D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
@@ -45,7 +46,6 @@ Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 |---|---|---|---|
 | D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
 | D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
-| D14 | Czy przypisane osoby mają jedną wspólną checklistę incydentu, czy każda własną? | Wspólną: krok odhacza jedna osoba, więc akcja ma jednoznaczny moment. Własne checklisty wymagałyby reguły, ile osób musi skończyć. | 7.8 |
 | D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
 
 Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
@@ -99,12 +99,13 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Usunięcie szkicu usuwa też jego pliki.
 - **Gotowe, gdy** osoba spoza zespołu nie pobierze pliku ani nie dowie się o jego istnieniu, a załączniki przetrwają ponowne utworzenie kontenera.
 
-### 7.8 Zadania zespołu, R-TASK-1–4 (L)
+### 7.8 Zadania zespołu, R-TASK-1–5 (L)
 - Tabele zadań, kroków, przypisań i odhaczeń (z treścią kroku, osobą i czasem). Reguły `canManageTasks` i `canCheckTask` w `AccessPolicy`.
 - Zakładka „Zadania” w panelu organizacji i sekcja checklist na stronie incydentu, obie poza publicznym `/orgs/**` i publicznym modelem incydentu.
 - Akcje wywołują istniejące `IncidentService.changeStatus` i `RemediationService.publish`, bez osobnej ścieżki zmiany statusu. Odhaczenie i akcja to jedna transakcja z blokadą incydentu, więc równoczesne kliknięcia nie wykonają akcji dwa razy.
+- Widok `/account/tasks` ze stronicowaniem, jednym zapytaniem ograniczonym do przypisań i bieżących ról osoby. Odhaczanie używa tej samej operacji co strona incydentu.
 - Zmiana składu zespołu w `MembershipService` usuwa nieważne przypisania.
-- **Gotowe, gdy** przechodzi scenariusz 8, a testy potwierdzają, że spóźnione lub ponowne odhaczenie nie otwiera zakończonego incydentu.
+- **Gotowe, gdy** przechodzi scenariusz 8, a testy potwierdzają, że spóźnione lub ponowne odhaczenie nie otwiera zakończonego incydentu, a „Moje zadania” nie pokazują cudzych przypisań ani incydentów organizacji, z której osobę usunięto.
 
 **Kolejność:** 7.1 → 7.2 → 7.3 → 7.4 → 7.6. PR 7.5 wymaga 7.1 (katalog CVE), a 7.7 nie zależy od innych, więc oba mogą iść równolegle z resztą. PR 7.8 wymaga reguły CWE z 7.2.
 

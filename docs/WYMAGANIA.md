@@ -187,6 +187,11 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Akcja wykonuje się w incydencie najwyżej raz; ponowne odhaczenie jej nie powtarza.
   - Akcja nigdy nie cofa incydentu do wcześniejszego etapu ani nie otwiera zakończonego. Gdy incydent jest już w docelowym statusie lub dalej, krok się odhacza bez zmiany statusu.
 - **R-TASK-4** ⬜ (KM 7) Zadania, przypisania i checklisty widzi tylko zespół organizacji i administrator. Nie trafiają na strony publiczne, do API, kanału Atom, powiadomień osób spoza zespołu ani do centrali (KM 8).
+- **R-TASK-5** ⬜ (KM 7) **Widok „Moje zadania”** (`/account/tasks`) pokazuje zalogowanej osobie nieodhaczone kroki zadań, do których jest przypisana, we wszystkich jej organizacjach.
+  - Obejmuje incydenty niezakończone, także szkice. Kroki są pogrupowane według incydentu, a incydenty ułożone od najwyższej ważności, potem od najdawniej wykrytych.
+  - Krok można odhaczyć od razu w tym widoku, na zasadach z R-TASK-2 i R-TASK-3. Nazwa incydentu prowadzi do jego strony.
+  - Krok odhaczony przez inną przypisaną osobę znika z widoku, bo checklista jest wspólna.
+  - Można filtrować po organizacji i zadaniu. Odnośnik w menu konta widzą osoby, które mają przypisane zadanie.
 
 ## 8. Diagnoza (KM 7)
 
@@ -363,6 +368,5 @@ Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` trac
 4. (KM 5) Subskrybent organizacji dostaje powiadomienie w aplikacji i e-mail po publikacji incydentu jej projektu.
 5. (KM 6) CVE z NVD z podpowiedzianym CWE → `REMEDIATED` z wersją → incydent `RESOLVED` → publikacja raportu. Przy wpisie `SUSPECTED` publikacja jest odrzucana.
 6. (KM 7) Analityk próbuje przenieść opublikowany incydent do „W analizie” bez CWE i dostaje odmowę. Po podpięciu ogólnego CWE-20 przejście się udaje. Zależność projektu z podpiętym CVE widzi analityk organizacji, a gość i członek innej organizacji nie znajdą jej ani na stronach, ani w katalogu `/cve`.
-7. (KM 8) Incydent
- organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Szczegóły ukryte u informatora nie docierają do centrali. Incydent tej organizacji zgłoszony w centrali dostaje numer od informatora. Instancja z obcym kluczem centrali jest odrzucana.
-8. (KM 7) Zarządca tworzy zadanie „Analiza” z krokiem zmieniającym status na „W analizie” i przypisuje dwie osoby z rolą analityka. Jedna odhacza krok bez podpiętego CWE i dostaje odmowę, a po podpięciu CWE status się zmienia. Druga widzi krok jako odhaczony. Analityk bez przypisania nie może go odhaczyć, a gość nie widzi checklisty.
+7. (KM 8) Incydent organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Szczegóły ukryte u informatora nie docierają do centrali. Incydent tej organizacji zgłoszony w centrali dostaje numer od informatora. Instancja z obcym kluczem centrali jest odrzucana.
+8. (KM 7) Zarządca tworzy zadanie „Analiza” z krokiem zmieniającym status na „W analizie” i przypisuje dwie osoby z rolą analityka. Jedna odhacza krok bez podpiętego CWE i dostaje odmowę, a po podpięciu CWE status się zmienia. Druga widzi krok jako odhaczony, a w jej widoku „Moje zadania” już go nie ma. Analityk bez przypisania nie może go odhaczyć, a gość nie widzi checklisty.
