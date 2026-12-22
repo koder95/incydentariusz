@@ -32,6 +32,7 @@ Podjęte:
 | D2 | Przy ukrytych szczegółach powiadomienia o raporcie i osi czasu dostaje tylko zespół organizacji. | R-SUB-5 | 7.1, 7.3 |
 | D3 | Publiczny katalog CVE pokazuje tylko wpisy z opublikowanych raportów incydentów o jawnych szczegółach. | R-VULN-8 | 7.1 |
 | D4 | Token wypisu zostaje w bazie jawny; zmienione jest wymaganie. | R-SEC-4 | 7.1 |
+| D7 | Załączniki leżą na podpiętym wolumenie, z panelem do przeglądania i pobierania. Centrala nie przechowuje plików, tylko przekierowuje do panelu informatora. | R-INC-11, R-FED-9 | 7.7, 8.3 |
 | D8 | Informator wysyła centrali tylko dane publiczne. Ukryte szczegóły może udostępnić z własnej woli, ale jest to odradzane i domyślnie wyłączone. | R-FED-7 | 8.3, 8.4 |
 | D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator. | R-FED-8 | 8.5 |
 | D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
@@ -43,7 +44,6 @@ Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 |---|---|---|---|
 | D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
 | D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
-| D7 | Gdzie trzymać załączniki, jakie formaty i limit? | W PostgreSQL, więc kopia bazy obejmuje wszystko. PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Tylko dla zespołu, bez synchronizacji. | 7.7 |
 | D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
 
 Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
@@ -89,11 +89,15 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Osobne typy odpowiedzi budowane z danych po usunięciu ukrytej treści.
 - **Gotowe, gdy** szkic daje 404, a ukryte pola nie występują w JSON ani w Atomie.
 
-### 7.7 Załączniki, R-INC-1 (M)
-- Typ pliku sprawdzany po zawartości, pobieranie zawsze jako `attachment` z `nosniff`, dostęp przez `AccessPolicy`.
-- **Gotowe, gdy** osoba spoza zespołu nie pobierze pliku ani nie dowie się o jego istnieniu.
+### 7.7 Załączniki, R-INC-11 (L)
+- Katalog na wolumenie ze zmiennej `INCYDENTARIUSZ_ATTACHMENTS_DIR`, wolumen w `compose.yaml` i prawa zapisu dla użytkownika `app` w obrazie. Brak możliwości zapisu zatrzymuje start z czytelnym komunikatem.
+- Nazwa na dysku jest losowa i nie pochodzi od użytkownika. Plik bez wpisu w bazie (przerwany zapis) usuwa zadanie cykliczne.
+- Panel załączników organizacji (`/orgs/{slug}/attachments`): lista z wyszukiwaniem i pobieranie. Adres musi być chroniony **przed** publicznym `/orgs/**`.
+- Pobieranie zawsze jako `attachment` z `nosniff`; dostęp przez `AccessPolicy`.
+- Usunięcie szkicu usuwa też jego pliki.
+- **Gotowe, gdy** osoba spoza zespołu nie pobierze pliku ani nie dowie się o jego istnieniu, a załączniki przetrwają ponowne utworzenie kontenera.
 
-**Kolejność:** 7.1 → 7.2 → 7.3 → 7.4 → 7.6. PR 7.5 wymaga 7.1 (katalog CVE), a 7.7 tylko decyzji D7, więc oba mogą iść równolegle z resztą.
+**Kolejność:** 7.1 → 7.2 → 7.3 → 7.4 → 7.6. PR 7.5 wymaga 7.1 (katalog CVE), a 7.7 nie zależy od innych, więc oba mogą iść równolegle z resztą.
 
 ## 4. Kamień milowy 8
 
@@ -113,7 +117,8 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 ### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7 (L)
 - Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
 - Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
-- Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności i załączniki nie wychodzą z instancji.
+- Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności i pliki załączników nie wychodzą z instancji.
+- Opcjonalna lista załączników (R-FED-9): centrala zapisuje dane bez pliku i sama składa adres przekierowania z adresu instancji w rejestrze, żeby wysłane dane nie mogły skierować nikogo na obcą stronę.
 - Treść do wysłania powstaje z tych samych danych publicznych co API z 7.6. Udostępnianie ukrytych szczegółów to osobne ustawienie, domyślnie wyłączone, z ostrzeżeniem w panelu.
 - Cykliczna synchronizacja także przy pustej kolejce, żeby informator dowiedział się o czekających żądaniach (8.5).
 - Ukrycie szczegółów po wysłaniu usuwa je w centrali, także z historii zmian.
@@ -148,7 +153,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 2. Przegląd bezpieczeństwa: ukryte szczegóły i zależności we wszystkich kanałach, federacja, załączniki.
 3. Sprawdzenie widoków na 375, 768 i 1280 px w obu motywach.
 4. Migracja z bazy po KM 6 z danymi, nie tylko z pustej.
-5. Instrukcja wdrożenia: HTTPS, kopia i odtworzenie bazy, klucze centrali. Potem wersja 1.0.0.
+5. Instrukcja wdrożenia: HTTPS, kopia i odtworzenie bazy razem z wolumenem załączników, klucze centrali. Potem wersja 1.0.0.
 
 ## 6. Zasady dla każdego PR
 

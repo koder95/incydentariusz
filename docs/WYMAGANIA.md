@@ -126,7 +126,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - projekt;
   - chwila wykrycia (wymagana) i wystąpienia (nie później niż wykrycie);
   - kategorie;
-  - załączniki (dostępne jedynie dla organizacji, formaty dokumentów);
+  - załączniki (R-INC-11);
   - autor.
 - **R-INC-2** ✅ Ważność: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFORMATIONAL`.
 - **R-INC-3** ✅ Statusy i dozwolone przejścia:
@@ -159,6 +159,11 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Osoby spoza organizacji nie dostają informacji, że szczegóły ukryto: strona wygląda jak incydent, który ma tylko podsumowanie. Komunikat „Szczegóły ukryte publicznie” widzi tylko zespół.
 - **R-INC-9** ⬜ (KM 7) Historia zmian (`incident_revision`: kolejne rewizje ze snapshotem treści, autorem i czasem).
 - **R-INC-10** ⬜ (KM 7) Dodatkowe dotknięte organizacje i projekty (`incident_affected`).
+- **R-INC-11** ⬜ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
+  - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
+  - Zespół przegląda i pobiera załączniki w panelu organizacji oraz na stronie incydentu.
+  - Formaty dokumentów: PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Typ jest sprawdzany po zawartości.
+  - Osoby spoza zespołu nie dowiadują się, że załączniki istnieją.
 
 ## 8. Diagnoza (KM 7)
 
@@ -263,6 +268,10 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   3. informator pobiera je z osobnego punktu końcowego, tworzy incydent, nadaje identyfikator (R-ID-3) i odsyła go centrali albo odmawia z podaniem przyczyny.
 
   Osoba zgłaszająca widzi w centrali stan żądania, a po przyjęciu numer. Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
+- **R-FED-9** ⬜ **Pliki załączników nigdy nie trafiają do centrali.**
+  - Informator może udostępnić centrali informację o załącznikach (nazwa, typ, rozmiar). Domyślnie tego nie robi.
+  - Centrala pokazuje je tylko zespołowi organizacji, a kliknięcie przekierowuje przeglądarkę do panelu informatora. Dostęp do pliku sprawdza informator, według własnych kont i uprawnień.
+  - Przekierowanie prowadzi wyłącznie pod adres instancji zapisany w rejestrze informatorów. Gdy instancja jest lokalna, odnośnik działa tylko w jej sieci.
 
 ## 12. Interfejs
 
