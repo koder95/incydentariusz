@@ -18,6 +18,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param demoData czy przy pustej bazie założyć dane demonstracyjne (tylko do lokalnego rozwoju)
  * @param baseUrl publiczny adres instancji, z którego powstają linki w e-mailach
  * @param mailFrom nadawca e-maili wysyłanych przez serwis
+ * @param mode tryb pracy: centrala albo informator
  */
 @ConfigurationProperties("incydentariusz")
 public record IncydentariuszProperties(
@@ -27,13 +28,20 @@ public record IncydentariuszProperties(
     @DefaultValue("Europe/Warsaw") ZoneId timeZone,
     boolean demoData,
     @DefaultValue("http://localhost:8080") String baseUrl,
-    @DefaultValue("Incydentariusz <no-reply@incydentariusz.local>") String mailFrom) {
+    @DefaultValue("Incydentariusz <no-reply@incydentariusz.local>") String mailFrom,
+    @DefaultValue("INFORMANT") InstanceMode mode) {
+
+  /** Czy ta instancja jest centralą. */
+  public boolean isCentral() {
+    return mode == InstanceMode.CENTRAL;
+  }
 
   public IncydentariuszProperties {
     reservedSlugs =
         reservedSlugs == null
             ? List.of()
             : reservedSlugs.stream().map(Slugs::normalize).filter(s -> s != null).toList();
+    mode = mode == null ? InstanceMode.INFORMANT : mode;
     timeZone = timeZone == null ? ZoneId.of("Europe/Warsaw") : timeZone;
     baseUrl = baseUrl == null || baseUrl.isBlank() ? "http://localhost:8080" : baseUrl.strip();
     baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;

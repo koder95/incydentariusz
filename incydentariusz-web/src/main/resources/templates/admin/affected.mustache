@@ -1,0 +1,27 @@
+{{! Powiązania incydentów z obcymi organizacjami (R-INC-12); tylko w centrali. }}
+{{> layout/header}}
+<div class="mb-6"><h1>Administracja</h1><p class="mt-1 muted">Powiązania incydentów z organizacjami, które nie są ich właścicielami.</p></div>
+{{> partials/tabs}}
+<p class="mb-3 text-sm muted">Potwierdzonego powiązania organizacja nie może odrzucić. Ukryte widzi tylko zespół incydentu, zarządcy wskazanej organizacji i administracja. Zerwanie usuwa powiązanie.</p>
+<ul class="grid grid-cols-1 gap-3">
+  {{#links}}
+  <li class="card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+    <div class="min-w-0">
+      <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary">{{title}}</a>
+      <p class="id-tag mt-1">{{publicId}}</p>
+      <p class="mt-1 text-sm muted">Zgłasza: {{owner}} · Wskazano: {{subject}}</p>
+      <p class="mt-2 flex flex-wrap gap-1"><span class="chip-default">{{status}}</span>{{#hidden}}<span class="chip-default">Ukryte</span>{{/hidden}}{{#hideRequested}}<span class="chip-warning">Wniosek o ukrycie</span>{{/hideRequested}}</p>
+      {{#hideRequested}}{{#reason}}<p class="mt-2 whitespace-pre-wrap break-words text-sm">{{.}}</p>{{/reason}}{{/hideRequested}}
+    </div>
+    <div class="flex shrink-0 flex-wrap gap-2">
+      {{^confirmed}}<form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="CONFIRM"><button type="submit" class="btn-primary btn-sm">Potwierdź<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>{{/confirmed}}
+      {{^hidden}}<form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="HIDE"><button type="submit" class="btn-flat btn-sm">Ukryj<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>{{/hidden}}
+      {{#hidden}}<form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="SHOW"><button type="submit" class="btn-flat btn-sm">Pokaż<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>{{/hidden}}
+      {{#hideRequested}}<form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="DECLINE_HIDE"><button type="submit" class="btn-light btn-sm">Odmów ukrycia<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>{{/hideRequested}}
+      <form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="SEVER"><button type="submit" class="btn-light text-danger btn-sm">Zerwij<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>
+    </div>
+  </li>
+  {{/links}}
+</ul>
+{{^links.size}}<div class="card py-10 text-center text-sm muted">Brak powiązań z innymi organizacjami.</div>{{/links.size}}
+{{> layout/footer}}

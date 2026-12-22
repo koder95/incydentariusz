@@ -153,7 +153,7 @@ public class ViewMapper {
             incident,
             incident.getCategories().stream().map(Category::getName).sorted().toList(),
             incident.getAffected().stream()
-                .filter(a -> team || a.isConfirmed())
+                .filter(a -> team || a.isPublic())
                 .map(ViewMapper::affected)
                 .sorted()
                 .toList()),
@@ -306,6 +306,9 @@ public class ViewMapper {
   }
 
   private static String affected(IncidentAffected a) {
+    if (a.isHidden()) {
+      return a.getName() + " (ukryte przez centralę)";
+    }
     return switch (a.getStatus()) {
       case CONFIRMED -> a.getName();
       case PENDING -> a.getName() + " (czeka na potwierdzenie)";

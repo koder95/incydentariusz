@@ -62,6 +62,7 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
  */
 @SpringBootTest(
     properties = {
+      "incydentariusz.mode=CENTRAL",
       "incydentariusz.demo-data=true",
       "incydentariusz.main-informant-email=informator@example.test",
       "incydentariusz.admin-password=haslo-testowe-1",
@@ -911,6 +912,28 @@ class PagesIT {
       assertThat(post(action.group(), self, Map.of("confirmed", "true"))).hasStatus(403);
       assertThat(post(action.group(), manager, Map.of("confirmed", "true")))
           .hasRedirectedUrl("/orgs/wsk/affected");
+      assertThat(post(action.group(), manager, Map.of("confirmed", "false")))
+          .flash()
+          .containsKey("flashError");
+      // Wniosek o ukrycie składa zarządca wskazanej organizacji, a rozstrzyga centrala.
+      String request = action.group() + "/hide-request";
+      assertThat(post(request, self, Map.of())).hasStatus(403);
+      post(request, manager, Map.of("reason", "Powod88"));
+      RequestPostProcessor admin = user(ADMIN).roles("ADMIN");
+      String moderate = "/admin/affected/" + action.group().replaceAll(".*/", "");
+      assertThat(mvc.get().uri("/admin/affected").with(admin))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Powod88", "Wniosek o ukrycie", "Zerwij");
+      assertThat(mvc.get().uri("/admin/affected").with(manager)).hasStatus(403);
+      assertThat(post(moderate, manager, Map.of("decision", "SEVER"))).hasStatus(403);
+      post(moderate, admin, Map.of("decision", "HIDE"));
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .doesNotContain("Wskazana Spółka");
+      assertThat(mvc.get().uri(location)).bodyText().contains("(ukryte przez centralę)");
+      assertThat(post(moderate, admin, Map.of("decision", "SHOW")))
+          .hasRedirectedUrl("/admin/affected");
       assertThat(mvc.get().uri(location).with(visitor))
           .bodyText()
           .contains("Historia zmian", "Status: Opublikowany", party)

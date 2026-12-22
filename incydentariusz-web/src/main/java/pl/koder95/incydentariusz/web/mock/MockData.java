@@ -24,7 +24,6 @@ import pl.koder95.incydentariusz.web.view.Views.Category;
 import pl.koder95.incydentariusz.web.view.Views.Group;
 import pl.koder95.incydentariusz.web.view.Views.Incident;
 import pl.koder95.incydentariusz.web.view.Views.Informant;
-import pl.koder95.incydentariusz.web.view.Views.Instance;
 import pl.koder95.incydentariusz.web.view.Views.Org;
 import pl.koder95.incydentariusz.web.view.Views.Project;
 import pl.koder95.incydentariusz.web.view.Views.SeverityStat;
@@ -330,12 +329,6 @@ public class MockData {
         affected,
         vulnerabilities,
         origin);
-  }
-
-  // ---------- Instancja ----------
-
-  public Instance instance() {
-    return new Instance("CENTRAL", "Centralny rejestr", null);
   }
 
   // ---------- Incydenty ----------

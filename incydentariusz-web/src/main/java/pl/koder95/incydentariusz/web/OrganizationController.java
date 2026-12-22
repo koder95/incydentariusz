@@ -17,8 +17,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.ForbiddenException;
+import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.incident.AffectedService;
 import pl.koder95.incydentariusz.incident.AffectedStatus;
+import pl.koder95.incydentariusz.incident.HideRequest;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatistics;
@@ -280,6 +282,14 @@ class OrganizationController {
                     a.getName(),
                     a.getStatus() == AffectedStatus.PENDING,
                     a.isConfirmed(),
+                    a.isHidden(),
+                    a.getHideRequest() == HideRequest.PENDING,
+                    a.getHideRequest() == HideRequest.DECLINED,
+                    affected.isModerated()
+                        && !a.isHidden()
+                        && a.getStatus() != AffectedStatus.REJECTED
+                        && a.getHideRequest() != HideRequest.PENDING,
+                    a.isConfirmed() && !affected.isModerated(),
                     a.getDecidedAt() == null
                         ? ""
                         : views.display(a.getDecidedAt())
@@ -287,6 +297,7 @@ class OrganizationController {
                                 ? ""
                                 : " · " + a.getDecidedBy().getDisplayName())))
             .toList());
+    model.addAttribute("moderated", affected.isModerated());
     return "orgs/affected";
   }
 
@@ -298,9 +309,31 @@ class OrganizationController {
       RedirectAttributes redirect) {
     Organization organization = organizations.get(slug);
     AccessPolicy.require(access.canDecideAffected(account.get(), organization));
-    affected.decide(organization, id, confirmed, account.get());
-    redirect.addFlashAttribute(
-        "flash", confirmed ? "Potwierdzono wskazanie." : "Odrzucono wskazanie.");
+    try {
+      affected.decide(organization, id, confirmed, account.get());
+      redirect.addFlashAttribute(
+          "flash", confirmed ? "Potwierdzono wskazanie." : "Odrzucono wskazanie.");
+    } catch (RuleViolationException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/orgs/" + organization.getSlug() + "/affected";
+  }
+
+  /** Wniosek do centrali o ukrycie powiązania, także potwierdzonego. */
+  @PostMapping("/orgs/{slug}/affected/{id}/hide-request")
+  String requestHide(
+      @PathVariable String slug,
+      @PathVariable long id,
+      @RequestParam(required = false) String reason,
+      RedirectAttributes redirect) {
+    Organization organization = organizations.get(slug);
+    AccessPolicy.require(access.canDecideAffected(account.get(), organization));
+    try {
+      affected.requestHide(organization, id, reason);
+      redirect.addFlashAttribute("flash", "Wysłano wniosek o ukrycie powiązania.");
+    } catch (RuleViolationException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
     return "redirect:/orgs/" + organization.getSlug() + "/affected";
   }
 
@@ -533,6 +566,8 @@ class OrganizationController {
    * Wskazanie organizacji w cudzym incydencie.
    *
    * @param subject wskazany podmiot: organizacja albo jej projekt
+   * @param canRequestHide czy można wnioskować do centrali o ukrycie
+   * @param canWithdraw czy potwierdzenie można jeszcze wycofać (tylko poza centralą)
    * @param decision kiedy i kto zdecydował; puste, gdy decyzji nie ma
    */
   record Mention(
@@ -543,6 +578,11 @@ class OrganizationController {
       String subject,
       boolean pending,
       boolean confirmed,
+      boolean hidden,
+      boolean hideRequested,
+      boolean hideDeclined,
+      boolean canRequestHide,
+      boolean canWithdraw,
       String decision) {}
 
   /**

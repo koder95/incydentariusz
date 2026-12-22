@@ -3,6 +3,7 @@ package pl.koder95.incydentariusz.web;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
@@ -15,6 +16,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.incident.AffectedDecision;
+import pl.koder95.incydentariusz.incident.AffectedService;
+import pl.koder95.incydentariusz.incident.HideRequest;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
@@ -47,6 +52,7 @@ class AdminController {
   private final AccountService accounts;
   private final AccessPolicy access;
   private final CurrentAccount account;
+  private final AffectedService affected;
 
   AdminController(
       IncidentService incidents,
@@ -56,7 +62,9 @@ class AdminController {
       MockData data,
       AccountService accounts,
       AccessPolicy access,
-      CurrentAccount account) {
+      CurrentAccount account,
+      AffectedService affected) {
+    this.affected = affected;
     this.accounts = accounts;
     this.access = access;
     this.account = account;
@@ -83,6 +91,77 @@ class AdminController {
     tabs(model, "sync");
     return "admin/sync";
   }
+
+  /** Powiązania incydentów z obcymi organizacjami, o których rozstrzyga centrala (R-INC-12). */
+  @GetMapping("/affected")
+  String affected(Model model) {
+    AccessPolicy.require(access.canModerateAffected(account.get()));
+    model.addAttribute("pageTitle", "Powiązania");
+    model.addAttribute(
+        "links",
+        affected.forModeration().stream()
+            .map(a ->
+                new AffectedLink(
+                    a.getId(),
+                    a.getIncident().getPublicId(),
+                    a.getIncident().getTitle(),
+                    a.getIncident().getOwnerOrganization().getName(),
+                    a.getName(),
+                    switch (a.getStatus()) {
+                      case PENDING -> "Czeka na potwierdzenie";
+                      case CONFIRMED -> "Potwierdzone";
+                      case REJECTED -> "Odrzucone przez organizację";
+                    },
+                    a.isConfirmed(),
+                    a.isHidden(),
+                    a.getHideRequest() == HideRequest.PENDING,
+                    a.getHideReason() == null ? "" : a.getHideReason()))
+            .toList());
+    tabs(model, "affected");
+    return "admin/affected";
+  }
+
+  @PostMapping("/affected/{id}")
+  String moderateAffected(
+      @PathVariable long id, @RequestParam AffectedDecision decision, RedirectAttributes redirect) {
+    AccessPolicy.require(access.canModerateAffected(account.get()));
+    try {
+      affected.moderate(id, decision, account.get());
+      redirect.addFlashAttribute(
+          "flash",
+          switch (decision) {
+            case CONFIRM -> "Potwierdzono powiązanie.";
+            case HIDE -> "Ukryto powiązanie.";
+            case SHOW -> "Przywrócono widoczność powiązania.";
+            case DECLINE_HIDE -> "Odmówiono ukrycia powiązania.";
+            case SEVER -> "Zerwano powiązanie.";
+          });
+    } catch (DomainException e) {
+      if (e instanceof ResourceNotFoundException) {
+        throw e;
+      }
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/admin/affected";
+  }
+
+  /**
+   * Powiązanie do rozstrzygnięcia.
+   *
+   * @param subject wskazana organizacja albo jej projekt
+   * @param reason uzasadnienie wniosku o ukrycie; puste, gdy go nie podano
+   */
+  record AffectedLink(
+      long id,
+      String publicId,
+      String title,
+      String owner,
+      String subject,
+      String status,
+      boolean confirmed,
+      boolean hidden,
+      boolean hideRequested,
+      String reason) {}
 
   @GetMapping("/reserved-slugs")
   String reservedSlugs(Model model) {
@@ -187,13 +266,22 @@ class AdminController {
   private void tabs(Model model, String active) {
     model.addAttribute(
         "tabs",
-        List.of(
-            new Tab("Moderacja", "/admin", "moderation".equals(active), queue().size()),
-            new Tab("Synchronizacja", "/admin/sync", "sync".equals(active), null),
-            new Tab(
-                "Zastrzeżone slugi",
-                "/admin/reserved-slugs",
-                "slugs".equals(active),
-                slugs().size())));
+        Stream.of(
+                new Tab("Moderacja", "/admin", "moderation".equals(active), queue().size()),
+                affected.isModerated()
+                    ? new Tab(
+                        "Powiązania",
+                        "/admin/affected",
+                        "affected".equals(active),
+                        Math.toIntExact(affected.hideRequests()))
+                    : null,
+                new Tab("Synchronizacja", "/admin/sync", "sync".equals(active), null),
+                new Tab(
+                    "Zastrzeżone slugi",
+                    "/admin/reserved-slugs",
+                    "slugs".equals(active),
+                    slugs().size()))
+            .filter(Objects::nonNull)
+            .toList());
   }
 }

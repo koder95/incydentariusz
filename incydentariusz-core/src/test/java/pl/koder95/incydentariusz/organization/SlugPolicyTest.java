@@ -29,7 +29,7 @@ class SlugPolicyTest {
         new SlugPolicy(
             repository,
             new IncydentariuszProperties(
-                null, null, List.of("ACME", " kdr "), null, false, null, null));
+                null, null, List.of("ACME", " kdr "), null, false, null, null, null));
     serviceOwner = user(1L, true);
     alice = user(2L, false);
     bob = user(3L, false);

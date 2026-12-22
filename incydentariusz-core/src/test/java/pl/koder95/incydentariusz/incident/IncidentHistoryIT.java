@@ -18,6 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import pl.koder95.incydentariusz.PostgresTestcontainersConfiguration;
 import pl.koder95.incydentariusz.TestData;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.incident.RelatedIncidents.Related;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
@@ -25,7 +26,7 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
 
 /** Historia zmian, dodatkowe podmioty, szukanie po IoC i powiązane incydenty. */
-@SpringBootTest
+@SpringBootTest(properties = "incydentariusz.mode=CENTRAL")
 @Import(PostgresTestcontainersConfiguration.class)
 @Testcontainers(disabledWithoutDocker = true)
 class IncidentHistoryIT {
@@ -174,8 +175,11 @@ class IncidentHistoryIT {
     assertThat(statuses(id))
         .containsExactlyInAnyOrder(
             tuple(other, AffectedStatus.CONFIRMED), tuple(other + "/api", AffectedStatus.PENDING));
-    affected.decide(target, mention, false, analyst);
-    assertThat(statuses(id)).contains(tuple(other, AffectedStatus.REJECTED));
+    assertThatThrownBy(() -> affected.decide(target, mention, false, analyst))
+        .hasMessageContaining("nie można odrzucić");
+    long project = mention(id, other + "/api");
+    affected.decide(target, project, false, analyst);
+    assertThat(statuses(id)).contains(tuple(other + "/api", AffectedStatus.REJECTED));
     // Ponowne wskazanie po usunięciu znów wymaga potwierdzenia.
     incidents.update(id, details("Po zmianie", null, null, Set.of()), false, analyst);
     incidents.update(id, details("Po zmianie", null, null, Set.of(other)), false, analyst);
@@ -183,6 +187,61 @@ class IncidentHistoryIT {
     assertThat(revisions.latestPublic(incidents.get(id)))
         .extracting(RevisionEntry::changed)
         .containsExactly(List.of(RevisionField.TITLE), List.of(RevisionField.STATUS));
+  }
+
+  @Test
+  void centralHidesConfirmsAndSeversLinks() {
+    IncidentId id = published(org, details("Centrala", null, null, Set.of(other)));
+    var target = organizations.get(other);
+    long link = mention(id, other);
+    affected.decide(target, link, false, analyst);
+    assertThatThrownBy(() -> affected.requestHide(target, link, null))
+        .isInstanceOf(RuleViolationException.class);
+    // Centrala potwierdza wbrew odrzuceniu i zamyka drogę do ponownego odrzucenia.
+    affected.moderate(link, AffectedDecision.CONFIRM, analyst);
+    assertThat(isPublic(id)).isTrue();
+    assertThatThrownBy(() -> affected.decide(target, link, false, analyst))
+        .isInstanceOf(RuleViolationException.class);
+
+    affected.requestHide(target, link, " Trwa postępowanie ");
+    assertThat(isPublic(id)).as("sam wniosek nie ukrywa").isTrue();
+    assertThatThrownBy(() -> affected.requestHide(target, link, null))
+        .isInstanceOf(RuleViolationException.class);
+    assertThat(affected.forModeration().getFirst().getHideReason()).isEqualTo("Trwa postępowanie");
+    affected.moderate(link, AffectedDecision.DECLINE_HIDE, analyst);
+    assertThat(isPublic(id)).isTrue();
+    assertThatThrownBy(() -> affected.moderate(link, AffectedDecision.DECLINE_HIDE, analyst))
+        .isInstanceOf(RuleViolationException.class);
+
+    IncidentId party = published(other, details("Dotknięta", null, null, Set.of()));
+    assertThat(of(party, DetailsScope.PUBLIC)).hasSize(1);
+    affected.requestHide(target, link, null);
+    affected.moderate(link, AffectedDecision.HIDE, analyst);
+    assertThat(isPublic(id)).isFalse();
+    assertThat(of(party, DetailsScope.PUBLIC)).isEmpty();
+    // Edycja incydentu przez zespół nie odsłania powiązania.
+    incidents.update(id, details("Centrala 2", null, null, Set.of(other)), false, analyst);
+    assertThat(isPublic(id)).isFalse();
+    affected.moderate(link, AffectedDecision.SHOW, analyst);
+    assertThat(isPublic(id)).isTrue();
+
+    affected.moderate(link, AffectedDecision.SEVER, analyst);
+    assertThat(incidents.get(id).getAffected()).isEmpty();
+    assertThat(latest(id).getFirst().changed()).containsExactly(RevisionField.AFFECTED);
+    assertThatThrownBy(() -> affected.moderate(link, AffectedDecision.CONFIRM, analyst))
+        .isInstanceOf(ResourceNotFoundException.class);
+  }
+
+  private boolean isPublic(IncidentId id) {
+    return incidents.get(id).getAffected().iterator().next().isPublic();
+  }
+
+  private long mention(IncidentId id, String reference) {
+    return incidents.get(id).getAffected().stream()
+        .filter(a -> a.getReference().equals(reference))
+        .findFirst()
+        .orElseThrow()
+        .getId();
   }
 
   private List<org.assertj.core.groups.Tuple> statuses(IncidentId id) {

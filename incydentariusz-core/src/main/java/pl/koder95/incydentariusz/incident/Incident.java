@@ -165,6 +165,10 @@ public class Incident {
         .forEach(p -> affected.add(new IncidentAffected(this, p)));
   }
 
+  void removeAffected(IncidentAffected item) {
+    affected.remove(item);
+  }
+
   void changeStatus(IncidentStatus target, Instant now) {
     if (!status.canTransitionTo(target)) {
       throw new RuleViolationException(

@@ -48,6 +48,16 @@ public class IncidentAffected {
   @JoinColumn(name = "decided_by_id")
   private AppUser decidedBy;
 
+  @Column(nullable = false)
+  private boolean hidden;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "hide_request", nullable = false, length = 16)
+  private HideRequest hideRequest = HideRequest.NONE;
+
+  @Column(name = "hide_reason", length = 500)
+  private String hideReason;
+
   protected IncidentAffected() {}
 
   IncidentAffected(Incident incident, Party party) {
@@ -83,6 +93,21 @@ public class IncidentAffected {
     this.decidedAt = now;
   }
 
+  void requestHide(String reason) {
+    this.hideRequest = HideRequest.PENDING;
+    this.hideReason = reason;
+  }
+
+  void declineHide() {
+    this.hideRequest = HideRequest.DECLINED;
+  }
+
+  void hide(boolean hidden) {
+    this.hidden = hidden;
+    this.hideRequest = HideRequest.NONE;
+    this.hideReason = null;
+  }
+
   public Long getId() {
     return id;
   }
@@ -96,6 +121,24 @@ public class IncidentAffected {
   }
 
   /** Czy wskazanie wolno pokazać osobom spoza zespołu incydentu. */
+  public boolean isPublic() {
+    return isConfirmed() && !hidden;
+  }
+
+  /** Czy powiązanie ukryła centrala. */
+  public boolean isHidden() {
+    return hidden;
+  }
+
+  public HideRequest getHideRequest() {
+    return hideRequest;
+  }
+
+  /** Uzasadnienie wniosku o ukrycie albo {@code null}. */
+  public String getHideReason() {
+    return hideReason;
+  }
+
   public boolean isConfirmed() {
     return status == AffectedStatus.CONFIRMED;
   }

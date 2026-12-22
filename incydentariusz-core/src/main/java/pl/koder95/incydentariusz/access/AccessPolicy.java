@@ -79,6 +79,11 @@ public class AccessPolicy {
     return canManage(user, organization);
   }
 
+  /** Rozstrzyganie w centrali o powiązaniach incydentów z organizacjami: administrator. */
+  public boolean canModerateAffected(AppUser user) {
+    return isAdmin(user);
+  }
+
   /** Szkice widzą członkowie organizacji; opublikowane incydenty są publiczne. */
   public boolean canView(AppUser user, Incident incident) {
     return incident.getStatus() != IncidentStatus.DRAFT

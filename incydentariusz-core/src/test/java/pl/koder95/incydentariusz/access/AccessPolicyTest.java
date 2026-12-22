@@ -41,6 +41,8 @@ class AccessPolicyTest {
     assertThat(policy.canManage(manager, acme)).isTrue();
     assertThat(policy.canDecideAffected(analyst, acme)).isFalse();
     assertThat(policy.canDecideAffected(manager, acme)).isTrue();
+    assertThat(policy.canModerateAffected(manager)).isFalse();
+    assertThat(policy.canModerateAffected(admin)).isTrue();
     assertThat(policy.canChangeStatus(manager, incident(IncidentStatus.PUBLISHED, null))).isTrue();
     assertThat(policy.canReport(outsider, acme)).isFalse();
     assertThat(policy.canReport(null, acme)).isFalse();

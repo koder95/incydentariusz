@@ -96,6 +96,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Zależności projektu i ich CVE/CWE (zastrzeżone, R-DEP-3) | — | — | — | ✓ | ✓ | ✓ |
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
 | Potwierdzanie wskazań organizacji w cudzych incydentach (R-INC-10) | — | — | — | — | ✓ | ✓ |
+| Rozstrzyganie o powiązaniach w centrali (R-INC-12) | — | — | — | — | — | ✓ |
 | Podgląd zadań i checklist incydentu (R-TASK-4) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Odhaczanie checklisty (R-TASK-2) | — | — | przypisane | przypisane | przypisane | ✓ |
 | Tworzenie zadań i przypisywanie osób (R-TASK-1) | — | — | — | — | ✓ | ✓ |
@@ -170,7 +171,13 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-INC-10** ✅ Dodatkowe dotknięte organizacje i projekty (`incident_affected`), wybierane w formularzu incydentu spośród zarejestrowanych. Należą do szczegółów (R-INC-8). Nie dają wskazanej organizacji żadnych uprawnień i nie zmieniają filtrów ani subskrypcji, które działają według organizacji-właściciela.
   - **Wskazanie obcej organizacji albo jej projektu wymaga potwierdzenia** przez zarządcę tej organizacji (`/orgs/{slug}/affected`, karta „Wskazania” z liczbą oczekujących). Własne projekty nie wymagają potwierdzenia.
   - Do potwierdzenia, i po odrzuceniu, wskazanie widzi tylko zespół incydentu i zarządca wskazanej organizacji. Nie tworzy powiązań (R-DIAG-3), a publiczna historia zmian o nim nie wspomina.
-  - Zarządca widzi prośbę dopiero, gdy incydent jest opublikowany, a jego szczegóły są jawne. Decyzję może później zmienić. Ponowne wskazanie po usunięciu wymaga nowej decyzji.
+  - Zarządca widzi prośbę dopiero, gdy incydent jest opublikowany, a jego szczegóły są jawne. U informatora decyzję może później zmienić, a w centrali potwierdzenie jest ostateczne (R-INC-12). Ponowne wskazanie po usunięciu wymaga nowej decyzji.
+- **R-INC-12** ✅ **Centrala rozstrzyga o powiązaniach** incydentów z obcymi organizacjami (R-INC-10), gdy incydent jest w centrali. Robi to administrator w panelu `/admin/affected`:
+  - **potwierdza** powiązanie, także odrzucone wcześniej przez organizację;
+  - **ukrywa** je albo przywraca. Ukryte widzi tylko zespół incydentu, zarządcy wskazanej organizacji i administrator; nie tworzy też powiązań (R-DIAG-3);
+  - **zrywa** je, czyli usuwa. Zespół widzi to w historii zmian, a ponowne wskazanie wymaga nowego potwierdzenia.
+  - Potwierdzonego powiązania organizacja nie może odrzucić, niezależnie od tego, kto je potwierdził. Może natomiast wnioskować o jego ukrycie, z opcjonalnym uzasadnieniem. Sam wniosek niczego nie ukrywa, a po odmowie można złożyć nowy.
+  - U informatora panel i wnioski nie są dostępne. Przekazywanie ich między informatorem a centralą opisuje R-FED-10.
 - **R-INC-11** ⬜ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
   - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
@@ -285,7 +292,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
-- **R-FED-1** ⬜ Tryb `incydentariusz.mode`: `CENTRAL` albo `INFORMANT`.
+- **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Na razie decyduje o dostępności R-INC-12 i o nazwie trybu w stopce.
 - **R-FED-2** ⬜ Rejestracja informatora w centrali, w tej kolejności:
   1. organizacja operatora;
   2. grupa `INF` w tej organizacji;
@@ -313,6 +320,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   3. informator pobiera je z osobnego punktu końcowego, tworzy incydent, nadaje identyfikator (R-ID-3) i odsyła go centrali albo odmawia z podaniem przyczyny.
 
   Osoba zgłaszająca widzi w centrali stan żądania, a po przyjęciu numer. Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
+- **R-FED-10** ⬜ **Decyzje o powiązaniach (R-INC-12) zapadają w centrali.** Dla incydentu wysłanego do centrali informator pobiera je przy synchronizacji i stosuje u siebie: ukrycie, zerwanie i potwierdzenie. Wniosek organizacji o ukrycie wysyła do centrali. Potwierdzenia nie można wtedy wycofać także u informatora.
 - **R-FED-9** ⬜ **Centrala wie o załącznikach tylko tyle, że incydent ma co najmniej jeden.** Nie dostaje plików, ich nazw, typów, rozmiarów ani liczby.
   - Informator wysyła tę informację tylko wtedy, gdy włączy jej udostępnianie. Domyślnie jest wyłączone.
   - Centrala pokazuje wtedy zespołowi organizacji taki sam przycisk „Załączniki” jak u informatora (R-INC-11), ale przekierowujący do panelu informatora z załącznikami tego incydentu. Dostęp do pliku sprawdza informator, według własnych kont i uprawnień.
