@@ -1,0 +1,135 @@
+# Plan dokończenia projektu
+
+Plan prowadzi od stanu po KM 6 do wydania 1.0. **Co** serwis ma robić, określają [WYMAGANIA](WYMAGANIA.md); tu jest tylko kolejność prac, luki i decyzje do podjęcia. Plik można usunąć po zamknięciu KM 8.
+
+Stan na 22.12.2026 (`a92ab6c`): KM 1–6 są na `main`, a pełny zestaw testów przechodzi, także 156 integracyjnych z Dockerem. Do zrobienia zostają KM 7, KM 8 i luki opisane niżej.
+
+## 1. Luki w tym, co ma już stan ✅
+
+Porównanie wymagań z kodem pokazało rzeczy, których brakuje mimo oznaczenia ✅. Bez pierwszej z nich nie da się używać serwisu poza danymi demonstracyjnymi.
+
+| Wymaganie | Czego brakuje |
+|---|---|
+| R-ORG-1, R-ROLE-4 | Organizacji ani projektu nie da się założyć ani edytować w interfejsie. `OrganizationService.create` i `createProject` wywołuje tylko `DemoDataInitializer`. Nie ma też nadawania znacznika weryfikacji. |
+| R-ORG-2 | Formularz zastrzegania slugów to makieta (`data-mock`), choć `ReservedSlugService` jest gotowy. |
+| R-ROLE-5 | Panel pokazuje konta zablokowane, ale nie pozwala konta wyłączyć ani włączyć. |
+| R-INC-6 | Lista filtruje tylko po ważności, statusie i organizacji. Brakuje grupy, projektu, kategorii i zakresu dat (`IncidentQuery` je obsługuje) oraz przejścia na kolejne strony: widać najwyżej 50 pozycji. |
+| R-SUB-5 | Publikacja raportu naprawczego powiadamia także osoby spoza organizacji, gdy szczegóły są ukryte. Zdradza więc istnienie raportu, który R-INC-8 każe ukryć. |
+| R-VULN-1 | Przy `INCYDENTARIUSZ_CATALOG_ONLINE=false` katalog CWE jest pusty i nie da się go uzupełnić ręcznie. Po wdrożeniu R-VULN-7 taka instancja nie mogłaby rozpocząć analizy żadnego incydentu. |
+| R-SEC-4 | Token wypisu jest w bazie jawny, a wymaganie mówi o skrócie. |
+
+Publiczny katalog `/cve` pokazuje też **każde** CVE z lokalnej bazy, również podpięte tylko do szkicu. Po wdrożeniu zależności (KM 7) zdradzałby, z jakich podatnych bibliotek korzystają organizacje, czyli łamałby R-DEP-3.
+
+## 2. Decyzje właściciela projektu
+
+Jeśli nie będzie innej decyzji, prace idą według rekomendacji.
+
+| # | Pytanie | Rekomendacja | Blokuje |
+|---|---|---|---|
+| D1 | Kto może założyć organizację? | Każde konto z potwierdzonym adresem. Znacznik weryfikacji nadaje administrator. | 7.1 |
+| D2 | Kto dostaje powiadomienia o raporcie i osi czasu przy ukrytych szczegółach? | Tylko zespół organizacji. | 7.1, 7.3 |
+| D3 | Co pokazuje publiczny katalog CVE? | Tylko CVE z opublikowanych raportów incydentów o jawnych szczegółach. Analityk widzi też wpisy swojej organizacji. | 7.1 |
+| D4 | Token wypisu: skrót czy zmiana wymagania? | Zmienić R-SEC-4. Token musi trafiać do każdego e-maila, a pozwala tylko na wypis. | 7.1 |
+| D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
+| D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
+| D7 | Gdzie trzymać załączniki, jakie formaty i limit? | W PostgreSQL, więc kopia bazy obejmuje wszystko. PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Tylko dla zespołu, bez synchronizacji. | 7.7 |
+| D8 | Czy centrala wydaje ukryte szczegóły innym informatorom? | Nie. Pełna treść trafia tylko do centrali i informatora źródłowego. | 8.3, 8.4 |
+| D9 | Czy w centrali można tworzyć incydenty organizacji przypisanej do informatora? | Nie. Obie strony nadawałyby te same numery `INC-…`. | 8.2 |
+
+Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
+
+## 3. Kamień milowy 7
+
+Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) jest względny.
+
+### 7.1 Domknięcie luk (L)
+- Zakładanie i edycja organizacji i projektów, znacznik weryfikacji.
+- Panel: zastrzeganie i zwalnianie slugów, wyłączanie i włączanie kont. Nie można wyłączyć własnego konta ani właściciela serwisu.
+- Brakujące filtry i stronicowanie listy incydentów.
+- Powiadomienia według D2, katalog CVE według D3 (lista, strona wpisu, podpowiedzi, liczniki).
+- **Gotowe, gdy** na pustej bazie, bez danych demo, da się przejść od rejestracji do opublikowanego incydentu (scenariusz 1).
+
+### 7.2 Etap określania słabości, R-VULN-7 (M)
+- Reguła w `IncidentService.changeStatus`, blokada odpięcia ostatniego CWE w `RemediationService.unlink`. Obie operacje blokują wiersz incydentu, żeby równoległe żądania nie ominęły reguły.
+- `RemediationService` zależy już od `IncidentService`, więc sprawdzenie CWE idzie przez repozytorium, bez cyklu między serwisami.
+- Startowy zestaw ogólnych CWE w nowym changesecie, z datą importu, która nie wstrzyma pełnego importu z MITRE.
+- Dane demo i testy zmieniają dziś status bez CWE: trzeba je dostosować.
+- **Gotowe, gdy** przechodzi pierwsza część scenariusza 6, także bez dostępu do sieci.
+
+### 7.3 Oś czasu, IoC i źródła, R-DIAG-1, R-DIAG-2, R-SUB-2 (L)
+- Tabele `timeline_entry`, `incident_ioc`, `incident_reference` i edycja na stronie incydentu.
+- Walidacja i normalizacja IoC według typu. Wartości typu URL i domena wyświetlane jako tekst, nigdy jako link.
+- Zdarzenie nowego wpisu osi czasu → powiadomienia, według D2.
+- **Gotowe, gdy** test potwierdza brak tych danych w odpowiedzi HTTP przy ukrytych szczegółach.
+
+### 7.4 Historia zmian i powiązania, R-INC-9, R-INC-10, R-DIAG-3 (L)
+- `incident_revision` ze snapshotem. Zapis formularza (ukrycie i treść) staje się jedną operacją, więc jeden zapis daje jedną rewizję.
+- `incident_affected`, wyszukiwanie `?ioc=` i powiązane incydenty.
+- Szablon pokazuje dziś „Powiązane incydenty” i „Historię zmian” także przy ukrytych szczegółach. Obie sekcje muszą znikać, a wspólne IoC liczą się tylko z incydentów o szczegółach widocznych dla oglądającego.
+- **Gotowe, gdy** szukanie po IoC nie zwraca osobie z zewnątrz incydentu o ukrytych szczegółach.
+
+### 7.5 Zależności projektów, R-DEP-1–3 (L)
+- Tabele `project_dependency` i `dependency_vulnerability`, reguła `canManageDependencies` w `AccessPolicy`.
+- Strona `/projects/{org}/{slug}/dependencies`. W konfiguracji bezpieczeństwa jej reguła musi stać **przed** publicznym `/projects/**`.
+- Podpowiedź zależności przy podpinaniu CVE do incydentu; odświeżanie CVE z NVD obejmuje też wpisy zależności.
+- **Gotowe, gdy** przechodzi druga część scenariusza 6: gość, czytelnik, zgłaszający i członek innej organizacji nie znajdą zależności w żadnym kanale z R-DEP-3.
+
+### 7.6 Atom i API, R-UI-6 (M)
+- `/api/v1/incidents` (lista, szczegóły) i `/feeds/incidents.atom`, tylko `GET`. Dziś każdy nieznany adres wymaga logowania, więc potrzebne są osobne reguły.
+- Osobne typy odpowiedzi budowane z danych po usunięciu ukrytej treści.
+- **Gotowe, gdy** szkic daje 404, a ukryte pola nie występują w JSON ani w Atomie.
+
+### 7.7 Załączniki, R-INC-1 (M)
+- Typ pliku sprawdzany po zawartości, pobieranie zawsze jako `attachment` z `nosniff`, dostęp przez `AccessPolicy`.
+- **Gotowe, gdy** osoba spoza zespołu nie pobierze pliku ani nie dowie się o jego istnieniu.
+
+**Kolejność:** 7.1 → 7.2 → 7.3 → 7.4 → 7.6. PR 7.5 wymaga 7.1 (katalog CVE), a 7.7 tylko decyzji D7, więc oba mogą iść równolegle z resztą.
+
+## 4. Kamień milowy 8
+
+### 8.1 Tryby i klucze, R-FED-1, R-FED-5 (L)
+- `incydentariusz.mode`, domyślnie `INFORMANT`: istniejące instalacje bez kluczy muszą dalej startować.
+- Podpisy Ed25519 z JDK, bez nowej biblioteki. Klucze robocze z terminem ważności i listą unieważnień.
+- Narzędzie offline do generowania klucza głównego i podpisywania kluczy roboczych.
+- Klucza publicznego nie da się podmienić konfiguracją; klucz testowy istnieje tylko w kodzie testów.
+- **Gotowe, gdy** centrala bez ważnego klucza nie startuje, a dane z kluczem obcym, unieważnionym albo przeterminowanym są odrzucane.
+
+### 8.2 Rejestr informatorów, R-FED-2, R-FED-3, R-ORG-4 (L)
+- Kreator, przypisanie organizacji, zawieszanie, rotacja i unieważnianie tokenu.
+- Numery od `INF-0011` nadawane atomowo, pula `INF-0001`–`0010` tylko dla KDR.
+- Blokada tworzenia incydentów według D9.
+- Dane z bazy zastępują makiety informatorów.
+
+### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7 (L)
+- Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
+- Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
+- Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności i załączniki nie wychodzą z instancji.
+- **Gotowe, gdy** ponowiona rewizja nic nie zmienia, starsza daje 409, a obcy slug i szkic są odrzucane.
+
+### 8.4 Pobieranie z centrali, R-FED-4, R-FED-6 (L)
+- Podpisany kanał zmian z kursorem, zapisywanym w tej samej transakcji co dane.
+- Rekordy z centrali są tylko do odczytu. Pilnuje tego `AccessPolicy` i serwis, a nie sam brak przycisków.
+- Import omija regułę CWE z 7.2 i lokalne nadawanie numerów.
+
+### 8.5 Panel synchronizacji i test całości (M)
+- Prawdziwy stan i kolejka w `/admin/sync`, „Synchronizuj teraz”.
+- Usunięcie `MockData` i obsługi `data-mock`.
+- Test dwóch instancji z osobnymi bazami.
+- **Gotowe, gdy** przechodzi scenariusz 7.
+
+**Kolejność:** 8.1 i 8.2 równolegle, potem 8.3 → 8.4 → 8.5. PR 8.3 wymaga rewizji z 7.4.
+
+## 5. Wydanie 1.0
+
+1. Wszystkie siedem scenariuszy z sekcji 16 wymagań, przejście ręczne na obrazie Dockera w profilu `prod`.
+2. Przegląd bezpieczeństwa: ukryte szczegóły i zależności we wszystkich kanałach, federacja, załączniki.
+3. Sprawdzenie widoków na 375, 768 i 1280 px w obu motywach.
+4. Migracja z bazy po KM 6 z danymi, nie tylko z pustej.
+5. Instrukcja wdrożenia: HTTPS, kopia i odtworzenie bazy, klucze centrali. Potem wersja 1.0.0.
+
+## 6. Zasady dla każdego PR
+
+- Nowy changeset, od `011` wzwyż; numer ustala kolejność scalania.
+- Test przypadku dozwolonego i zabronionego dla każdej reguły dostępu.
+- Aktualizacja stanu w `WYMAGANIA.md`, a dla nowych zmiennych także README i `compose.yaml`.
+- `./mvnw -B verify` z działającym Dockerem, bez testów „Skipped”.
