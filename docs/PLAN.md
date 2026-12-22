@@ -32,7 +32,7 @@ Podjęte:
 | D2 | Przy ukrytych szczegółach powiadomienia o raporcie i osi czasu dostaje tylko zespół organizacji. | R-SUB-5 | 7.1, 7.3 |
 | D3 | Publiczny katalog CVE pokazuje tylko wpisy z opublikowanych raportów incydentów o jawnych szczegółach. | R-VULN-8 | 7.1 |
 | D4 | Token wypisu zostaje w bazie jawny; zmienione jest wymaganie. | R-SEC-4 | 7.1 |
-| D7 | Załączniki leżą na podpiętym wolumenie, z panelem do przeglądania i pobierania. Centrala nie przechowuje plików, tylko przekierowuje do panelu informatora. | R-INC-11, R-FED-9 | 7.7, 8.3 |
+| D7 | Załączniki leżą na podpiętym wolumenie, z panelem do przeglądania i pobierania. Centrala wie tylko, że jest co najmniej jeden, i przyciskiem „Załączniki” przekierowuje do panelu informatora. | R-INC-11, R-FED-9 | 7.7, 8.3 |
 | D8 | Informator wysyła centrali tylko dane publiczne. Ukryte szczegóły może udostępnić z własnej woli, ale jest to odradzane i domyślnie wyłączone. | R-FED-7 | 8.3, 8.4 |
 | D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator. | R-FED-8 | 8.5 |
 | D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
@@ -92,7 +92,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 ### 7.7 Załączniki, R-INC-11 (L)
 - Katalog na wolumenie ze zmiennej `INCYDENTARIUSZ_ATTACHMENTS_DIR`, wolumen w `compose.yaml` i prawa zapisu dla użytkownika `app` w obrazie. Brak możliwości zapisu zatrzymuje start z czytelnym komunikatem.
 - Nazwa na dysku jest losowa i nie pochodzi od użytkownika. Plik bez wpisu w bazie (przerwany zapis) usuwa zadanie cykliczne.
-- Panel załączników organizacji (`/orgs/{slug}/attachments`): lista z wyszukiwaniem i pobieranie. Adres musi być chroniony **przed** publicznym `/orgs/**`.
+- Panel załączników organizacji (`/orgs/{slug}/attachments`): lista z wyszukiwaniem, filtr po incydencie i pobieranie. Przycisk „Załączniki” na stronie incydentu otwiera panel z tym filtrem. Adres musi być chroniony **przed** publicznym `/orgs/**`.
 - Pobieranie zawsze jako `attachment` z `nosniff`; dostęp przez `AccessPolicy`.
 - Usunięcie szkicu usuwa też jego pliki.
 - **Gotowe, gdy** osoba spoza zespołu nie pobierze pliku ani nie dowie się o jego istnieniu, a załączniki przetrwają ponowne utworzenie kontenera.
@@ -118,7 +118,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
 - Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
 - Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności i pliki załączników nie wychodzą z instancji.
-- Opcjonalna lista załączników (R-FED-9): centrala zapisuje dane bez pliku i sama składa adres przekierowania z adresu instancji w rejestrze, żeby wysłane dane nie mogły skierować nikogo na obcą stronę.
+- Opcjonalna informacja, że incydent ma załączniki (R-FED-9): jedna wartość tak/nie, wysyłana ponownie po dodaniu pierwszego i usunięciu ostatniego. Adres panelu centrala składa sama z adresu instancji w rejestrze i identyfikatora incydentu, więc wysłane dane nie skierują nikogo na obcą stronę.
 - Treść do wysłania powstaje z tych samych danych publicznych co API z 7.6. Udostępnianie ukrytych szczegółów to osobne ustawienie, domyślnie wyłączone, z ostrzeżeniem w panelu.
 - Cykliczna synchronizacja także przy pustej kolejce, żeby informator dowiedział się o czekających żądaniach (8.5).
 - Ukrycie szczegółów po wysłaniu usuwa je w centrali, także z historii zmian.
