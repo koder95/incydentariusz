@@ -1,0 +1,32 @@
+{{! Treść jednej rewizji incydentu (R-INC-9); tylko dla zespołu. }}
+{{> layout/header}}
+{{> partials/breadcrumbs}}
+{{#revision}}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1>Rewizja {{number}}</h1>
+    <p class="mt-1 muted">{{change}} · {{at}}{{#author}} · {{.}}{{/author}}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    {{#previousUrl}}<a href="{{.}}" class="btn-light">Wcześniejsza</a>{{/previousUrl}}
+    {{#nextUrl}}<a href="{{.}}" class="btn-light">Późniejsza</a>{{/nextUrl}}
+    <a href="{{incidentUrl}}" class="btn-flat">Bieżąca treść</a>
+  </div>
+</div>
+<div class="card">
+  <p class="mb-4 text-sm muted">Treść incydentu po tej zmianie. Widzi ją tylko zespół organizacji.</p>
+  <dl class="grid gap-5">
+    {{#fields}}
+    <div>
+      <dt class="flex items-center gap-2 text-sm font-semibold">{{label}}{{#changed}}<span class="chip-default">zmieniono</span>{{/changed}}</dt>
+      {{#changed}}
+      <dd class="surface-muted mt-2 p-3 text-sm"><span class="text-xs font-semibold uppercase muted">Przed</span><div class="whitespace-pre-wrap break-words muted">{{before}}{{^before}}Brak.{{/before}}</div></dd>
+      <dd class="surface-muted mt-2 p-3 text-sm"><span class="text-xs font-semibold uppercase muted">Po</span><div class="whitespace-pre-wrap break-words">{{value}}{{^value}}Brak.{{/value}}</div></dd>
+      {{/changed}}
+      {{^changed}}<dd class="mt-1 whitespace-pre-wrap break-words text-sm">{{value}}</dd>{{/changed}}
+    </div>
+    {{/fields}}
+  </dl>
+</div>
+{{/revision}}
+{{> layout/footer}}

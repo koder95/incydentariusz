@@ -44,6 +44,11 @@ public record Chip(String label, String css) {
     };
   }
 
+  /** Status „Opublikowany” w oczach zespołu, który ma określić słabość (R-VULN-7). */
+  public static Chip identifyingWeakness() {
+    return new Chip("Określanie słabości", PRIMARY);
+  }
+
   public static Chip of(RemediationStatus status) {
     return switch (status) {
       case SUSPECTED -> new Chip(status.label(), WARNING);

@@ -60,11 +60,16 @@ public final class Views {
       int vulnerabilityCount,
       String origin) {}
 
-  public record TimelineEntry(String at, Chip type, String text, String author) {}
+  /** Wpis osi czasu; {@code text} to bezpieczny HTML, {@code formKey} wskazuje okno edycji. */
+  public record TimelineEntry(String formKey, String at, Chip type, String text, String author) {}
 
-  public record Ioc(String type, String value, String note) {}
+  /**
+   * Wskaźnik kompromitacji; wartość jest zawsze pokazywana jako tekst, nigdy jako link do
+   * wskazanego adresu. {@code searchUrl} prowadzi do incydentów z tym samym wskaźnikiem.
+   */
+  public record Ioc(String formKey, String type, String value, String note, String searchUrl) {}
 
-  public record Reference(String label, String url) {}
+  public record Reference(String formKey, String label, String url) {}
 
   /**
    * CVE albo CWE na incydencie.
@@ -106,7 +111,20 @@ public final class Views {
     }
   }
 
-  public record Revision(int number, String at, String author, String change) {}
+  /**
+   * Pozycja historii zmian.
+   *
+   * @param number oznaczenie rewizji; {@code null} dla osób spoza zespołu
+   * @param url strona z treścią rewizji; {@code null} dla osób spoza zespołu
+   */
+  public record Revision(String number, String at, String author, String change, String url) {}
+
+  /**
+   * Powiązany incydent.
+   *
+   * @param reason co jest wspólne, np. „wspólne IoC: 2, kategorie: 1”
+   */
+  public record RelatedIncident(String publicId, String title, String reason) {}
 
   public record IncidentDetail(
       Incident incident,
@@ -118,7 +136,7 @@ public final class Views {
       List<Ioc> iocs,
       List<Reference> references,
       List<VulnerabilityLink> vulnerabilities,
-      List<Incident> related,
+      List<RelatedIncident> related,
       List<Revision> revisions,
       RemediationReport remediation) {
 

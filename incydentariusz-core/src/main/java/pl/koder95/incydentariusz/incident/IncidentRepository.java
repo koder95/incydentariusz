@@ -17,12 +17,28 @@ import pl.koder95.incydentariusz.organization.Organization;
 public interface IncidentRepository
     extends JpaRepository<Incident, Long>, JpaSpecificationExecutor<Incident> {
 
-  @EntityGraph(attributePaths = {"ownerOrganization", "group", "project", "categories", "author"})
+  @EntityGraph(
+      attributePaths = {
+        "ownerOrganization",
+        "group",
+        "project",
+        "categories",
+        "author",
+        "affected",
+        "affected.organization",
+        "affected.project"
+      })
   Optional<Incident> findByPublicId(String publicId);
 
   @Override
   @EntityGraph(attributePaths = {"ownerOrganization", "group", "project", "author"})
   Page<Incident> findAll(Specification<Incident> spec, Pageable pageable);
+
+  /** Czy do incydentu podpięto co najmniej jedno CWE. */
+  @Query(
+      "select count(v) > 0 from IncidentVulnerability v"
+          + " where v.incident.id = :incidentId and v.cwe is not null")
+  boolean hasWeakness(@Param("incidentId") Long incidentId);
 
   boolean existsByOwnerOrganization(Organization organization);
 

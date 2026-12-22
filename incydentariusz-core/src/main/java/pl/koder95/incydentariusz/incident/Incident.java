@@ -1,5 +1,6 @@
 package pl.koder95.incydentariusz.incident;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
@@ -20,6 +22,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
@@ -114,6 +117,13 @@ public class Incident {
       inverseJoinColumns = @JoinColumn(name = "category_id"))
   private Set<Category> categories = new LinkedHashSet<>();
 
+  // Bez kaskady REFRESH: odświeżenie z blokadą i tak wczytuje kolekcję od nowa, a kaskada zawodzi.
+  @OneToMany(
+      mappedBy = "incident",
+      cascade = {CascadeType.PERSIST, CascadeType.REMOVE},
+      orphanRemoval = true)
+  private Set<IncidentAffected> affected = new LinkedHashSet<>();
+
   protected Incident() {}
 
   Incident(IncidentId incidentId, IncidentGroup group, AppUser author, Instant now) {
@@ -142,6 +152,21 @@ public class Incident {
     this.project = project;
     this.categories.clear();
     this.categories.addAll(categories);
+  }
+
+  /** Ustawia dodatkowe podmioty; niezmienione wiersze zostają w bazie. */
+  void applyAffected(Collection<IncidentAffected.Party> parties) {
+    Set<String> wanted =
+        parties.stream().map(IncidentAffected.Party::key).collect(Collectors.toSet());
+    affected.removeIf(a -> !wanted.contains(a.party().key()));
+    affected.forEach(a -> wanted.remove(a.party().key()));
+    parties.stream()
+        .filter(p -> wanted.remove(p.key()))
+        .forEach(p -> affected.add(new IncidentAffected(this, p)));
+  }
+
+  void removeAffected(IncidentAffected item) {
+    affected.remove(item);
   }
 
   void changeStatus(IncidentStatus target, Instant now) {
@@ -263,6 +288,11 @@ public class Incident {
 
   public long getVersion() {
     return version;
+  }
+
+  /** Podmioty dotknięte incydentem poza organizacją i projektem, których dotyczy zgłoszenie. */
+  public Set<IncidentAffected> getAffected() {
+    return Collections.unmodifiableSet(affected);
   }
 
   public Set<Category> getCategories() {

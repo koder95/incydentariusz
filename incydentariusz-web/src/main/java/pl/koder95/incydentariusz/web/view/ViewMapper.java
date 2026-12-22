@@ -1,14 +1,21 @@
 package pl.koder95.incydentariusz.web.view;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.MarkdownRenderer;
+import pl.koder95.incydentariusz.incident.Diagnosis;
+import pl.koder95.incydentariusz.incident.IncidentAffected;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.RelatedIncidents.Related;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.taxonomy.Category;
@@ -47,22 +54,26 @@ public class ViewMapper {
    * @return model wiersza listy
    */
   public Incident summary(pl.koder95.incydentariusz.incident.Incident incident) {
-    return incident(incident, List.of());
+    return incident(incident, List.of(), List.of());
   }
 
   /**
-   * Incydent z kategoriami, na stronę szczegółów.
+   * Incydent z kategoriami, bez dodatkowych podmiotów, które należą do szczegółów (R-INC-10).
    *
    * @param incident incydent pobrany razem z kategoriami
    * @return model nagłówka i szczegółów
    */
   public Incident full(pl.koder95.incydentariusz.incident.Incident incident) {
     return incident(
-        incident, incident.getCategories().stream().map(Category::getName).sorted().toList());
+        incident,
+        incident.getCategories().stream().map(Category::getName).sorted().toList(),
+        List.of());
   }
 
   private Incident incident(
-      pl.koder95.incydentariusz.incident.Incident incident, List<String> categories) {
+      pl.koder95.incydentariusz.incident.Incident incident,
+      List<String> categories,
+      List<String> alsoAffected) {
     Organization org = incident.getOwnerOrganization();
     String affected =
         incident.getProject() == null
@@ -81,18 +92,11 @@ public class ViewMapper {
         display(incident.getDetectedAt()),
         display(incident.getUpdatedAt()),
         categories,
-        List.of(affected),
+        Stream.concat(Stream.of(affected), alsoAffected.stream()).toList(),
         0,
         null);
   }
 
-  /**
-   * Strona szczegółów incydentu. Oś czasu, IoC, źródła, CVE/CWE i historia zmian dochodzą w
-   * kolejnych kamieniach milowych, więc na razie są puste.
-   *
-   * @param incident incydent z kategoriami
-   * @return model szczegółów
-   */
   /**
    * Szczegóły incydentu bez treści ukrytej przed osobami spoza organizacji: zostaje nagłówek i
    * podsumowanie, a opis, diagnoza i listy są puste. Ukryta treść w ogóle nie trafia do szablonu.
@@ -127,27 +131,66 @@ public class ViewMapper {
    * Pełne szczegóły incydentu.
    *
    * @param incident incydent z kategoriami
+   * @param diagnosis oś czasu, IoC i źródła
    * @param vulnerabilities CVE/CWE widoczne dla oglądającego (zob. {@link RemediationViews})
    * @param remediation raport naprawczy widoczny dla oglądającego
+   * @param team czy oglądający jest w zespole; tylko on widzi niepotwierdzone podmioty
+   * @param related powiązane incydenty
+   * @param revisions historia zmian widoczna dla oglądającego
    * @return model strony szczegółów
    */
   public IncidentDetail detail(
       pl.koder95.incydentariusz.incident.Incident incident,
+      Diagnosis diagnosis,
       List<Views.VulnerabilityLink> vulnerabilities,
-      RemediationReport remediation) {
+      RemediationReport remediation,
+      boolean team,
+      List<Related> related,
+      List<Views.Revision> revisions) {
     String description = incident.getDescriptionMd();
     return new IncidentDetail(
-        full(incident),
+        incident(
+            incident,
+            incident.getCategories().stream().map(Category::getName).sorted().toList(),
+            incident.getAffected().stream()
+                .filter(a -> team || a.isPublic())
+                .map(ViewMapper::affected)
+                .sorted()
+                .toList()),
         markdown.render(description == null ? incident.getSummary() : description),
         markdown.render(incident.getImpact()),
         markdown.render(incident.getRootCause()),
         markdown.render(incident.getRecommendations()),
-        List.of(),
-        List.of(),
-        List.of(),
+        diagnosis.timeline().stream()
+            .map(e ->
+                new Views.TimelineEntry(
+                    DiagnosisForms.key(DiagnosisForms.TIMELINE, e.getId()),
+                    display(e.getOccurredAt()),
+                    Chip.of(e.getType()),
+                    markdown.render(e.getTextMd()),
+                    e.getAuthor() == null ? "" : e.getAuthor().getDisplayName()))
+            .toList(),
+        diagnosis.iocs().stream()
+            .map(x ->
+                new Views.Ioc(
+                    DiagnosisForms.key(DiagnosisForms.IOCS, x.getId()),
+                    DiagnosisForms.label(x.getType()),
+                    x.getValue(),
+                    x.getNote() == null ? "" : x.getNote(),
+                    "/incidents?ioc=" + URLEncoder.encode(x.getValue(), StandardCharsets.UTF_8)))
+            .toList(),
+        diagnosis.references().stream()
+            .map(r ->
+                new Views.Reference(
+                    DiagnosisForms.key(DiagnosisForms.REFERENCES, r.getId()),
+                    r.getLabel(),
+                    r.getUrl()))
+            .toList(),
         vulnerabilities,
-        List.of(),
-        List.of(),
+        related.stream()
+            .map(r -> new Views.RelatedIncident(r.publicId(), r.title(), reason(r)))
+            .toList(),
+        revisions,
         remediation);
   }
 
@@ -260,6 +303,31 @@ public class ViewMapper {
    */
   public Instant instant(LocalDateTime local) {
     return local == null ? null : local.atZone(properties.timeZone()).toInstant();
+  }
+
+  private static String affected(IncidentAffected a) {
+    if (a.isHidden()) {
+      return a.getName() + " (ukryte przez centralę)";
+    }
+    return switch (a.getStatus()) {
+      case CONFIRMED -> a.getName();
+      case PENDING -> a.getName() + " (czeka na potwierdzenie)";
+      case REJECTED -> a.getName() + " (odrzucone przez organizację)";
+    };
+  }
+
+  private static String reason(Related r) {
+    List<String> shared = new ArrayList<>();
+    if (r.sharedIocs() > 0) {
+      shared.add("IoC: " + r.sharedIocs());
+    }
+    if (r.sharedParties() > 0) {
+      shared.add("podmioty: " + r.sharedParties());
+    }
+    if (r.sharedCategories() > 0) {
+      shared.add("kategorie: " + r.sharedCategories());
+    }
+    return "Wspólne " + String.join(", ", shared);
   }
 
   private static int count(Map<Long, Long> counts, Long id) {

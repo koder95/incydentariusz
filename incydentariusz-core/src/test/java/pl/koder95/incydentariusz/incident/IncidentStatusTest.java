@@ -43,4 +43,16 @@ class IncidentStatusTest {
     assertThat(DRAFT.isPublic()).isFalse();
     assertThat(PUBLISHED.isPublic()).isTrue();
   }
+
+  @Test
+  void weaknessIsNeededToEnterOrReopenAnalysis() {
+    for (IncidentStatus target : new IncidentStatus[] {INVESTIGATING, MITIGATED, RESOLVED}) {
+      assertThat(IncidentStatus.PUBLISHED.needsWeaknessBefore(target)).isTrue();
+    }
+    assertThat(IncidentStatus.REJECTED.needsWeaknessBefore(INVESTIGATING)).isTrue();
+    assertThat(IncidentStatus.PUBLISHED.needsWeaknessBefore(IncidentStatus.REJECTED)).isFalse();
+    assertThat(IncidentStatus.DRAFT.needsWeaknessBefore(IncidentStatus.PUBLISHED)).isFalse();
+    assertThat(INVESTIGATING.needsWeaknessBefore(MITIGATED)).isFalse();
+    assertThat(RESOLVED.needsWeaknessBefore(INVESTIGATING)).isFalse();
+  }
 }

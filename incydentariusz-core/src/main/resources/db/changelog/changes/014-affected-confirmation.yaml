@@ -1,0 +1,21 @@
+# Wskazanie obcej organizacji jest publiczne dopiero po jej potwierdzeniu (R-INC-10).
+databaseChangeLog:
+  - changeSet:
+      id: 014-affected-confirmation
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: incident_affected
+            columns:
+              - column: { name: status, type: varchar(16), defaultValue: PENDING, constraints: { nullable: false } }
+              - column: { name: decided_at, type: timestamp with time zone }
+              - column:
+                  name: decided_by_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_incident_affected_decided_by, references: app_user(id), deleteSetNull: true }
+        - sql:
+            sql: >-
+              alter table incident_affected add constraint ck_incident_affected_status
+              check (status in ('PENDING', 'CONFIRMED', 'REJECTED'));
+              update incident_affected a set status = 'CONFIRMED' from incident i
+              where i.id = a.incident_id and i.owner_organization_id = a.organization_id

@@ -5,7 +5,7 @@
   <div class="min-w-0">
     <div class="flex flex-wrap items-center gap-2">
       {{#severity}}{{> partials/chip}}{{/severity}}
-      {{#status}}{{> partials/chip}}{{/status}}
+      {{#stage}}{{> partials/chip}}{{/stage}}{{^stage}}{{#status}}{{> partials/chip}}{{/status}}{{/stage}}
       {{#currentUser.admin}}{{#origin}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">przez informatora {{.}}</a>{{/origin}}{{/currentUser.admin}}
     </div>
     <h1 class="mt-3 leading-tight">{{title}}</h1>
@@ -42,6 +42,14 @@
   </div>
 </div>
 {{/showActions}}
+{{#weaknessMissing}}
+<div class="alert-primary mb-6" role="note">
+  <div class="min-w-0">
+    <p><strong>Określ słabość przed analizą.</strong> Wskaż prawdopodobną przyczynę incydentu, podpinając co najmniej jedno CWE. To szacunek, który analiza może zmienić. Bez niego incydent nie przejdzie do analizy, złagodzenia ani rozwiązania. <a href="/incidents/{{i.publicId}}/vulnerabilities" class="link">Przejdź do CVE / CWE</a></p>
+    {{> partials/weakness-help}}
+  </div>
+</div>
+{{/weaknessMissing}}
 {{/i}}
 {{#detailsHiddenPublicly}}
 <div class="alert-primary mb-6" role="note"><span><strong>Szczegóły ukryte publicznie.</strong> Opis, diagnozę, oś czasu, IoC, CVE/CWE i raport naprawczy widzą tylko członkowie organizacji.</span></div>

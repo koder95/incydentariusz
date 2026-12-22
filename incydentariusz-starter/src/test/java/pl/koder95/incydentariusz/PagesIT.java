@@ -62,6 +62,7 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
  */
 @SpringBootTest(
     properties = {
+      "incydentariusz.mode=CENTRAL",
       "incydentariusz.demo-data=true",
       "incydentariusz.main-informant-email=informator@example.test",
       "incydentariusz.admin-password=haslo-testowe-1",
@@ -282,6 +283,12 @@ class PagesIT {
         .hasStatus3xxRedirection()
         .redirectedUrl()
         .endsWith("/login");
+    for (String section : List.of("timeline", "iocs", "references")) {
+      assertThat(mvc.post().uri("/incidents/" + LOG4SHELL + "/" + section).with(csrf()))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .endsWith("/login");
+    }
     assertThat(mvc.post().uri("/incidents/" + LOG4SHELL + "/remediation/publish").with(csrf()))
         .hasStatus3xxRedirection()
         .redirectedUrl()
@@ -507,6 +514,50 @@ class PagesIT {
 
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "PUBLISHED"))
           .hasStatus3xxRedirection();
+      // Bez określonej słabości nie ma analizy: odmowa prowadzi do zakładki CVE/CWE.
+      RequestPostProcessor visitor = user("anonim").roles();
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains(
+              "Określanie słabości",
+              "Określ słabość przed analizą",
+              "prawdopodobną przyczynę incydentu",
+              "href=\"" + location + "/vulnerabilities\"");
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .contains("Opublikowany")
+          .doesNotContain("Określanie słabości", "Określ słabość", "Dlaczego pytamy o CWE");
+      assertThat(
+              mvc.post()
+                  .uri(location + "/status")
+                  .with(csrf())
+                  .param("status", "INVESTIGATING")
+                  .param("back", location))
+          .hasRedirectedUrl(location + "/vulnerabilities")
+          .flash()
+          .extractingByKey("flashError")
+          .asString()
+          .contains("CWE-20");
+      assertThat(
+              mvc.post()
+                  .uri(location + "/vulnerabilities")
+                  .with(csrf())
+                  .param("reference", "CWE-20"))
+          .flash()
+          .containsEntry("flash", "Podpięto CWE-20.");
+      assertThat(mvc.get().uri(location)).bodyText().doesNotContain("Określ słabość");
+      assertThat(mvc.get().uri(location + "/vulnerabilities"))
+          .bodyText()
+          .contains("Dlaczego pytamy o CWE")
+          .doesNotContain("Określ słabość");
+      assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "INVESTIGATING"))
+          .hasRedirectedUrl(location);
+      long weakness = linkId(body(location + "/vulnerabilities"), "CWE-20");
+      assertThat(mvc.post().uri(location + "/vulnerabilities/" + weakness + "/delete").with(csrf()))
+          .flash()
+          .extractingByKey("flashError")
+          .asString()
+          .contains("jedyne CWE");
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "RESOLVED"))
           .hasStatus3xxRedirection();
 
@@ -627,6 +678,10 @@ class PagesIT {
           .containsKey("flash");
 
       // Po publikacji zmiany zespołu nie zmieniają tego, co widzą inni.
+      // Jedyne CWE trzeba najpierw zastąpić innym (R-VULN-7).
+      assertThat(mvc.post().uri(vulns).with(csrf()).param("reference", "CWE-20"))
+          .flash()
+          .containsKey("flash");
       assertThat(mvc.post().uri(vulns + "/" + cwe + "/delete").with(csrf()))
           .hasRedirectedUrl(vulns);
       var outsider = user("ktos@example.test").roles();
@@ -703,6 +758,205 @@ class PagesIT {
           .hasStatusOk()
           .bodyText()
           .contains("zarchiwizowana");
+    }
+
+    @Test
+    void documentsDiagnosisWhichHiddenDetailsRemoveFromResponse() {
+      RequestPostProcessor self = user(ANALYST).roles("READER");
+      RequestPostProcessor visitor = user("ktos@example.test").roles();
+      String location =
+          post(
+                  "/incidents",
+                  self,
+                  Map.of(
+                      "target", "acme/web",
+                      "title", "Incydent z diagnozą",
+                      "severity", "HIGH",
+                      "detectedAt", "2026-12-01T10:00"))
+              .getMvcResult()
+              .getResponse()
+              .getRedirectedUrl();
+      // Cudzy szkic nie istnieje dla osoby spoza zespołu.
+      assertThat(post(location + "/iocs", visitor, Map.of("type", "FILE", "value", "x")))
+          .hasStatus(404);
+      post(location + "/status", self, Map.of("status", "PUBLISHED"));
+
+      assertThat(
+              post(
+                  location + "/timeline",
+                  self,
+                  Map.of(
+                      "type", "DETECTION",
+                      "at", "2026-12-01T10:05",
+                      "text", "**Alarm** osiczasu77 <script>alert(1)</script>")))
+          .hasRedirectedUrl(location + "#timeline");
+      post(location + "/iocs", self, Map.of("type", "URL", "value", "hxxps://ioc77[.]example/A"));
+      post(
+          location + "/references",
+          self,
+          Map.of("label", "Raport zrodlo77", "url", "https://cert.example/77"));
+
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("timeline-new", "iocs-new", "references-new", "Usuń wpis");
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .contains(
+              "<strong>Alarm</strong> osiczasu77",
+              "Wykrycie",
+              "https://ioc77.example/A",
+              "IoC to ślady, które mógł zostawić atak",
+              "href=\"https://cert.example/77\"")
+          .doesNotContain(
+              "<script>alert(1)",
+              "href=\"https://ioc77.example",
+              "<dialog",
+              "timeline-new",
+              "Usuń wpis");
+
+      // Odrzucony formularz wraca z wpisaną treścią i powodem.
+      MvcTestResult rejected =
+          post(
+              location + "/timeline",
+              self,
+              Map.of(
+                  "type", "NOTE", "at", "2999-01-01T00:00", "text", "Długa treść do zachowania"));
+      assertThat(rejected).flash().containsKeys("flashError", "rejected");
+      assertThat(
+              mvc.get()
+                  .uri(location)
+                  .flashAttr("rejected", rejected.getMvcResult().getFlashMap().get("rejected")))
+          .bodyText()
+          .contains("data-dialog-auto", "Długa treść do zachowania", "przyszłości");
+      assertThat(post(location + "/iocs", self, Map.of("type", "IP", "value", "nie-adres")))
+          .flash()
+          .containsKey("flashError");
+      assertThat(post(location + "/timeline/999999/delete", self, Map.of())).hasStatus(404);
+
+      for (String section : List.of("timeline", "iocs", "references")) {
+        assertThat(post(location + "/" + section, visitor, Map.of())).hasStatus(403);
+        assertThat(post(location + "/" + section + "/1/delete", visitor, Map.of())).hasStatus(403);
+      }
+
+      incidentService.hideDetails(
+          IncidentId.parse(location.substring("/incidents/".length())), true);
+      assertThat(mvc.get().uri(location).with(visitor))
+          .hasStatusOk()
+          .bodyText()
+          .doesNotContain("osiczasu77", "ioc77", "zrodlo77", "Oś czasu", "IoC", "Źródła", "ukryt");
+      assertThat(mvc.get().uri(location)).bodyText().contains("osiczasu77", "ioc77", "zrodlo77");
+    }
+
+    @Test
+    void historyPartiesAndIocSearchDoNotRevealHiddenDetails() throws Exception {
+      // Zarządca wskazanej organizacji; analityk incydentu do niej nie należy.
+      organizationService.create(
+          "wsk", "Wskazana Spółka", users.findByEmail(MANAGER).orElseThrow());
+      RequestPostProcessor manager = user(MANAGER).roles("READER");
+      RequestPostProcessor self = user(ANALYST).roles("READER");
+      RequestPostProcessor visitor = user("ktos@example.test").roles();
+      Map<String, String> form =
+          Map.of(
+              "target", "acme/web",
+              "title", "Incydent z historią",
+              "description", "Dawnatresc88",
+              "severity", "HIGH",
+              "detectedAt", "2026-12-01T10:00",
+              "affected", "wsk");
+      String location =
+          post("/incidents", self, form).getMvcResult().getResponse().getRedirectedUrl();
+      String id = location.substring("/incidents/".length());
+      assertThat(mvc.get().uri(location + "/revisions/1").with(visitor)).hasStatus(404);
+      assertThat(mvc.get().uri(location + "/edit"))
+          .bodyText()
+          .contains("name=\"affected\" value=\"wsk\" checked")
+          .doesNotContain("name=\"affected\" value=\"acme\"");
+
+      Map<String, String> changed = new java.util.HashMap<>(form);
+      changed.put("description", "Nowatresc88");
+      post(location, self, changed);
+      post(location + "/status", self, Map.of("status", "PUBLISHED"));
+      post(location + "/iocs", self, Map.of("type", "DOMAIN", "value", "historia88.example"));
+
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains(
+              "Utworzono szkic",
+              "Zmieniono: opis",
+              location + "/revisions/2",
+              "/incidents?ioc&#x3D;historia88.example");
+      assertThat(mvc.get().uri(location + "/revisions/2"))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Dawnatresc88", "Nowatresc88", "/revisions/1", "/revisions/3");
+      assertThat(mvc.get().uri(location + "/revisions/99")).hasStatus(404);
+
+      String party = "<li>Wskazana Spółka</li>";
+      assertThat(mvc.get().uri(location)).bodyText().contains("(czeka na potwierdzenie)");
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .doesNotContain("Wskazana Spółka");
+      assertThat(mvc.get().uri("/orgs/wsk/affected")).hasStatus(403);
+      assertThat(mvc.get().uri("/orgs/wsk/affected").with(visitor)).hasStatus(403);
+      String page =
+          mvc.get()
+              .uri("/orgs/wsk/affected")
+              .with(manager)
+              .exchange()
+              .getMvcResult()
+              .getResponse()
+              .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+      assertThat(page).contains("Incydent z historią", "Potwierdź", "Odrzuć");
+      var action = java.util.regex.Pattern.compile("/orgs/wsk/affected/\\d+").matcher(page);
+      assertThat(action.find()).isTrue();
+      assertThat(post(action.group(), self, Map.of("confirmed", "true"))).hasStatus(403);
+      assertThat(post(action.group(), manager, Map.of("confirmed", "true")))
+          .hasRedirectedUrl("/orgs/wsk/affected");
+      assertThat(post(action.group(), manager, Map.of("confirmed", "false")))
+          .flash()
+          .containsKey("flashError");
+      // Wniosek o ukrycie składa zarządca wskazanej organizacji, a rozstrzyga centrala.
+      String request = action.group() + "/hide-request";
+      assertThat(post(request, self, Map.of())).hasStatus(403);
+      post(request, manager, Map.of("reason", "Powod88"));
+      RequestPostProcessor admin = user(ADMIN).roles("ADMIN");
+      String moderate = "/admin/affected/" + action.group().replaceAll(".*/", "");
+      assertThat(mvc.get().uri("/admin/affected").with(admin))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Powod88", "Wniosek o ukrycie", "Zerwij");
+      assertThat(mvc.get().uri("/admin/affected").with(manager)).hasStatus(403);
+      assertThat(post(moderate, manager, Map.of("decision", "SEVER"))).hasStatus(403);
+      post(moderate, admin, Map.of("decision", "HIDE"));
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .doesNotContain("Wskazana Spółka");
+      assertThat(mvc.get().uri(location)).bodyText().contains("(ukryte przez centralę)");
+      assertThat(post(moderate, admin, Map.of("decision", "SHOW")))
+          .hasRedirectedUrl("/admin/affected");
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .contains("Historia zmian", "Status: Opublikowany", party)
+          .doesNotContain("Utworzono szkic", "Zmieniono: opis", "/revisions/", "Dawnatresc88");
+      assertThat(mvc.get().uri(location + "/revisions/2").with(visitor)).hasStatus(403);
+      assertThat(mvc.get().uri("/incidents").param("ioc", "historia88[.]example").with(visitor))
+          .bodyText()
+          .contains(id);
+
+      Map<String, String> hidden = new java.util.HashMap<>(changed);
+      hidden.put("hideDetails", "true");
+      post(location, self, hidden);
+      assertThat(mvc.get().uri(location).with(visitor))
+          .hasStatusOk()
+          .bodyText()
+          .doesNotContain("Historia zmian", "Powiązane incydenty", party, "historia88");
+      assertThat(mvc.get().uri("/incidents").param("ioc", "historia88.example").with(visitor))
+          .bodyText()
+          .doesNotContain(id);
+      assertThat(mvc.get().uri("/incidents").param("ioc", "historia88.example"))
+          .bodyText()
+          .contains(id);
+      assertThat(mvc.get().uri(location)).bodyText().contains("Ukryto szczegóły");
     }
 
     @Test

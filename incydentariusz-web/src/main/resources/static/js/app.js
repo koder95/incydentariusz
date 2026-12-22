@@ -1,6 +1,7 @@
 // Interakcje bez frameworka (zgodne z CSP: brak inline JS i eval).
 //  - [data-menu-toggle="id"]  pokazuje/ukrywa element (menu mobilne)
 //  - [data-dialog-open="id"]  otwiera <dialog id="id"> jako modal
+//  - <dialog data-dialog-auto> otwiera się po wczytaniu strony (odrzucony formularz)
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
 //  - form[data-mock]          makieta: blokuje wysłanie i pokazuje komunikat
 //  - form[data-incident-form] podgląd identyfikatora i filtr projektów wybranej organizacji
@@ -84,6 +85,9 @@
       toast(form.getAttribute("data-mock") || "Makieta: zapis będzie dostępny w kolejnym etapie.");
     }
   });
+
+  var autoDialog = document.querySelector("dialog[data-dialog-auto]");
+  if (autoDialog && autoDialog.showModal) autoDialog.showModal();
 
   var suggestTimer;
   document.addEventListener("input", function (event) {

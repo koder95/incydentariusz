@@ -33,6 +33,8 @@ class NotificationMessages {
           "%s: %s (%s)".formatted(i.getPublicId(), n.getStatus().label(), i.getTitle());
       case REMEDIATION_PUBLISHED ->
           "%s: opublikowano raport naprawczy (%s)".formatted(i.getPublicId(), i.getTitle());
+      case TIMELINE_ENTRY ->
+          "%s: nowy wpis osi czasu (%s)".formatted(i.getPublicId(), i.getTitle());
     };
   }
 

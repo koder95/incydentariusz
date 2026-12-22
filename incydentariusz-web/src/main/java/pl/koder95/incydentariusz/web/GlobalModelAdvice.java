@@ -6,10 +6,10 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.notification.NotificationService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.Role;
-import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Views.Instance;
 
@@ -17,12 +17,15 @@ import pl.koder95.incydentariusz.web.view.Views.Instance;
 @ControllerAdvice
 public class GlobalModelAdvice {
 
-  private final MockData data;
+  private final IncydentariuszProperties properties;
   private final CurrentAccount account;
   private final NotificationService notifications;
 
-  GlobalModelAdvice(MockData data, CurrentAccount account, NotificationService notifications) {
-    this.data = data;
+  GlobalModelAdvice(
+      IncydentariuszProperties properties,
+      CurrentAccount account,
+      NotificationService notifications) {
+    this.properties = properties;
     this.account = account;
     this.notifications = notifications;
   }
@@ -83,7 +86,9 @@ public class GlobalModelAdvice {
 
   @ModelAttribute("instance")
   Instance instance() {
-    return data.instance();
+    return properties.isCentral()
+        ? new Instance("CENTRAL", "Centralny rejestr", null)
+        : new Instance("INFORMANT", "Informator", null);
   }
 
   public record CurrentUser(String name, String email, String initial, boolean admin, int unread) {

@@ -18,32 +18,34 @@
       </dl>
     </section>
 
-    <section class="card" aria-labelledby="tl-h">
-      <h2 id="tl-h" class="mb-4">Oś czasu</h2>
+    <section id="timeline" class="card" aria-labelledby="tl-h">
+      <div class="mb-4 flex items-center justify-between gap-2"><h2 id="tl-h">Oś czasu</h2>{{#canEdit}}<button type="button" class="btn-flat btn-sm" data-dialog-open="timeline-new">Dodaj</button>{{/canEdit}}</div>
       <ol class="timeline grid gap-5">
         {{#timeline}}
         <li class="relative">
           <span class="timeline-dot" aria-hidden="true"></span>
-          <div class="flex flex-wrap items-center gap-2">{{#type}}{{> partials/chip}}{{/type}}<time class="text-xs muted">{{at}}</time></div>
-          <p class="mt-1 text-sm">{{text}}</p>
+          <div class="flex flex-wrap items-center gap-2">{{#type}}{{> partials/chip}}{{/type}}<time class="text-xs muted">{{at}}</time>{{#canEdit}}<button type="button" class="btn-light btn-sm ml-auto" data-dialog-open="{{formKey}}">Edytuj<span class="sr-only"> wpis z {{at}}</span></button>{{/canEdit}}</div>
+          <div class="prose-md mt-1">{{{text}}}</div>
           <p class="text-xs muted">{{author}}</p>
         </li>
         {{/timeline}}
       </ol>
-      {{^timeline.size}}<p class="text-sm muted">Wpisy osi czasu będzie można dodawać od kamienia milowego 7.</p>{{/timeline.size}}
+      {{^timeline.size}}<p class="text-sm muted">Brak wpisów osi czasu.</p>{{/timeline.size}}
     </section>
 
-    <section class="card" aria-labelledby="ioc-h">
+    <section id="iocs" class="card" aria-labelledby="ioc-h">
       <div class="mb-4 flex items-center justify-between gap-2">
         <h2 id="ioc-h">Wskaźniki kompromitacji (IoC)</h2>
-        <span class="chip-default">{{iocs.size}}</span>
+        <span class="flex items-center gap-2"><span class="chip-default">{{iocs.size}}</span>{{#canEdit}}<button type="button" class="btn-flat btn-sm" data-dialog-open="iocs-new">Dodaj</button>{{/canEdit}}</span>
       </div>
+      {{> partials/ioc-help}}
       <ul class="grid gap-2">
         {{#iocs}}
         <li class="surface-muted flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:gap-3">
           <span class="chip-default w-fit shrink-0">{{type}}</span>
-          <a href="/incidents?q={{value}}" class="mono break-all hover:text-primary" title="Szukaj incydentów z tym IoC">{{value}}</a>
+          <span class="mono min-w-0 break-all">{{value}}</span>
           <span class="text-xs muted sm:ml-auto">{{note}}</span>
+          <span class="flex shrink-0 gap-1"><a href="{{searchUrl}}" class="btn-light btn-sm" title="Incydenty z tym samym wskaźnikiem">Szukaj<span class="sr-only"> incydentów ze wskaźnikiem {{value}}</span></a>{{#canEdit}}<button type="button" class="btn-light btn-sm" data-dialog-open="{{formKey}}">Edytuj<span class="sr-only"> wskaźnik {{value}}</span></button>{{/canEdit}}</span>
         </li>
         {{/iocs}}
       </ul>
@@ -86,9 +88,9 @@
     </section>
     {{/showVulnerabilities}}
 
-    <section class="card" aria-labelledby="ref-h">
-      <h2 id="ref-h" class="mb-3">Źródła</h2>
-      <ul class="grid gap-2 text-sm">{{#references}}<li><a href="{{url}}" class="link break-all" rel="noopener noreferrer">{{label}}</a></li>{{/references}}</ul>
+    <section id="references" class="card" aria-labelledby="ref-h">
+      <div class="mb-3 flex items-center justify-between gap-2"><h2 id="ref-h">Źródła</h2>{{#canEdit}}<button type="button" class="btn-flat btn-sm" data-dialog-open="references-new">Dodaj</button>{{/canEdit}}</div>
+      <ul class="grid gap-2 text-sm">{{#references}}<li class="flex items-center justify-between gap-2"><a href="{{url}}" class="link min-w-0 break-words" rel="nofollow noopener noreferrer">{{label}}</a>{{#canEdit}}<button type="button" class="btn-light btn-sm shrink-0" data-dialog-open="{{formKey}}">Edytuj<span class="sr-only"> źródło {{label}}</span></button>{{/canEdit}}</li>{{/references}}</ul>
       {{^references.size}}<p class="text-sm muted">Brak źródeł.</p>{{/references.size}}
     </section>
     {{/detailsWithheld}}
@@ -97,19 +99,21 @@
     <section class="card" aria-labelledby="rel-h">
       <h2 id="rel-h" class="mb-3">Powiązane incydenty</h2>
       <ul class="grid gap-3">
-        {{#related}}<li><a href="/incidents/{{publicId}}" class="block text-sm hover:text-primary"><span class="id-tag block">{{publicId}}</span>{{title}}</a></li>{{/related}}
+        {{#related}}<li><a href="/incidents/{{publicId}}" class="block text-sm hover:text-primary"><span class="id-tag block">{{publicId}}</span>{{title}}</a><p class="text-xs muted">{{reason}}</p></li>{{/related}}
       </ul>
     </section>
     {{/related.size}}
 
+    {{#revisions.size}}
     <section class="card" aria-labelledby="rev-h">
       <h2 id="rev-h" class="mb-3">Historia zmian</h2>
       <ol class="grid gap-3 text-sm">
-        {{#revisions}}<li><span class="chip-default mr-1">r{{number}}</span>{{change}}<p class="text-xs muted">{{at}} · {{author}}</p></li>{{/revisions}}
+        {{#revisions}}<li>{{#url}}<a href="{{url}}" class="chip-default mr-1 hover:text-primary"><span class="sr-only">Rewizja </span>{{number}}</a>{{/url}}{{change}}<p class="text-xs muted">{{at}}{{#author}} · {{.}}{{/author}}</p></li>{{/revisions}}
       </ol>
-      {{^revisions.size}}<p class="text-sm muted">Historia zmian powstanie w kamieniu milowym 7.</p>{{/revisions.size}}
     </section>
+    {{/revisions.size}}
   </aside>
 </div>
 {{/detail}}
+{{#canEdit}}{{> incidents/diagnosis-forms}}{{/canEdit}}
 {{> layout/footer}}

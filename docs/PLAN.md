@@ -32,6 +32,8 @@ Podjęte:
 | D2 | Przy ukrytych szczegółach powiadomienia o raporcie i osi czasu dostaje tylko zespół organizacji. | R-SUB-5 | 7.1, 7.3 |
 | D3 | Publiczny katalog CVE pokazuje tylko wpisy z opublikowanych raportów incydentów o jawnych szczegółach. | R-VULN-8 | 7.1 |
 | D4 | Token wypisu zostaje w bazie jawny; zmienione jest wymaganie. | R-SEC-4 | 7.1 |
+| D5 | Ponowne otwarcie odrzuconego incydentu wymaga CWE, tak samo jak wyjście z `PUBLISHED`. Przyjęte według rekomendacji. | R-VULN-7 | 7.2 |
+| D6 | Źródła mają etykietę i adres `https`; edytuje je osoba, która może edytować incydent. Przyjęte według rekomendacji. | R-DIAG-4 | 7.3 |
 | D7 | Załączniki leżą na podpiętym wolumenie, z panelem do przeglądania i pobierania. Centrala wie tylko, że jest co najmniej jeden, i przyciskiem „Załączniki” przekierowuje do panelu informatora. | R-INC-11, R-FED-9 | 7.7, 8.3 |
 | D13 | Zadanie to checklista czynności danej roli, wspólna dla wszystkich incydentów organizacji. Może mieć kilka przypisanych osób, a odhaczanie może wyzwalać np. zmianę statusu. | R-TASK-1–4 | 7.8 |
 | D14 | Przypisane osoby mają jedną wspólną checklistę incydentu. Swoje nieodhaczone kroki widzą razem w „Moje zadania”. | R-TASK-2, R-TASK-5 | 7.8 |
@@ -39,13 +41,12 @@ Podjęte:
 | D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator. | R-FED-8 | 8.5 |
 | D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
 | D12 | O żądaniach utworzenia incydentu informator dowiaduje się z nagłówka odpowiedzi podczas synchronizacji i sam je pobiera. Centrala nigdy nie łączy się z informatorem. | R-FED-4, R-FED-8 | 8.3, 8.5 |
+| D15 | O powiązaniach incydentu z obcą organizacją rozstrzyga centrala: potwierdza, ukrywa albo zrywa. Potwierdzonego organizacja nie odrzuci, ale może wnioskować o ukrycie. | R-INC-12, R-FED-10 | 7.4, 8.3 |
 
 Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
 | # | Pytanie | Rekomendacja | Blokuje |
 |---|---|---|---|
-| D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
-| D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
 | D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
 
 Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
@@ -61,20 +62,20 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Powiadomienia według D2, katalog CVE według D3 (lista, strona wpisu, podpowiedzi, liczniki).
 - **Gotowe, gdy** na pustej bazie, bez danych demo, da się przejść od rejestracji do opublikowanego incydentu (scenariusz 1).
 
-### 7.2 Etap określania słabości, R-VULN-7 (M)
+### 7.2 Etap określania słabości, R-VULN-7 (M) ✅
 - Reguła w `IncidentService.changeStatus`, blokada odpięcia ostatniego CWE w `RemediationService.unlink`. Obie operacje blokują wiersz incydentu, żeby równoległe żądania nie ominęły reguły.
 - `RemediationService` zależy już od `IncidentService`, więc sprawdzenie CWE idzie przez repozytorium, bez cyklu między serwisami.
 - Startowy zestaw ogólnych CWE w nowym changesecie, z datą importu, która nie wstrzyma pełnego importu z MITRE.
 - Dane demo i testy zmieniają dziś status bez CWE: trzeba je dostosować.
 - **Gotowe, gdy** przechodzi pierwsza część scenariusza 6, także bez dostępu do sieci.
 
-### 7.3 Oś czasu, IoC i źródła, R-DIAG-1, R-DIAG-2, R-SUB-2 (L)
+### 7.3 Oś czasu, IoC i źródła, R-DIAG-1, R-DIAG-2, R-DIAG-4, R-DIAG-5, R-SUB-2 (L) ✅
 - Tabele `timeline_entry`, `incident_ioc`, `incident_reference` i edycja na stronie incydentu.
 - Walidacja i normalizacja IoC według typu. Wartości typu URL i domena wyświetlane jako tekst, nigdy jako link.
 - Zdarzenie nowego wpisu osi czasu → powiadomienia, według D2.
 - **Gotowe, gdy** test potwierdza brak tych danych w odpowiedzi HTTP przy ukrytych szczegółach.
 
-### 7.4 Historia zmian i powiązania, R-INC-9, R-INC-10, R-DIAG-3 (L)
+### 7.4 Historia zmian i powiązania, R-INC-9, R-INC-10, R-DIAG-3 (L) ✅
 - `incident_revision` ze snapshotem. Zapis formularza (ukrycie i treść) staje się jedną operacją, więc jeden zapis daje jedną rewizję.
 - `incident_affected`, wyszukiwanie `?ioc=` i powiązane incydenty.
 - Szablon pokazuje dziś „Powiązane incydenty” i „Historię zmian” także przy ukrytych szczegółach. Obie sekcje muszą znikać, a wspólne IoC liczą się tylko z incydentów o szczegółach widocznych dla oglądającego.
@@ -124,7 +125,8 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Lokalne nadawanie numerów w centrali zablokowane dla organizacji przypisanych do informatora. Zgłaszanie ich incydentów w centrali dochodzi w 8.5.
 - Dane z bazy zastępują makiety informatorów.
 
-### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7 (L)
+### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7, R-FED-10 (L)
+- Decyzje centrali o powiązaniach wracają do informatora w odpowiedzi na synchronizację, a wnioski organizacji o ukrycie idą do centrali.
 - Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
 - Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
 - Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności, zadania i pliki załączników nie wychodzą z instancji.

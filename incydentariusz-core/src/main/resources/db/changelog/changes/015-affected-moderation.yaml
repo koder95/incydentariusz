@@ -1,0 +1,16 @@
+# Centrala może ukryć powiązanie incydentu z organizacją, a organizacja może o to wnioskować (R-INC-12).
+databaseChangeLog:
+  - changeSet:
+      id: 015-affected-moderation
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: incident_affected
+            columns:
+              - column: { name: hidden, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: hide_request, type: varchar(16), defaultValue: NONE, constraints: { nullable: false } }
+              - column: { name: hide_reason, type: varchar(500) }
+        - sql:
+            sql: >-
+              alter table incident_affected add constraint ck_incident_affected_hide_request
+              check (hide_request in ('NONE', 'PENDING', 'DECLINED'))

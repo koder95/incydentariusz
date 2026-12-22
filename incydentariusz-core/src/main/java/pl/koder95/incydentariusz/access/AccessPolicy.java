@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.common.ForbiddenException;
+import pl.koder95.incydentariusz.incident.DetailsScope;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.organization.MemberRole;
@@ -73,6 +74,16 @@ public class AccessPolicy {
     return has(user, organization, MemberRole.MANAGER);
   }
 
+  /** Potwierdzanie, że organizację dotknął cudzy incydent: jej zarządca. */
+  public boolean canDecideAffected(AppUser user, Organization organization) {
+    return canManage(user, organization);
+  }
+
+  /** Rozstrzyganie w centrali o powiązaniach incydentów z organizacjami: administrator. */
+  public boolean canModerateAffected(AppUser user) {
+    return isAdmin(user);
+  }
+
   /** Szkice widzą członkowie organizacji; opublikowane incydenty są publiczne. */
   public boolean canView(AppUser user, Incident incident) {
     return incident.getStatus() != IncidentStatus.DRAFT
@@ -86,6 +97,22 @@ public class AccessPolicy {
   public boolean canSeeDetails(AppUser user, Incident incident) {
     return canView(user, incident)
         && (!incident.isDetailsHidden() || isMember(user, incident.getOwnerOrganization()));
+  }
+
+  /**
+   * Ukryte szczegóły widoczne dla konta, w postaci do zapytań o wiele incydentów naraz. Odpowiada
+   * regule {@link #canSeeDetails}.
+   */
+  public DetailsScope detailsScope(AppUser user) {
+    return new DetailsScope(isAdmin(user), organizationsWithRole(user, MemberRole.REPORTER));
+  }
+
+  /**
+   * Pełna historia zmian z treścią rewizji: zespół organizacji. Dawna treść mogła powstać w szkicu
+   * albo przy ukrytych szczegółach, więc pozostali widzą tylko listę publicznych zmian.
+   */
+  public boolean canSeeRevisions(AppUser user, Incident incident) {
+    return isMember(user, incident.getOwnerOrganization());
   }
 
   /** Edycja: analityk organizacji albo autor własnego szkicu. */

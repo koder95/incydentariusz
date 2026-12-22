@@ -22,6 +22,7 @@ import java.util.Set;
  * @param detectedAt chwila wykrycia
  * @param occurredAt chwila wystąpienia, jeśli znana; nie później niż wykrycie
  * @param categorySlugs slugi kategorii ze słownika
+ * @param affected dodatkowe podmioty: {@code organizacja} albo {@code organizacja/projekt} (slugi)
  */
 public record IncidentDetails(
     @NotBlank @Size(max = 300) String title,
@@ -34,7 +35,8 @@ public record IncidentDetails(
     String projectSlug,
     @NotNull Instant detectedAt,
     Instant occurredAt,
-    Set<String> categorySlugs) {
+    Set<String> categorySlugs,
+    Set<String> affected) {
 
   public IncidentDetails {
     summary = blankToNull(summary);
@@ -44,6 +46,35 @@ public record IncidentDetails(
     recommendations = blankToNull(recommendations);
     projectSlug = blankToNull(projectSlug);
     categorySlugs = categorySlugs == null ? Set.of() : Set.copyOf(categorySlugs);
+    affected = affected == null ? Set.of() : Set.copyOf(affected);
+  }
+
+  /** Treść bez dodatkowych podmiotów. */
+  public IncidentDetails(
+      String title,
+      String summary,
+      String descriptionMd,
+      String impact,
+      String rootCause,
+      String recommendations,
+      Severity severity,
+      String projectSlug,
+      Instant detectedAt,
+      Instant occurredAt,
+      Set<String> categorySlugs) {
+    this(
+        title,
+        summary,
+        descriptionMd,
+        impact,
+        rootCause,
+        recommendations,
+        severity,
+        projectSlug,
+        detectedAt,
+        occurredAt,
+        categorySlugs,
+        Set.of());
   }
 
   /** Treść bez sekcji diagnozy (wpływ, przyczyna, rekomendacje). */
@@ -71,6 +102,7 @@ public record IncidentDetails(
   }
 
   private static String blankToNull(String text) {
-    return text == null || text.isBlank() ? null : text.strip();
+    // Przeglądarki wysyłają CRLF; jeden zapis wierszy nie udaje zmiany treści w historii.
+    return text == null || text.isBlank() ? null : text.strip().replace("\r\n", "\n");
   }
 }

@@ -70,6 +70,7 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `DB_URL` | `jdbc:postgresql://localhost:5432/incydentariusz` | adres bazy |
 | `DB_USER` / `DB_PASSWORD` | `incydentariusz` / — | dane dostępowe do bazy |
 | `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` | serwer SMTP |
+| `INCYDENTARIUSZ_MODE` | `INFORMANT` | tryb instancji: `CENTRAL` (centralny rejestr) albo `INFORMANT`; administrator centrali rozstrzyga o powiązaniach incydentów z organizacjami. Profil `dev` i `compose.yaml` ustawiają `CENTRAL` |
 | `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL` | — | e-mail głównego informatora; przy starcie powstaje dla niego konto administratora tej instancji|
 | `INCYDENTARIUSZ_ADMIN_PASSWORD` | — | hasło administratora (12 znaków do 72 bajtów): głównego informatora, a gdy go nie wskazano (centrala), właściciela serwisu `kontakt@koder95.pl`. Ustawiane przy każdym starcie; puste nie zmienia hasła |
 | `INCYDENTARIUSZ_RESERVED_SLUGS` | `acme,kdr` | slugi organizacji zastrzeżone dla właściciela serwisu |

@@ -40,6 +40,8 @@ management:
         enabled: true
 
 incydentariusz:
+  # CENTRAL (centralny rejestr) albo INFORMANT.
+  mode: ${INCYDENTARIUSZ_MODE:INFORMANT}
   # Konto głównego informatora (administratora tej instancji) zakładane przy starcie.
   main-informant-email: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:}
   # Hasło głównego informatora, a bez niego (centrala) właściciela serwisu.

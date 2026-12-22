@@ -95,6 +95,8 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | CVE/CWE, stan naprawy i raport naprawczy przed publikacją | — | — | — | ✓ | ✓ | ✓ |
 | Zależności projektu i ich CVE/CWE (zastrzeżone, R-DEP-3) | — | — | — | ✓ | ✓ | ✓ |
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
+| Potwierdzanie wskazań organizacji w cudzych incydentach (R-INC-10) | — | — | — | — | ✓ | ✓ |
+| Rozstrzyganie o powiązaniach w centrali (R-INC-12) | — | — | — | — | — | ✓ |
 | Podgląd zadań i checklist incydentu (R-TASK-4) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Odhaczanie checklisty (R-TASK-2) | — | — | przypisane | przypisane | przypisane | ✓ |
 | Tworzenie zadań i przypisywanie osób (R-TASK-1) | — | — | — | — | ✓ | ✓ |
@@ -143,7 +145,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   | `MITIGATED` | `INVESTIGATING`, `RESOLVED` |
   | `RESOLVED`, `REJECTED` | `INVESTIGATING` |
 
-  Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści. Wyjście z `PUBLISHED` wymaga określenia słabości (R-VULN-7).
+  Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści. Wejście do dalszych etapów z `PUBLISHED` i ponowne otwarcie z `REJECTED` wymagają określenia słabości (R-VULN-7).
 - **R-INC-4** ✅ Usunąć można tylko szkic. Opublikowany incydent można najwyżej odrzucić (`REJECTED`).
 - **R-INC-5** ✅ Markdown jest renderowany do bezpiecznego HTML.
   - commonmark z sanityzacją OWASP;
@@ -156,13 +158,26 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-INC-7** ✅ Zapisywany jest autor incydentu (pokazywany jako „Zgłosił”).
 - **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
   - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
-  - **Ukryte są:** opis, diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła i raport naprawczy.
+  - **Ukryte są:** opis, diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła, dodatkowe podmioty, powiązane incydenty, historia zmian i raport naprawczy.
   - Ukryta treść **nie może trafić do odpowiedzi HTTP** (jest usuwana z modelu widoku w kontrolerze, nie tylko w szablonie). Dotyczy to także przyszłego API i kanału Atom (KM 7).
   - Wyszukiwarka dopasowuje ukryte incydenty tylko po tytule i podsumowaniu.
-  - Przy edycji ukrycie zapisuje się **przed** nową treścią.
+  - Przy edycji ukrycie i nowa treść zapisują się razem, w jednej transakcji.
   - Osoby spoza organizacji nie dostają informacji, że szczegóły ukryto: strona wygląda jak incydent, który ma tylko podsumowanie. Komunikat „Szczegóły ukryte publicznie” widzi tylko zespół.
-- **R-INC-9** ⬜ (KM 7) Historia zmian (`incident_revision`: kolejne rewizje ze snapshotem treści, autorem i czasem).
-- **R-INC-10** ⬜ (KM 7) Dodatkowe dotknięte organizacje i projekty (`incident_affected`).
+- **R-INC-9** ✅ **Historia zmian** (`incident_revision`: kolejne rewizje ze snapshotem treści, autorem i czasem).
+  - Rewizję tworzy utworzenie szkicu, zmiana treści, widoczności i statusu. Jeden zapis daje jedną rewizję, a zapis bez zmian żadnej. Oś czasu, IoC, źródła i CVE/CWE nie wchodzą do rewizji.
+  - Zespół widzi 10 ostatnich rewizji na stronie incydentu, a w widoku `/incidents/{id}/revisions/{n}` pełną treść z wartościami przed zmianą i po niej.
+  - Osoby spoza zespołu, które widzą szczegóły, dostają tylko listę zmian: co i kiedy, bez dawnej treści, autora i numeru. Lista pomija szkic, zmiany zapisane przy ukrytych szczegółach i samo ukrycie albo odsłonięcie (R-INC-8).
+  - Incydenty starsze niż historia mają pierwszą rewizję z treścią z chwili jej włączenia.
+- **R-INC-10** ✅ Dodatkowe dotknięte organizacje i projekty (`incident_affected`), wybierane w formularzu incydentu spośród zarejestrowanych. Należą do szczegółów (R-INC-8). Nie dają wskazanej organizacji żadnych uprawnień i nie zmieniają filtrów ani subskrypcji, które działają według organizacji-właściciela.
+  - **Wskazanie obcej organizacji albo jej projektu wymaga potwierdzenia** przez zarządcę tej organizacji (`/orgs/{slug}/affected`, karta „Wskazania” z liczbą oczekujących). Własne projekty nie wymagają potwierdzenia.
+  - Do potwierdzenia, i po odrzuceniu, wskazanie widzi tylko zespół incydentu i zarządca wskazanej organizacji. Nie tworzy powiązań (R-DIAG-3), a publiczna historia zmian o nim nie wspomina.
+  - Zarządca widzi prośbę dopiero, gdy incydent jest opublikowany, a jego szczegóły są jawne. U informatora decyzję może później zmienić, a w centrali potwierdzenie jest ostateczne (R-INC-12). Ponowne wskazanie po usunięciu wymaga nowej decyzji.
+- **R-INC-12** ✅ **Centrala rozstrzyga o powiązaniach** incydentów z obcymi organizacjami (R-INC-10), gdy incydent jest w centrali. Robi to administrator w panelu `/admin/affected`:
+  - **potwierdza** powiązanie, także odrzucone wcześniej przez organizację;
+  - **ukrywa** je albo przywraca. Ukryte widzi tylko zespół incydentu, zarządcy wskazanej organizacji i administrator; nie tworzy też powiązań (R-DIAG-3);
+  - **zrywa** je, czyli usuwa. Zespół widzi to w historii zmian, a ponowne wskazanie wymaga nowego potwierdzenia.
+  - Potwierdzonego powiązania organizacja nie może odrzucić, niezależnie od tego, kto je potwierdził. Może natomiast wnioskować o jego ukrycie, z opcjonalnym uzasadnieniem. Sam wniosek niczego nie ukrywa, a po odmowie można złożyć nowy.
+  - U informatora panel i wnioski nie są dostępne. Przekazywanie ich między informatorem a centralą opisuje R-FED-10.
 - **R-INC-11** ⬜ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
   - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
@@ -195,16 +210,24 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 8. Diagnoza (KM 7)
 
-- **R-DIAG-1** 🟡 Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma czas, treść w Markdownie i autora.
-- **R-DIAG-2** 🟡 IoC typów `IP`, `DOMAIN`, `URL`, `FILE_HASH`, `IDENTITY`, `FILE`, `OTHER`, z wartością i notatką.
-- **R-DIAG-3** ⬜ Wyszukiwanie po IoC (`/incidents?ioc=…`) i powiązane incydenty (wspólne IoC, kategorie, podmioty) w szczegółach incydentu.
+- **R-DIAG-1** ✅ Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma czas (nie z przyszłości), treść w Markdownie (do 10 000 znaków) i autora. Wpisy są ułożone według czasu zdarzenia.
+- **R-DIAG-2** ✅ IoC typów `IP`, `DOMAIN`, `URL`, `FILE_HASH`, `IDENTITY`, `FILE`, `OTHER`, z wartością i notatką (wymaganą dla `OTHER`).
+  - Wartość jest sprawdzana i normalizowana według typu, także z zapisu rozbrojonego (`hxxps://zly[.]example`), więc ten sam wskaźnik ma zawsze tę samą postać. W incydencie może wystąpić raz.
+  - Sekcja IoC krótko wyjaśnia, czym są wskaźniki, co oznaczają ich rodzaje i jak z nich skorzystać.
+  - Wartości są pokazywane jako tekst, nigdy jako link do wskazanego adresu.
+- **R-DIAG-3** ✅ Wyszukiwanie po IoC (`/incidents?ioc=…`) i powiązane incydenty (wspólne IoC, kategorie, podmioty) w szczegółach incydentu.
+  - Szukana jest dokładna wartość po normalizacji, także z zapisu rozbrojonego. Obok każdego IoC jest odnośnik do incydentów z tym samym wskaźnikiem.
+  - Powiązanych jest najwyżej 5: najpierw wspólne IoC, potem podmioty i kategorie, z podanym powodem. Sama wspólna organizacja-właściciel nie wystarcza.
+  - Incydent o ukrytych szczegółach (R-INC-8) znajdzie się po IoC i potwierdzonych dodatkowych podmiotach tylko temu, kto widzi jego szczegóły.
+- **R-DIAG-4** ✅ Źródła: etykieta i pełny adres `https`, np. komunikat producenta.
+- **R-DIAG-5** ✅ Oś czasu, IoC i źródła dodaje, poprawia i usuwa osoba, która może edytować incydent. Należą do szczegółów (R-INC-8). Przy ukrytych szczegółach ich zmiana nie przesuwa publicznej daty aktualizacji incydentu.
 
 ## 9. CVE / CWE i raporty naprawcze (KM 6)
 
 - **R-VULN-1** ✅ Lokalne katalogi:
   - CVE trafiają do katalogu przy podpinaniu: z NVD API 2.0 (opcjonalny klucz API `INCYDENTARIUSZ_CATALOG_NVD_API_KEY`) albo ręcznie z tytułem i oceną, gdy NVD nie zna wpisu lub nie odpowiada. Z NVD brany jest tytuł (nazwa CISA albo pierwsze zdanie opisu), ocena (CVSS 4.0, potem 3.1, 3.0, 2.0; najpierw ocena główna) i CWE. Podpięte CVE z NVD starsze niż 7 dni są odświeżane codziennie w tle, najwyżej 20 naraz;
   - CWE: import z archiwum XML MITRE (bez encji zewnętrznych, bez wpisów wycofanych; rodzic z widoku 1000). Import rusza w tle, gdy katalog jest pusty albo starszy niż 30 dni, a administrator uruchamia go ręcznie na stronie `/cwe`. Import dodaje i aktualizuje wpisy, nigdy ich nie usuwa;
-  - `INCYDENTARIUSZ_CATALOG_ONLINE=false` wyłącza pobieranie z sieci: zostaje lokalny katalog i wpisy ręczne.
+  - `INCYDENTARIUSZ_CATALOG_ONLINE=false` wyłącza pobieranie z sieci: zostaje lokalny katalog i wpisy ręczne. Ogólne słabości (wszystkie filary i klasy CWE) są w bazie od początku, więc incydent da się klasyfikować także bez sieci.
 - **R-VULN-2** ✅ Analityk podpina CVE/CWE do incydentu (identyfikator bez względu na wielkość liter, opcjonalnie projekt organizacji) z autouzupełnianiem z lokalnego katalogu. Ten sam wpis można podpiąć do incydentu tylko raz. CWE przypisane przez NVD do podpiętych CVE są podpowiadane do podpięcia jednym kliknięciem.
 - **R-VULN-3** ✅ Stany naprawy i dozwolone przejścia:
   - `SUSPECTED` → `CONFIRMED`, `NOT_AFFECTED`;
@@ -222,11 +245,12 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   Publikacja zapisuje migawkę wpisów (usunięte, nieusunięte z uzasadnieniem, otwarte) i powiadamia subskrybentów. Ponowna publikacja zastępuje migawkę. Bieżący stan naprawy widzą tylko analitycy organizacji; pozostali widzą wyłącznie ostatnią opublikowaną migawkę (ochrona niezałatanych luk), a przy ukrytych szczegółach (R-INC-8) nic.
 - **R-VULN-5** ✅ `/cve/{id}` i `/cwe/{id}` pokazują incydenty z danym wpisem i stan ich naprawy: analityk organizacji widzi bieżący stan swoich incydentów, pozostali stan z opublikowanych raportów. Liczby incydentów w katalogu i „Najczęstsze CWE” na stronie głównej liczą tylko opublikowane raporty incydentów o jawnych szczegółach.
 - **R-VULN-6** ✅ Ocena CVSS incydentu nie jest wpisywana w formularzu. Szczegóły incydentu pokazują najwyższą ocenę CVSS spośród podpiętych CVE widocznych dla oglądającego, z odnośnikiem do CVE, z którego pochodzi (CWE nie mają własnej oceny). Przy ukrytych szczegółach (R-INC-8) ocena jest ukryta razem z listą CVE.
-- **R-VULN-7** ⬜ (KM 7) **Etap określania słabości przed analizą.** Opublikowany incydent (`PUBLISHED`) jest w etapie określania słabości; interfejs pokazuje go zespołowi jako „Określanie słabości”.
+- **R-VULN-7** ✅ **Etap określania słabości przed analizą.** Opublikowany incydent (`PUBLISHED`) jest w etapie określania słabości; interfejs pokazuje go zespołowi jako „Określanie słabości”.
+  - **Cel:** CWE wskazuje prawdopodobną przyczynę incydentu. To szacunek z początku obsługi, który analiza może zmienić, ale pomaga analitykom zrozumieć kontekst. Interfejs wyjaśnia to zespołowi przy wymaganiu CWE, w zakładce CVE/CWE i w komunikacie odmowy.
   - Przejście do `INVESTIGATING`, a także od razu do `MITIGATED` albo `RESOLVED`, wymaga co najmniej jednego podpiętego CWE. Wystarczy słabość ogólna (np. filar lub klasa, jak CWE-20, CWE-284, CWE-707); dokładniejsze CWE dochodzą w trakcie analizy.
   - Samo CVE nie wystarcza, ale CWE przypisane mu przez NVD są podpowiadane do podpięcia (R-VULN-2).
-  - Odrzucenie (`REJECTED`) nie wymaga określenia słabości.
-  - Po wyjściu z etapu nie da się odpiąć ostatniego CWE incydentu; można je najpierw zastąpić innym.
+  - Odrzucenie (`REJECTED`) nie wymaga określenia słabości. Ponowne otwarcie odrzuconego incydentu (przejście do `INVESTIGATING`) już tak.
+  - Po wyjściu z etapu (`INVESTIGATING`, `MITIGATED`, `RESOLVED`) nie da się odpiąć ostatniego CWE incydentu; można je najpierw zastąpić innym.
   - Odmowa przejścia mówi, czego brakuje, i prowadzi do zakładki CVE/CWE. Incydenty, które już są dalej niż `PUBLISHED`, nie są cofane.
 
 - **R-VULN-8** ✅ **Katalog CVE nie zdradza nieopublikowanych prac.** Lista, strona wpisu (404), podpowiedzi, liczniki i „CVE z tą słabością” pokazują:
@@ -255,20 +279,20 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - e-mail raz dziennie (podsumowanie o 7:00 w strefie serwisu, tylko gdy coś się wydarzyło).
 
   Nowa subskrypcja dostaje domyślny kanał konta (ustawienia w `/account/subscriptions`). Gość zamiast przycisku subskrypcji dostaje link do logowania. Incydentu, którego konto nie widzi (cudzy szkic), nie da się obserwować (404).
-- **R-SUB-2** 🟡 Te zdarzenia tworzą powiadomienia po zatwierdzeniu transakcji (`AFTER_COMMIT`):
+- **R-SUB-2** ✅ Te zdarzenia tworzą powiadomienia po zatwierdzeniu transakcji (`AFTER_COMMIT`):
   - ✅ publikacja incydentu;
   - ✅ zmiana statusu;
-  - ⬜ nowy wpis osi czasu (KM 7);
+  - ✅ nowy wpis osi czasu (poprawki wpisu nie powiadamiają);
   - ✅ publikacja raportu naprawczego.
 
   Pasują subskrypcje organizacji-właściciela, projektu, grupy i samego incydentu. Jedna osoba dostaje jedno powiadomienie na zdarzenie, nawet przy kilku pasujących subskrypcjach; liczy się wtedy najsilniejszy kanał (e-mail od razu > raz dziennie > w aplikacji). Powiadomienia nie dostają: autor zmiany, konta wyłączone i niepotwierdzone, subskrypcje z progiem wyższym niż ważność incydentu.
 - **R-SUB-3** ✅ E-maile trafiają do kolejki (`outbox_email`) w tej samej transakcji co powiadomienie. Wysyła je zadanie cykliczne (`for update skip locked`, więc kilka instancji nie wyśle wiadomości dwa razy). Nieudaną wysyłkę ponawia po 1 min, 5 min, 30 min i 2 h; po 5 próbach wiadomość dostaje status `FAILED`. Każdy e-mail ma link wypisu z losowym tokenem subskrypcji oraz nagłówki `List-Unsubscribe` i `List-Unsubscribe-Post` (wypis jednym kliknięciem, RFC 8058). `GET /unsubscribe` tylko pyta o potwierdzenie (skanery poczty otwierają linki); wypisuje `POST` bez logowania i bez tokenu CSRF.
 - **R-SUB-4** ✅ Licznik nieprzeczytanych w nawigacji. Kliknięcie powiadomienia oznacza je jako przeczytane i prowadzi do incydentu; jest też „Oznacz wszystkie jako przeczytane”. Cudze powiadomienia i subskrypcje dają 404.
-- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji. O publikacji raportu naprawczego przy ukrytych szczegółach dowiaduje się tylko zespół organizacji.
+- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji. O publikacji raportu naprawczego i nowym wpisie osi czasu przy ukrytych szczegółach dowiaduje się tylko zespół organizacji.
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
-- **R-FED-1** ⬜ Tryb `incydentariusz.mode`: `CENTRAL` albo `INFORMANT`.
+- **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Na razie decyduje o dostępności R-INC-12 i o nazwie trybu w stopce.
 - **R-FED-2** ⬜ Rejestracja informatora w centrali, w tej kolejności:
   1. organizacja operatora;
   2. grupa `INF` w tej organizacji;
@@ -296,6 +320,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   3. informator pobiera je z osobnego punktu końcowego, tworzy incydent, nadaje identyfikator (R-ID-3) i odsyła go centrali albo odmawia z podaniem przyczyny.
 
   Osoba zgłaszająca widzi w centrali stan żądania, a po przyjęciu numer. Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
+- **R-FED-10** ⬜ **Decyzje o powiązaniach (R-INC-12) zapadają w centrali.** Dla incydentu wysłanego do centrali informator pobiera je przy synchronizacji i stosuje u siebie: ukrycie, zerwanie i potwierdzenie. Wniosek organizacji o ukrycie wysyła do centrali. Potwierdzenia nie można wtedy wycofać także u informatora.
 - **R-FED-9** ⬜ **Centrala wie o załącznikach tylko tyle, że incydent ma co najmniej jeden.** Nie dostaje plików, ich nazw, typów, rozmiarów ani liczby.
   - Informator wysyła tę informację tylko wtedy, gdy włączy jej udostępnianie. Domyślnie jest wyłączone.
   - Centrala pokazuje wtedy zespołowi organizacji taki sam przycisk „Załączniki” jak u informatora (R-INC-11), ale przekierowujący do panelu informatora z załącznikami tego incydentu. Dostęp do pliku sprawdza informator, według własnych kont i uprawnień.
@@ -349,9 +374,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 2 | Design system, makiety wszystkich widoków | ✅ |
 | 3 | Model danych, organizacje, grupy, zastrzeżone slugi, generator ID, incydenty, wyszukiwanie | ✅ |
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
-| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu dochodzą w KM 7) |
+| 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):

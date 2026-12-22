@@ -31,13 +31,19 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.incident.Diagnosis;
+import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.Incident;
+import pl.koder95.incydentariusz.incident.IncidentAffected;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.RelatedIncidents;
+import pl.koder95.incydentariusz.incident.RevisionService;
 import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.incident.WeaknessRequiredException;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
@@ -50,8 +56,11 @@ import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
+import pl.koder95.incydentariusz.web.view.DiagnosisForms;
+import pl.koder95.incydentariusz.web.view.DiagnosisForms.Rejected;
 import pl.koder95.incydentariusz.web.view.Pagers;
 import pl.koder95.incydentariusz.web.view.RemediationViews;
+import pl.koder95.incydentariusz.web.view.RevisionViews;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
 import pl.koder95.incydentariusz.web.view.Views.IncidentDetail;
@@ -87,6 +96,11 @@ class IncidentController {
   private final SubscriptionService subscriptions;
   private final RemediationService remediation;
   private final RemediationViews remediationViews;
+  private final DiagnosisService diagnosis;
+  private final DiagnosisForms forms;
+  private final RelatedIncidents related;
+  private final RevisionService revisions;
+  private final RevisionViews revisionViews;
 
   IncidentController(
       IncidentService incidents,
@@ -98,7 +112,17 @@ class IncidentController {
       Clock clock,
       SubscriptionService subscriptions,
       RemediationService remediation,
-      RemediationViews remediationViews) {
+      RemediationViews remediationViews,
+      DiagnosisService diagnosis,
+      DiagnosisForms forms,
+      RelatedIncidents related,
+      RevisionService revisions,
+      RevisionViews revisionViews) {
+    this.related = related;
+    this.revisions = revisions;
+    this.revisionViews = revisionViews;
+    this.diagnosis = diagnosis;
+    this.forms = forms;
     this.remediation = remediation;
     this.remediationViews = remediationViews;
     this.subscriptions = subscriptions;
@@ -122,6 +146,7 @@ class IncidentController {
       @RequestParam(required = false) String category,
       @RequestParam(required = false) String from,
       @RequestParam(required = false) String to,
+      @RequestParam(required = false) String ioc,
       @RequestParam(defaultValue = "0") int page,
       Model model) {
     // Wpisany pełny identyfikator prowadzi wprost do incydentu.
@@ -169,10 +194,12 @@ class IncidentController {
                 .detectedBetween(
                     fromDate == null ? null : views.instant(fromDate.atStartOfDay()),
                     toDate == null ? null : views.instant(toDate.plusDays(1).atStartOfDay()))
+                .ioc(ioc, access.detailsScope(account.get()))
                 .build(),
             PageRequest.of(Pagers.number(page), PAGE_SIZE));
     model.addAttribute("pageTitle", "Incydenty");
     model.addAttribute("q", q == null ? "" : q);
+    model.addAttribute("ioc", ioc == null ? "" : ioc);
     model.addAttribute("incidents", found.map(views::summary).getContent());
     model.addAttribute("count", found.getTotalElements());
     Severity selectedSeverity = severityFilter;
@@ -200,6 +227,7 @@ class IncidentController {
     model.addAttribute("to", toDate == null ? "" : toDate.toString());
     Map<String, String> filters = new LinkedHashMap<>();
     filters.put("q", q);
+    filters.put("ioc", ioc);
     filters.put("severity", severityFilter == null ? null : severityFilter.name());
     filters.put("status", statusFilter == null ? null : statusFilter.name());
     filters.put("org", org);
@@ -390,6 +418,24 @@ class IncidentController {
     return "incidents/remediation";
   }
 
+  /** Treść rewizji, tylko dla zespołu: mogła powstać w szkicu albo przy ukrytych szczegółach. */
+  @GetMapping("/{publicId}/revisions/{number}")
+  String revision(@PathVariable String publicId, @PathVariable int number, Model model) {
+    Incident incident = visible(id(publicId));
+    AccessPolicy.require(access.canSeeRevisions(account.get(), incident));
+    String url = "/incidents/" + incident.getPublicId();
+    model.addAttribute("pageTitle", "Rewizja " + number + " · " + incident.getPublicId());
+    model.addAttribute("incidentUrl", url);
+    model.addAttribute("revision", revisionViews.page(incident, revisions.get(incident, number)));
+    model.addAttribute(
+        "breadcrumbs",
+        List.of(
+            new Crumb("Incydenty", "/incidents"),
+            new Crumb(incident.getPublicId(), url),
+            new Crumb("Rewizja " + number, null)));
+    return "incidents/revision";
+  }
+
   @GetMapping("/new")
   String create(Model model) {
     IncidentForm form = new IncidentForm();
@@ -412,8 +458,12 @@ class IncidentController {
     }
     try {
       Incident created =
-          incidents.create(form.targetOrganization(), form.targetGroup(), details(form), user);
-      incidents.hideDetails(created.getIncidentId(), form.isHideDetails());
+          incidents.create(
+              form.targetOrganization(),
+              form.targetGroup(),
+              details(form),
+              form.isHideDetails(),
+              user);
       redirect.addFlashAttribute(
           "flash", "Zapisano szkic " + created.getPublicId() + ". Opublikuj go po weryfikacji.");
       return "redirect:/incidents/" + created.getPublicId();
@@ -437,6 +487,7 @@ class IncidentController {
     form.setDetectedAt(local(incident.getDetectedAt()));
     form.setOccurredAt(local(incident.getOccurredAt()));
     form.setCategories(incident.getCategories().stream().map(Category::getSlug).toList());
+    form.setAffected(incident.getAffected().stream().map(IncidentAffected::getReference).toList());
     form.setHideDetails(incident.isDetailsHidden());
     return form(model, form, incident, null);
   }
@@ -454,9 +505,7 @@ class IncidentController {
       return form(model, form, incident, bindingMessage(binding));
     }
     try {
-      // Najpierw ukrycie, żeby nowa treść ani przez chwilę nie była publiczna.
-      incidents.hideDetails(id, form.isHideDetails());
-      incidents.update(id, details(form));
+      incidents.update(id, details(form), form.isHideDetails(), account.get());
       redirect.addFlashAttribute("flash", "Zapisano zmiany.");
       return "redirect:/incidents/" + id.format();
     } catch (DomainException | ConstraintViolationException e) {
@@ -480,6 +529,9 @@ class IncidentController {
       incidents.changeStatus(id, target, account.get());
       redirect.addFlashAttribute(
           "flash", "Status " + id.format() + ": " + Chip.of(target).label() + ".");
+    } catch (WeaknessRequiredException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+      return "redirect:/incidents/" + id.format() + "/vulnerabilities";
     } catch (DomainException e) {
       redirect.addFlashAttribute("flashError", e.getMessage());
     }
@@ -562,6 +614,13 @@ class IncidentController {
         Arrays.stream(Severity.values())
             .map(s -> new Option(s.name(), Chip.of(s).label(), s == form.getSeverity()))
             .toList());
+    List<AffectedChoice> affected =
+        organizations.list().stream()
+            .map(o -> affectedChoice(o, form.getAffected(), isEditing ? editing : null))
+            .filter(c -> c.organization() != null || !c.projects().isEmpty())
+            .toList();
+    model.addAttribute("affectedChoices", affected);
+    model.addAttribute("affectedOpen", !form.getAffected().isEmpty());
     model.addAttribute("categories", choices(categories.tree(), form.getCategories()));
     model.addAttribute(
         "breadcrumbs",
@@ -584,6 +643,20 @@ class IncidentController {
         "INC-" + org.getCode() + "-" + group.getCode() + "-" + year + "-");
   }
 
+  /** Organizacja-właściciel edytowanego incydentu ma tylko projekty, bo sama jest już wskazana. */
+  private AffectedChoice affectedChoice(Organization o, List<String> checked, Incident editing) {
+    boolean owner = editing != null && editing.getOwnerOrganization().getId().equals(o.getId());
+    return new AffectedChoice(
+        o.getName(),
+        owner ? null : new Option(o.getSlug(), "Cała organizacja", checked.contains(o.getSlug())),
+        organizations.projects(o.getSlug()).stream()
+            .map(p -> {
+              String value = o.getSlug() + "/" + p.getSlug();
+              return new Option(value, p.getName(), checked.contains(value));
+            })
+            .toList());
+  }
+
   private static List<CategoryChoice> choices(List<CategoryNode> nodes, List<String> checked) {
     return nodes.stream()
         .map(n ->
@@ -604,7 +677,8 @@ class IncidentController {
         form.getProject(),
         views.instant(form.getDetectedAt()),
         views.instant(form.getOccurredAt()),
-        Set.copyOf(form.getCategories()));
+        Set.copyOf(form.getCategories()),
+        Set.copyOf(form.getAffected()));
   }
 
   private LocalDateTime local(Instant instant) {
@@ -619,7 +693,25 @@ class IncidentController {
     IncidentDetail detail;
     if (revealed) {
       RemediationViews.Remediation fix = remediationViews.of(incident, user);
-      detail = views.detail(incident, fix.vulnerabilities(), fix.report());
+      Diagnosis diagnosed = diagnosis.of(incident);
+      detail =
+          views.detail(
+              incident,
+              diagnosed,
+              fix.vulnerabilities(),
+              fix.report(),
+              access.isMember(user, incident.getOwnerOrganization()),
+              related.of(incident, access.detailsScope(user)),
+              access.canSeeRevisions(user, incident)
+                  ? revisionViews.forTeam(incident, revisions.latest(incident))
+                  : revisionViews.forPublic(revisions.latestPublic(incident)));
+      if ("overview".equals(activeTab) && access.canEdit(user, incident)) {
+        Rejected rejected = (Rejected) model.getAttribute("rejected");
+        String target = incident.getPublicId();
+        model.addAttribute("entryForms", forms.timeline(target, diagnosed, rejected));
+        model.addAttribute("iocForms", forms.iocs(target, diagnosed, rejected));
+        model.addAttribute("referenceForms", forms.references(target, diagnosed, rejected));
+      }
     } else {
       detail = views.withheldDetail(incident);
     }
@@ -636,6 +728,17 @@ class IncidentController {
                 .map(views::option)
                 .toList()
             : List.of());
+    // Etap określania słabości (R-VULN-7) widzi zespół; pozostali widzą zwykły status.
+    boolean identifying =
+        incident.getStatus() == IncidentStatus.PUBLISHED
+            && access.isMember(user, incident.getOwnerOrganization());
+    model.addAttribute("stage", identifying ? Chip.identifyingWeakness() : null);
+    model.addAttribute(
+        "weaknessMissing",
+        access.canChangeStatus(user, incident)
+            && (incident.getStatus() == IncidentStatus.PUBLISHED
+                || incident.getStatus() == IncidentStatus.REJECTED)
+            && detail.vulnerabilities().stream().noneMatch(v -> "CWE".equals(v.kind())));
     model.addAttribute("canEdit", access.canEdit(user, incident));
     model.addAttribute("follow", SubscriptionController.incident(subscriptions, user, incident));
     model.addAttribute(
@@ -765,4 +868,11 @@ class IncidentController {
 
   /** Kategoria z zaznaczeniem w formularzu. */
   record CategoryChoice(String code, String name, boolean checked, List<CategoryChoice> children) {}
+
+  /**
+   * Podmioty jednej organizacji do zaznaczenia w formularzu.
+   *
+   * @param organization cała organizacja albo {@code null}, gdy jest właścicielem incydentu
+   */
+  record AffectedChoice(String name, Option organization, List<Option> projects) {}
 }

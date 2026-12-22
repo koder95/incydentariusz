@@ -20,6 +20,7 @@ import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentRepository;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.IncidentStatusChanged;
+import pl.koder95.incydentariusz.incident.TimelineEntryAdded;
 import pl.koder95.incydentariusz.mail.MailOutbox;
 import pl.koder95.incydentariusz.subscription.FollowedTarget;
 import pl.koder95.incydentariusz.subscription.NotificationChannel;
@@ -96,6 +97,20 @@ public class NotificationService {
         .filter(i -> i.getStatus().isPublic())
         .ifPresent(i ->
             fanOut(i, NotificationEvent.REMEDIATION_PUBLISHED, i.getStatus(), event.actorId()));
+  }
+
+  /**
+   * Po zatwierdzonym dodaniu wpisu osi czasu powiadamia subskrybentów; przy ukrytych szczegółach
+   * tylko członków organizacji (R-SUB-5). Powiadomienie nie zawiera treści wpisu.
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void onTimelineEntryAdded(TimelineEntryAdded event) {
+    incidents
+        .findById(event.incidentId())
+        .filter(i -> i.getStatus().isPublic())
+        .ifPresent(
+            i -> fanOut(i, NotificationEvent.TIMELINE_ENTRY, i.getStatus(), event.actorId()));
   }
 
   private void fanOut(

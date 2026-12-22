@@ -17,12 +17,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentRepository;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.IocType;
 import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.MemberRole;
 import pl.koder95.incydentariusz.organization.MembershipService;
@@ -30,6 +33,7 @@ import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
+import pl.koder95.incydentariusz.vulnerability.IncidentVulnerability;
 import pl.koder95.incydentariusz.vulnerability.IncidentVulnerabilityRepository;
 import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
@@ -60,6 +64,7 @@ class DemoDataInitializer implements ApplicationRunner {
   private final IncydentariuszProperties properties;
   private final Clock clock;
   private final RemediationService remediation;
+  private final DiagnosisService diagnosis;
   private final IncidentVulnerabilityRepository vulnerabilityLinks;
 
   DemoDataInitializer(
@@ -73,7 +78,9 @@ class DemoDataInitializer implements ApplicationRunner {
       IncydentariuszProperties properties,
       Clock clock,
       RemediationService remediation,
-      IncidentVulnerabilityRepository vulnerabilityLinks) {
+      IncidentVulnerabilityRepository vulnerabilityLinks,
+      DiagnosisService diagnosis) {
+    this.diagnosis = diagnosis;
     this.remediation = remediation;
     this.vulnerabilityLinks = vulnerabilityLinks;
     this.organizations = organizations;
@@ -90,19 +97,59 @@ class DemoDataInitializer implements ApplicationRunner {
   @Override
   @Transactional
   public void run(ApplicationArguments args) {
+    boolean withoutDiagnosis =
+        jdbc.sql("select count(*) from timeline_entry").query(Long.class).single() == 0;
+    boolean withoutLinks = vulnerabilityLinks.count() == 0;
     if (incidents.count() == 0) {
       AppUser owner = users.findByServiceOwnerTrue().orElse(null);
       organizationsAndGroups(owner);
+      catalog();
       incidentsOfAcme(owner);
       incidentsOfOthers(owner);
       log.info("Założono dane demonstracyjne (incydentariusz.demo-data=true).");
     }
     team();
-    if (vulnerabilityLinks.count() == 0
-        && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+    if (withoutLinks && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+      catalog();
       vulnerabilities();
       log.info("Założono demonstracyjne wpisy CVE/CWE i raporty naprawcze.");
     }
+    if (withoutDiagnosis && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+      diagnosis(id("ACME", "WEB", 42));
+    }
+  }
+
+  /** Oś czasu, IoC i źródła incydentu ACME; adresy z puli zarezerwowanej dla dokumentacji. */
+  private void diagnosis(IncidentId id) {
+    AppUser analyst = users.findByEmail("analityk@incydentariusz.local").orElse(null);
+    diagnosis.addEntry(
+        id,
+        TimelineEntryType.DETECTION,
+        at(2026, 11, 28, 9, 14),
+        "Monitoring zgłosił połączenia wychodzące z serwera sklepu.",
+        analyst);
+    diagnosis.addEntry(
+        id,
+        TimelineEntryType.CONTAINMENT,
+        at(2026, 11, 28, 9, 40),
+        "Odcięto dotknięte hosty i zabezpieczono **obrazy dysków**.",
+        analyst);
+    diagnosis.addEntry(
+        id,
+        TimelineEntryType.ERADICATION,
+        at(2026, 11, 28, 15, 30),
+        "Wdrożono obrazy z biblioteką w wersji `2.17.1`.",
+        analyst);
+    diagnosis.addIoc(id, IocType.IP, "203.0.113.45", "Serwer LDAP atakującego");
+    diagnosis.addIoc(id, IocType.URL, "ldap://203.0.113.45:1389/Exploit", null);
+    diagnosis.addIoc(id, IocType.DOMAIN, "aktualizacje.example", "Domena z ładunkiem");
+    // Ten sam adres w drugim incydencie pokazuje powiązane incydenty i szukanie po IoC.
+    IncidentId vpn = id("ACME", "WEB", 41);
+    if (incidents.findByPublicId(vpn.format()).isPresent()) {
+      diagnosis.addIoc(vpn, IocType.IP, "203.0.113.45", null);
+    }
+    diagnosis.addReference(
+        id, "Komunikat Apache o Log4j", "https://logging.apache.org/log4j/2.x/security.html");
   }
 
   /** Konta zespołów organizacji (z hasłem {@link #DEMO_PASSWORD}) do sprawdzania uprawnień. */
@@ -216,6 +263,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 11, 28, 8, 51),
             Set.of("rce", "supply")),
         IncidentStatus.MITIGATED,
+        "CWE-502",
         owner);
     incident(
         "acme",
@@ -229,6 +277,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 11, 14, 22, 3),
             Set.of("session")),
         IncidentStatus.RESOLVED,
+        "CWE-119",
         owner);
     incident(
         "acme",
@@ -242,6 +291,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 8, 5, 3, 12),
             Set.of("recon")),
         IncidentStatus.RESOLVED,
+        "CWE-200",
         owner);
     incident(
         "acme",
@@ -255,6 +305,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 12, 6, 23, 40),
             Set.of("cred-leak")),
         IncidentStatus.DRAFT,
+        null,
         owner);
   }
 
@@ -271,6 +322,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 12, 1, 8, 30),
             Set.of("supply")),
         IncidentStatus.INVESTIGATING,
+        "CWE-506",
         owner);
     incident(
         "kdr",
@@ -285,6 +337,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 10, 22, 13, 47),
             Set.of("cred-leak")),
         IncidentStatus.RESOLVED,
+        "CWE-532",
         owner);
     incident(
         "or1",
@@ -298,6 +351,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 12, 3, 10, 21),
             Set.of("phishing", "cred-leak")),
         IncidentStatus.PUBLISHED,
+        null,
         owner);
     incident(
         "medx",
@@ -311,6 +365,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 9, 18, 7, 55),
             Set.of("injection")),
         IncidentStatus.RESOLVED,
+        "CWE-89",
         owner);
     incident(
         "fbr",
@@ -324,6 +379,7 @@ class DemoDataInitializer implements ApplicationRunner {
             at(2026, 11, 11, 0, 0),
             Set.of("avail")),
         IncidentStatus.RESOLVED,
+        "CWE-703",
         owner);
   }
 
@@ -334,6 +390,7 @@ class DemoDataInitializer implements ApplicationRunner {
       int number,
       IncidentDetails details,
       IncidentStatus status,
+      String weakness,
       AppUser owner) {
     IncidentGroup incidentGroup = organizations.getGroup(org, group);
     jdbc.sql(
@@ -348,16 +405,19 @@ class DemoDataInitializer implements ApplicationRunner {
         .param("value", number - 1)
         .update();
     IncidentId id = incidentService.create(org, group, details, owner).getIncidentId();
+    if (weakness != null) {
+      link(id, weakness, null);
+    }
     for (IncidentStatus step : path(status)) {
       incidentService.changeStatus(id, step);
     }
   }
 
   /**
-   * Katalogi CVE/CWE (gdy import z MITRE jeszcze nie zadziałał) i stany naprawy incydentów ACME i
-   * KDR. Wpisy katalogu nie nadpisują danych z prawdziwego importu ani z NVD.
+   * Katalogi CVE/CWE (gdy import z MITRE jeszcze nie zadziałał). Wpisy katalogu nie nadpisują
+   * danych z prawdziwego importu ani z NVD.
    */
-  private void vulnerabilities() {
+  private void catalog() {
     cwe("CWE-20", "Improper Input Validation", null);
     cwe(
         "CWE-74",
@@ -376,6 +436,9 @@ class DemoDataInitializer implements ApplicationRunner {
         "CWE-119",
         "Improper Restriction of Operations within the Bounds of a Memory Buffer",
         "CWE-118");
+    cwe("CWE-200", "Exposure of Sensitive Information to an Unauthorized Actor", "CWE-668");
+    cwe("CWE-532", "Insertion of Sensitive Information into Log File", "CWE-538");
+    cwe("CWE-703", "Improper Check or Handling of Exceptional Conditions", null);
     cwe("CWE-287", "Improper Authentication", "CWE-284");
     cwe("CWE-502", "Deserialization of Untrusted Data", "CWE-913");
     cwe("CWE-506", "Embedded Malicious Code", "CWE-912");
@@ -414,7 +477,10 @@ class DemoDataInitializer implements ApplicationRunner {
         "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
         at(2024, 3, 29, 17, 15),
         "CWE-506");
+  }
 
+  /** Stany naprawy i raporty incydentów ACME i KDR. */
+  private void vulnerabilities() {
     IncidentId log4shell = id("ACME", "WEB", 42);
     long cve = link(log4shell, "CVE-2021-44228", "shop");
     remediation.change(
@@ -459,6 +525,14 @@ class DemoDataInitializer implements ApplicationRunner {
         "Zaktualizowano bramę i unieważniono wszystkie sesje.",
         null,
         null);
+    remediation.change(
+        vpn,
+        link(vpn, "CWE-119", null),
+        RemediationStatus.REMEDIATED,
+        "14.1-8.50",
+        null,
+        null,
+        null);
     remediation.saveSummary(
         vpn, "Brama VPN działa na poprawionym oprogramowaniu; wszystkie sesje unieważniono.");
     remediation.publish(vpn, null);
@@ -471,6 +545,12 @@ class DemoDataInitializer implements ApplicationRunner {
   }
 
   private long link(IncidentId incident, String reference, String project) {
+    // Słabość podpięta przy tworzeniu incydentu zostaje ta sama.
+    for (IncidentVulnerability existing : remediation.entries(incidentService.get(incident))) {
+      if (existing.getRefId().equals(reference)) {
+        return existing.getId();
+      }
+    }
     return remediation
         .link(incident, reference, RemediationStatus.CONFIRMED, project, null, null)
         .getId();
