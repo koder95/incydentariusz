@@ -804,6 +804,7 @@ class PagesIT {
               "<strong>Alarm</strong> osiczasu77",
               "Wykrycie",
               "https://ioc77.example/A",
+              "IoC to ślady, które mógł zostawić atak",
               "href=\"https://cert.example/77\"")
           .doesNotContain(
               "<script>alert(1)",

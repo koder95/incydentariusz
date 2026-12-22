@@ -38,6 +38,7 @@
         <h2 id="ioc-h">Wskaźniki kompromitacji (IoC)</h2>
         <span class="flex items-center gap-2"><span class="chip-default">{{iocs.size}}</span>{{#canEdit}}<button type="button" class="btn-flat btn-sm" data-dialog-open="iocs-new">Dodaj</button>{{/canEdit}}</span>
       </div>
+      {{> partials/ioc-help}}
       <ul class="grid gap-2">
         {{#iocs}}
         <li class="surface-muted flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:gap-3">
