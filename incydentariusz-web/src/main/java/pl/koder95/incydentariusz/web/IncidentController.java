@@ -243,6 +243,7 @@ class IncidentController {
     filters.put("from", fromDate == null ? null : fromDate.toString());
     filters.put("to", toDate == null ? null : toDate.toString());
     model.addAttribute("pager", Pagers.of(found, "/incidents", filters));
+    model.addAttribute("feedUrl", Pagers.link("/feeds/incidents.atom", filters));
     model.addAttribute("filtered", filters.values().stream().anyMatch(v -> blankToNull(v) != null));
     return "incidents/list";
   }

@@ -275,6 +275,67 @@ class PagesIT {
   }
 
   @Test
+  void apiListsPublishedIncidentsAndRejectsUnknownFilters() {
+    assertThat(mvc.get().uri("/api/v1/incidents?org=acme&project=shop&size=1"))
+        .hasStatusOk()
+        .hasContentTypeCompatibleWith("application/json")
+        .bodyJson()
+        .hasPathSatisfying("$.size", v -> v.assertThat().isEqualTo(1))
+        .hasPathSatisfying("$.items.length()", v -> v.assertThat().isEqualTo(1))
+        .hasPathSatisfying("$.items[0].organization.slug", v -> v.assertThat().isEqualTo("acme"));
+    assertThat(mvc.get().uri("/api/v1/incidents?size=100"))
+        .bodyText()
+        .contains(LOG4SHELL, PHISHING)
+        .doesNotContain(DRAFT, "INF-0193\"", "@incydentariusz.local");
+    for (String filter :
+        List.of("status=DRAFT", "severity=bzdura", "from=jutro", "project=shop", "page=x")) {
+      assertThat(mvc.get().uri("/api/v1/incidents?" + filter))
+          .as(filter)
+          .hasStatus(400)
+          .hasContentTypeCompatibleWith("application/problem+json");
+    }
+    assertThat(mvc.get().uri("/feeds/incidents.atom?status=DRAFT")).hasStatus(400);
+    for (String id : List.of(DRAFT, "INC-XXX-YYY-2026-0001", "nie-id")) {
+      assertThat(mvc.get().uri("/api/v1/incidents/" + id)).as(id).hasStatus(404);
+    }
+    assertThat(mvc.get().uri("/api/v1/nic")).hasStatus(404);
+    assertThat(mvc.head().uri("/feeds/incidents.atom")).hasStatusOk();
+  }
+
+  @Test
+  void apiShowsPublishedDetailsOnly() {
+    assertThat(mvc.get().uri("/api/v1/incidents/" + LOG4SHELL))
+        .hasStatusOk()
+        .bodyJson()
+        .hasPathSatisfying("$.incident.id", v -> v.assertThat().isEqualTo(LOG4SHELL))
+        .hasPathSatisfying(
+            "$.incident.detectedAt", v -> v.assertThat().asString().matches("\\d{4}-.*Z"))
+        .hasPathSatisfying(
+            "$.remediationReport.vulnerabilities[0].id",
+            v -> v.assertThat().isEqualTo("CVE-2021-44228"));
+    // CVE podpięte przed publikacją raportu nie są publiczne (R-VULN-4).
+    assertThat(mvc.get().uri("/api/v1/incidents/" + XZ))
+        .hasStatusOk()
+        .bodyText()
+        .contains("\"remediationReport\":null")
+        .doesNotContain("CVE-2024-3094", "CWE-506");
+  }
+
+  @Test
+  void feedSupportsConditionalRequests() {
+    MvcTestResult feed = mvc.get().uri("/feeds/incidents.atom?org=acme").exchange();
+    assertThat(feed)
+        .hasStatusOk()
+        .hasContentTypeCompatibleWith("application/atom+xml")
+        .bodyText()
+        .contains(LOG4SHELL, "/feeds/incidents.atom?org=acme</id>")
+        .doesNotContain(DRAFT, PHISHING);
+    String etag = feed.getResponse().getHeader("ETag");
+    assertThat(mvc.get().uri("/feeds/incidents.atom?org=acme").header("If-None-Match", etag))
+        .hasStatus(304);
+  }
+
+  @Test
   void anonymousCannotPost() {
     assertThat(
             mvc.post()
@@ -696,6 +757,69 @@ class PagesIT {
           .contains(location.substring("/incidents/".length()), "Wpis ręczny", "8.1");
     }
 
+    /** API i Atom pokazują widok gościa także zespołowi, a ukrycia nie zdradzają (R-INC-8). */
+    @Test
+    void apiAndFeedNeverContainHiddenDetails() throws Exception {
+      RequestPostProcessor self = user(ANALYST);
+      Map<String, String> form =
+          new java.util.HashMap<>(
+              Map.of(
+                  "target", "acme/web",
+                  "title", "Incydent do API",
+                  "summary", "Jawnepodsumowanie76",
+                  "description", "Opis76 **ważny**<script>x</script>",
+                  "impact", "Wplyw76",
+                  "severity", "HIGH",
+                  "detectedAt", "2026-12-01T10:00"));
+      String location = post("/incidents", self, form).getResponse().getRedirectedUrl();
+      String api = "/api/v1" + location;
+      String id = location.substring("/incidents/".length());
+      // Szkic jest niewidoczny nawet dla autora.
+      assertThat(mvc.get().uri(api)).hasStatus(404);
+      post(location + "/status", self, Map.of("status", "PUBLISHED"));
+      post(location + "/iocs", self, Map.of("type", "DOMAIN", "value", "api76.example"));
+      post(
+          location + "/timeline",
+          self,
+          Map.of("type", "DETECTION", "at", "2026-12-01T10:00", "text", "Wpis76"));
+      post(
+          location + "/vulnerabilities",
+          self,
+          Map.of("reference", "CWE-79", "status", "CONFIRMED"));
+      assertThat(mvc.get().uri(api))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Opis76 <strong>", "Wplyw76", "api76.example", "Wpis76")
+          // Autorzy wpisów i nieopublikowane CWE nie są częścią API.
+          .doesNotContain("<script>", "Anna Analityk", "CWE-79");
+      assertThat(mvc.get().uri("/api/v1/incidents?ioc=api76.example")).bodyText().contains(id);
+
+      form.put("hideDetails", "true");
+      post(location, self, form);
+      for (String url :
+          List.of(
+              api,
+              "/api/v1/incidents?q=Jawnepodsumowanie76",
+              "/feeds/incidents.atom?q=Jawnepodsumowanie76")) {
+        assertThat(mvc.get().uri(url))
+            .as(url)
+            .hasStatusOk()
+            .bodyText()
+            .contains(id, "Jawnepodsumowanie76")
+            .doesNotContain("Opis76", "Wplyw76", "api76.example", "Wpis76", "idden");
+      }
+      for (String search : List.of("ioc=api76.example", "q=Opis76", "q=Wplyw76")) {
+        assertThat(mvc.get().uri("/api/v1/incidents?" + search))
+            .as(search)
+            .bodyText()
+            .doesNotContain(id);
+        assertThat(mvc.get().uri("/feeds/incidents.atom?" + search))
+            .as(search)
+            .bodyText()
+            .doesNotContain(id);
+      }
+    }
+
     @Test
     void dependenciesStayInsideTheTeam() throws Exception {
       String base = "/projects/acme/api/dependencies";
@@ -791,11 +915,19 @@ class PagesIT {
                 "/incidents?q=" + secret,
                 "/incidents/" + LOG4SHELL,
                 "/incidents/" + LOG4SHELL + "/remediation",
+                "/api/v1/incidents?q=" + secret,
+                "/api/v1/incidents/" + LOG4SHELL,
+                "/feeds/incidents.atom",
                 "/vulnerabilities/suggest?q=CVE-2099-7777")) {
           var page = mvc.get().uri(url).with(as).exchange();
           if (page.getResponse().getStatus() == 200) {
             String body = page.getResponse().getContentAsString();
-            assertThat(url.contains("q=" + secret) ? body.replace("\"" + secret + "\"", "") : body)
+            assertThat(
+                    url.contains("q=" + secret)
+                        ? body.replace("\"" + secret + "\"", "")
+                            .replace("q&#x3D;" + secret, "")
+                            .replace("?q=" + secret, "")
+                        : body)
                 .as(url)
                 .doesNotContain(secret, "Tajna luka", "CVE-2099-7777");
           }

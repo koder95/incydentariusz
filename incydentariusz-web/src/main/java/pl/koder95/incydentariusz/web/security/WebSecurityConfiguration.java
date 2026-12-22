@@ -1,6 +1,7 @@
 package pl.koder95.incydentariusz.web.security;
 
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.HEAD;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
@@ -80,6 +81,11 @@ public class WebSecurityConfiguration {
                     "/register",
                     "/register/confirm",
                     "/unsubscribe")
+                .permitAll()
+                // Publiczne API i kanał Atom są tylko do odczytu i nie zależą od konta (R-UI-6).
+                .requestMatchers(GET, "/api/v1/**", "/feeds/**")
+                .permitAll()
+                .requestMatchers(HEAD, "/api/v1/**", "/feeds/**")
                 .permitAll()
                 .requestMatchers(POST, "/register", "/unsubscribe")
                 .permitAll()

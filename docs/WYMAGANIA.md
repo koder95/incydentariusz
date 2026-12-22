@@ -159,7 +159,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
   - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
   - **Ukryte są:** opis, diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła, dodatkowe podmioty, powiązane incydenty, historia zmian i raport naprawczy.
-  - Ukryta treść **nie może trafić do odpowiedzi HTTP** (jest usuwana z modelu widoku w kontrolerze, nie tylko w szablonie). Dotyczy to także przyszłego API i kanału Atom (KM 7).
+  - Ukryta treść **nie może trafić do odpowiedzi HTTP** (jest usuwana z modelu widoku w kontrolerze, nie tylko w szablonie). Dotyczy to także API i kanału Atom (R-UI-6).
   - Wyszukiwarka dopasowuje ukryte incydenty tylko po tytule i podsumowaniu.
   - Przy edycji ukrycie i nowa treść zapisują się razem, w jednej transakcji.
   - Osoby spoza organizacji nie dostają informacji, że szczegóły ukryto: strona wygląda jak incydent, który ma tylko podsumowanie. Komunikat „Szczegóły ukryte publicznie” widzi tylko zespół.
@@ -335,7 +335,12 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-UI-4** ✅ Dostępność: etykiety pól, `aria-*` dla sekcji i komunikatów, link „Przejdź do treści”.
 - **R-UI-5** ✅ Strony błędów 403, 404 i 500 w stylu serwisu.
 - **R-UI-7** ✅ Zakładki incydentu bez treści dla oglądającego nie są pokazywane: „CVE / CWE” tylko dla zespołu prowadzącego naprawę albo gdy opublikowany raport zawiera wpisy, „Raport naprawczy” tylko dla zespołu albo po publikacji. Adres ukrytej zakładki przekierowuje na przegląd incydentu, a gdy zostaje sam „Przegląd”, pasek zakładek znika.
-- **R-UI-6** ⬜ (KM 7) Kanał Atom `/feeds/incidents.atom` i JSON API `/api/v1/incidents` tylko do odczytu, z poszanowaniem R-INC-8 i R-ROLE-2.
+- **R-UI-6** ✅ Kanał Atom `/feeds/incidents.atom` i JSON API `/api/v1/incidents` (lista) oraz `/api/v1/incidents/{id}` (szczegóły), tylko do odczytu, z poszanowaniem R-INC-8 i R-ROLE-2.
+  - **Zawsze pokazują widok gościa**, także osobie zalogowanej: szkic daje 404, a ukryte szczegóły wyglądają jak brak treści, bez informacji o ukryciu.
+  - Nie zawierają autorów, historii zmian, oznaczeń informatorów (R-ROLE-6) ani CVE/CWE spoza opublikowanego raportu (R-VULN-4).
+  - Filtry są te same co na liście incydentów. Niepoprawna wartość daje 400, a nie listę bez filtra.
+  - Kanał ma 50 ostatnio zmienionych incydentów, bez opisu i diagnozy, i obsługuje `ETag`. Lista incydentów prowadzi do kanału z wybranymi filtrami.
+  - Markdown jest zwracany jako sanityzowany HTML.
 
 ## 13. Bezpieczeństwo (przekrojowo)
 
@@ -377,7 +382,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):

@@ -54,6 +54,26 @@ Nowe konta zakłada się na `/register`; link aktywacyjny trafia do Mailpit (htt
 
 Konto właściciela serwisu (`kontakt@koder95.pl`) loguje się hasłem i kluczem dostępu (WebAuthn: klucz sprzętowy, Windows Hello, Touch ID, telefon). Przy pierwszym logowaniu hasłem serwis prosi o dodanie klucza; od tej pory bez niego konto nie ma żadnych uprawnień. Klucze są związane z domeną z `INCYDENTARIUSZ_BASE_URL`, więc ten adres musi się zgadzać z adresem, pod którym otwierany jest serwis.
 
+## API i kanał Atom
+
+Tylko do odczytu, bez logowania. Zawsze zwracają to, co widzi gość.
+
+| Adres | Zawartość |
+|---|---|
+| `GET /api/v1/incidents` | lista: `items`, `page`, `size`, `totalItems`, `totalPages` |
+| `GET /api/v1/incidents/{id}` | szczegóły incydentu z diagnozą i opublikowanym raportem naprawczym |
+| `GET /feeds/incidents.atom` | 50 ostatnio zmienionych incydentów |
+
+- Filtry listy i kanału: `q`, `severity`, `status`, `org`, `group`, `project`, `category`, `from`, `to` (`RRRR-MM-DD`), `ioc`. `group` i `project` wymagają `org`.
+- Lista przyjmuje też `page` (od 0) i `size` (domyślnie 20, najwyżej 100).
+- Niepoprawny filtr daje 400 z opisem w polu `detail`, a nieznany incydent i szkic 404.
+- `summary` incydentu to zwykły tekst. `description`, `impact`, `rootCause`, `recommendations`, treść wpisów osi czasu i `summary` raportu to sanityzowany HTML.
+- Daty są w UTC (ISO 8601).
+
+```bash
+curl 'http://localhost:8080/api/v1/incidents?org=acme&severity=CRITICAL'
+```
+
 ## Build i testy
 
 ```bash

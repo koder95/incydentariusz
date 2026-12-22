@@ -37,6 +37,11 @@ public final class Pagers {
         "Strona " + (page.getNumber() + 1) + " z " + page.getTotalPages());
   }
 
+  /** Adres z niepustymi parametrami filtrów. */
+  public static String link(String path, Map<String, String> filters) {
+    return url(path, filters, 0);
+  }
+
   private static String url(String path, Map<String, String> filters, int page) {
     UriComponentsBuilder url = UriComponentsBuilder.fromPath(path);
     // Wartości jako zmienne szablonu, żeby znaki &, + i {} z filtrów były zakodowane.

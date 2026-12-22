@@ -87,7 +87,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Podpowiedź zależności przy podpinaniu CVE do incydentu; odświeżanie CVE z NVD obejmuje też wpisy zależności.
 - **Gotowe, gdy** przechodzi druga część scenariusza 6: gość, czytelnik, zgłaszający i członek innej organizacji nie znajdą zależności w żadnym kanale z R-DEP-3.
 
-### 7.6 Atom i API, R-UI-6 (M)
+### 7.6 Atom i API, R-UI-6 (M) ✅
 - `/api/v1/incidents` (lista, szczegóły) i `/feeds/incidents.atom`, tylko `GET`. Dziś każdy nieznany adres wymaga logowania, więc potrzebne są osobne reguły.
 - Osobne typy odpowiedzi budowane z danych po usunięciu ukrytej treści.
 - **Gotowe, gdy** szkic daje 404, a ukryte pola nie występują w JSON ani w Atomie.
