@@ -60,6 +60,16 @@ class AccessPolicyTest {
   }
 
   @Test
+  void dependenciesAreRestrictedToAnalysts() {
+    assertThat(policy.canManageDependencies(analyst, acme)).isTrue();
+    assertThat(policy.canManageDependencies(manager, acme)).isTrue();
+    assertThat(policy.canManageDependencies(admin, acme)).isTrue();
+    assertThat(policy.canManageDependencies(reporter, acme)).isFalse();
+    assertThat(policy.canManageDependencies(outsider, acme)).isFalse();
+    assertThat(policy.canManageDependencies(null, acme)).isFalse();
+  }
+
+  @Test
   void administratorMayDoEverything() {
     Incident draft = incident(IncidentStatus.DRAFT, reporter);
     assertThat(policy.canManage(admin, acme)).isTrue();

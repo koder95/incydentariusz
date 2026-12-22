@@ -134,6 +134,14 @@ public class AccessPolicy {
     return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
   }
 
+  /**
+   * Zależności projektów organizacji oraz ich CVE/CWE, także sam wgląd: analityk organizacji
+   * (R-DEP-3).
+   */
+  public boolean canManageDependencies(AppUser user, Organization organization) {
+    return has(user, organization, MemberRole.ANALYST);
+  }
+
   /** Usunięcie szkicu: analityk organizacji albo autor szkicu. */
   public boolean canDeleteDraft(AppUser user, Incident incident) {
     return incident.getStatus() == IncidentStatus.DRAFT && canEdit(user, incident);

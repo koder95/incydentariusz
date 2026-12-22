@@ -8,6 +8,7 @@
     {{#repoUrl}}<a href="{{repoUrl}}" class="link mt-1 inline-block text-sm" rel="noopener noreferrer">{{repoUrl}}</a>{{/repoUrl}}
   </div>
   <div class="flex flex-wrap gap-2">
+    {{#canManageDependencies}}<a href="/projects/{{orgSlug}}/{{slug}}/dependencies" class="btn-light">Zależności</a>{{/canManageDependencies}}
     {{#canManage}}<button type="button" class="btn-light" data-dialog-open="edit-project">Edytuj</button>{{/canManage}}
     {{> partials/follow}}
   </div>

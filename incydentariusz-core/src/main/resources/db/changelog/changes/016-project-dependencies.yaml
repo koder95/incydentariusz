@@ -1,0 +1,61 @@
+# Zastrzeżone zależności projektów i ich CVE/CWE (R-DEP-1–3).
+databaseChangeLog:
+  - changeSet:
+      id: 016-project-dependencies
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: project_dependency
+            remarks: Zależność projektu; widzą ją tylko analitycy i zarządcy organizacji oraz administrator.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_project_dependency } }
+              - column:
+                  name: project_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_project_dependency_project, references: project(id), deleteCascade: true }
+              - column: { name: ecosystem, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: name, type: varchar(300), constraints: { nullable: false } }
+              - column: { name: version, type: varchar(100), remarks: Wersja albo zakres wersji., constraints: { nullable: false } }
+              - column: { name: purl, type: varchar(500) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: project_dependency
+            columnNames: project_id, ecosystem, name, version
+            constraintName: uq_project_dependency
+        - createTable:
+            tableName: dependency_vulnerability
+            remarks: CVE albo CWE podpięte do zależności projektu wraz ze stanem naprawy.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_dependency_vulnerability } }
+              - column:
+                  name: dependency_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_dependency_vulnerability_dependency, references: project_dependency(id), deleteCascade: true }
+              - column:
+                  name: cve_id
+                  type: varchar(32)
+                  constraints: { foreignKeyName: fk_dependency_vulnerability_cve, references: cve_entry(cve_id) }
+              - column:
+                  name: cwe_id
+                  type: varchar(16)
+                  constraints: { foreignKeyName: fk_dependency_vulnerability_cwe, references: cwe_entry(cwe_id) }
+              - column: { name: status, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: fixed_version, type: varchar(100) }
+              - column: { name: note, type: varchar(2000) }
+              - column: { name: remediated_at, type: timestamp with time zone }
+              - column:
+                  name: remediated_by
+                  type: bigint
+                  constraints: { foreignKeyName: fk_dependency_vulnerability_remediated_by, references: app_user(id), deleteSetNull: true }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table dependency_vulnerability add constraint ck_dependency_vulnerability_target
+              check ((cve_id is null) <> (cwe_id is null));
+              alter table dependency_vulnerability add constraint ck_dependency_vulnerability_status
+              check (status in ('SUSPECTED', 'CONFIRMED', 'REMEDIATED', 'NOT_AFFECTED', 'RISK_ACCEPTED'));
+              create unique index uq_dependency_vulnerability_cve on dependency_vulnerability (dependency_id, cve_id) where cve_id is not null;
+              create unique index uq_dependency_vulnerability_cwe on dependency_vulnerability (dependency_id, cwe_id) where cwe_id is not null;
+              create index ix_dependency_vulnerability_cve on dependency_vulnerability (cve_id);

@@ -61,6 +61,10 @@ public class WebSecurityConfiguration {
                 // Informatorzy (lista, szczegóły, rejestracja) są tylko dla administracji.
                 .requestMatchers("/admin/**", "/informants/**", "/orgs/*/informants/**")
                 .hasRole("ADMIN")
+                // Zależności projektów są zastrzeżone (R-DEP-3); ta reguła musi stać przed
+                // publicznym /projects/**.
+                .requestMatchers("/projects/*/*/dependencies/**")
+                .authenticated()
                 .requestMatchers("/account/**", "/incidents/new", "/incidents/*/edit")
                 .authenticated()
                 .requestMatchers(

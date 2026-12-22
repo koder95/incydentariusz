@@ -432,6 +432,8 @@ class OrganizationController {
     model.addAttribute("project", view);
     model.addAttribute("canManage", access.canManage(account.get(), organization));
     model.addAttribute(
+        "canManageDependencies", access.canManageDependencies(account.get(), organization));
+    model.addAttribute(
         "follow", SubscriptionController.project(subscriptions, account.get(), project));
     model.addAttribute(
         "incidents", search(IncidentQuery.builder().organization(org.slug()).project(view.slug())));

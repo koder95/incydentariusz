@@ -5,6 +5,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
@@ -693,6 +694,125 @@ class PagesIT {
       assertThat(mvc.get().uri("/cve/CVE-2099-0042").with(outsider))
           .bodyText()
           .contains(location.substring("/incidents/".length()), "Wpis ręczny", "8.1");
+    }
+
+    @Test
+    void dependenciesStayInsideTheTeam() throws Exception {
+      String base = "/projects/acme/api/dependencies";
+      String secret = "tajna-biblioteka";
+      RequestPostProcessor analyst = user(ANALYST);
+      assertThat(mvc.get().uri("/projects/acme/api")).bodyText().contains("href=\"" + base + "\"");
+      assertThat(mvc.get().uri(base))
+          .hasStatusOk()
+          .bodyText()
+          .contains("nie ma jeszcze zależności");
+      assertThat(post(base, analyst, Map.of("ecosystem", "BZDURA", "name", "x", "version", "1")))
+          .hasRedirectedUrl(base)
+          .flash()
+          .containsKey("flashError");
+      long notifications = notificationRepository.count();
+      String dependency =
+          post(
+                  base,
+                  analyst,
+                  Map.of(
+                      "ecosystem",
+                      "NPM",
+                      "name",
+                      secret,
+                      "version",
+                      "<b>1.0",
+                      "purl",
+                      "pkg:npm/" + secret + "@1.0"))
+              .getResponse()
+              .getRedirectedUrl();
+      assertThat(dependency).startsWith(base + "/");
+      post(
+          dependency + "/vulnerabilities",
+          analyst,
+          Map.of(
+              "reference", "CVE-2099-7777",
+              "status", "CONFIRMED",
+              "manualTitle", "Tajna luka",
+              "manualCvss", "7,7"));
+      post(
+          dependency + "/vulnerabilities",
+          analyst,
+          Map.of("reference", "CVE-2021-44228", "status", "SUSPECTED"));
+      post(dependency + "/vulnerabilities", analyst, Map.of("reference", "CWE-1188"));
+      assertThat(mvc.get().uri(dependency))
+          .hasStatusOk()
+          .bodyText()
+          .contains("CVE-2099-7777", "Tajna luka", "7.7", "&lt;b&gt;1.0", "/cve/CVE-2021-44228")
+          // CVE znanego tylko z zależności nie ma w katalogu, więc nie ma też odnośnika.
+          .doesNotContain("/cve/CVE-2099-7777", "<b>1.0");
+      assertThat(mvc.get().uri(base + "?q=TAJNA")).bodyText().contains(secret, "CVE-2099-7777");
+      assertThat(
+              mvc.get().uri("/projects/acme/shop/dependencies/" + dependency.replaceAll(".*/", "")))
+          .hasStatus(404);
+
+      // Zespół incydentu z tym samym CVE dostaje podpowiedź.
+      String vulnerabilities = "/incidents/" + LOG4SHELL + "/vulnerabilities";
+      assertThat(mvc.get().uri(vulnerabilities))
+          .bodyText()
+          .contains("Zależności z tym samym CVE", secret, dependency);
+
+      // Gość trafia na logowanie, a konta bez roli analityka w organizacji dostają 403.
+      for (String url : List.of(base, dependency)) {
+        assertThat(mvc.get().uri(url).with(anonymous()))
+            .hasStatus3xxRedirection()
+            .redirectedUrl()
+            .endsWith("/login");
+      }
+      List<RequestPostProcessor> outsiders =
+          List.of(user("czytelnik@example.test"), user(REPORTER), user(MANAGER));
+      for (RequestPostProcessor as : outsiders) {
+        assertThat(mvc.get().uri(base).with(as)).hasStatus(403);
+        assertThat(mvc.get().uri(dependency).with(as)).hasStatus(403);
+        assertThat(mvc.get().uri(base + "/999999").with(as)).hasStatus(403);
+        assertThat(post(dependency + "/delete", as, Map.of())).hasStatus(403);
+        assertThat(post(dependency + "/vulnerabilities", as, Map.of("reference", "CWE-79")))
+            .hasStatus(403);
+      }
+
+      // Zależności nie ma w żadnym publicznym kanale (R-DEP-3), także dla jej własnego zespołu.
+      List<RequestPostProcessor> everyone = new ArrayList<>(outsiders);
+      everyone.add(anonymous());
+      everyone.add(analyst);
+      for (RequestPostProcessor as : everyone) {
+        assertThat(mvc.get().uri("/cve/CVE-2099-7777").with(as)).hasStatus(404);
+        for (String url :
+            List.of(
+                "/",
+                "/orgs/acme",
+                "/projects/acme/api",
+                "/cve",
+                "/cwe/CWE-1188",
+                "/incidents?q=" + secret,
+                "/incidents/" + LOG4SHELL,
+                "/incidents/" + LOG4SHELL + "/remediation",
+                "/vulnerabilities/suggest?q=CVE-2099-7777")) {
+          var page = mvc.get().uri(url).with(as).exchange();
+          if (page.getResponse().getStatus() == 200) {
+            String body = page.getResponse().getContentAsString();
+            assertThat(url.contains("q=" + secret) ? body.replace("\"" + secret + "\"", "") : body)
+                .as(url)
+                .doesNotContain(secret, "Tajna luka", "CVE-2099-7777");
+          }
+        }
+        if (as != analyst) {
+          assertThat(mvc.get().uri(vulnerabilities).with(as))
+              .bodyText()
+              .doesNotContain(secret, "Zależności z tym samym CVE");
+          assertThat(mvc.get().uri("/projects/acme/api").with(as))
+              .bodyText()
+              .doesNotContain("/dependencies");
+        }
+      }
+      assertThat(notificationRepository.count()).isEqualTo(notifications);
+
+      assertThat(post(dependency + "/delete", analyst, Map.of())).hasRedirectedUrl(base);
+      assertThat(mvc.get().uri(dependency)).hasStatus(404);
     }
 
     @Test

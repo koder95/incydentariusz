@@ -261,14 +261,15 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ### Zależności projektów
 
-- **R-DEP-1** ⬜ (KM 7) W przestrzeni projektu analityk i zarządca organizacji prowadzą listę zależności:
+- **R-DEP-1** ✅ W przestrzeni projektu (`/projects/{org}/{slug}/dependencies`) analityk i zarządca organizacji prowadzą listę zależności:
   - nazwa, wersja (albo zakres wersji) i ekosystem (np. Maven, npm, PyPI, NuGet, obraz kontenera, pakiet systemowy), opcjonalnie identyfikator purl;
   - zależność jest unikalna w projekcie po ekosystemie, nazwie i wersji;
   - zależności można dodawać, poprawiać i usuwać.
-- **R-DEP-2** ⬜ (KM 7) Do zależności podpina się CVE i CWE z lokalnego katalogu na tych samych zasadach co do incydentu (R-VULN-1, R-VULN-2), z ich stanem (R-VULN-3) i wersją naprawczą. Przy podpinaniu CVE do incydentu zespół widzi podpowiedź, które zależności projektu mają to samo CVE.
-- **R-DEP-3** ⬜ (KM 7) **Zależności i ich CVE/CWE są zastrzeżone.**
+- **R-DEP-2** ✅ Do zależności podpina się CVE i CWE z lokalnego katalogu na tych samych zasadach co do incydentu (R-VULN-1, R-VULN-2), z ich stanem (R-VULN-3) i wersją naprawczą. W zakładce CVE/CWE incydentu analityk widzi podpowiedź, które zależności projektów organizacji mają to samo CVE, z ich stanem i wersją naprawczą. Podpięte CVE są odświeżane z NVD tak samo jak CVE incydentów.
+- **R-DEP-3** ✅ **Zależności i ich CVE/CWE są zastrzeżone.**
   - Widzą je tylko analitycy i zarządcy organizacji oraz administrator. Gość trafia na logowanie, inne konta dostają 403, a odnośniki do zależności się nie wyświetlają.
   - Nie trafiają do: publicznych stron projektu i incydentów, wyszukiwarki, katalogów `/cve` i `/cwe` (listy incydentów, liczniki, „Najczęstsze CWE”), raportów naprawczych, powiadomień i e-maili, API, kanału Atom ani synchronizacji z centralą (KM 8).
+  - CVE znane tylko z zależności jest poza katalogiem także dla analityków organizacji: widzą je przy zależności, bez odnośnika do `/cve`. Cały katalog widzi tylko administrator (R-VULN-8).
   - Jak przy R-INC-8, dane są usuwane z modelu w kontrolerze i serwisach, nie tylko ukrywane w szablonie.
 
 ## 10. Subskrypcje i powiadomienia (KM 5)
@@ -376,7 +377,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):

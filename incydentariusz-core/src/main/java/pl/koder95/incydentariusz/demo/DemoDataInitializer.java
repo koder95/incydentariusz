@@ -17,6 +17,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.dependency.DependencyDetails;
+import pl.koder95.incydentariusz.dependency.DependencyEcosystem;
+import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
@@ -30,6 +33,7 @@ import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.MemberRole;
 import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.OrganizationService;
+import pl.koder95.incydentariusz.project.Project;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
@@ -65,6 +69,7 @@ class DemoDataInitializer implements ApplicationRunner {
   private final Clock clock;
   private final RemediationService remediation;
   private final DiagnosisService diagnosis;
+  private final DependencyService dependencies;
   private final IncidentVulnerabilityRepository vulnerabilityLinks;
 
   DemoDataInitializer(
@@ -79,7 +84,9 @@ class DemoDataInitializer implements ApplicationRunner {
       Clock clock,
       RemediationService remediation,
       IncidentVulnerabilityRepository vulnerabilityLinks,
-      DiagnosisService diagnosis) {
+      DiagnosisService diagnosis,
+      DependencyService dependencies) {
+    this.dependencies = dependencies;
     this.diagnosis = diagnosis;
     this.remediation = remediation;
     this.vulnerabilityLinks = vulnerabilityLinks;
@@ -99,6 +106,8 @@ class DemoDataInitializer implements ApplicationRunner {
   public void run(ApplicationArguments args) {
     boolean withoutDiagnosis =
         jdbc.sql("select count(*) from timeline_entry").query(Long.class).single() == 0;
+    boolean withoutDependencies =
+        jdbc.sql("select count(*) from project_dependency").query(Long.class).single() == 0;
     boolean withoutLinks = vulnerabilityLinks.count() == 0;
     if (incidents.count() == 0) {
       AppUser owner = users.findByServiceOwnerTrue().orElse(null);
@@ -117,6 +126,30 @@ class DemoDataInitializer implements ApplicationRunner {
     if (withoutDiagnosis && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
       diagnosis(id("ACME", "WEB", 42));
     }
+    if (withoutDependencies
+        && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+      dependencies();
+    }
+  }
+
+  /** Zależności sklepu ACME; jedna ma to samo CVE co incydent. */
+  private void dependencies() {
+    Project shop = organizations.getProject("acme", "shop");
+    long log4j =
+        dependencies
+            .add(
+                shop,
+                new DependencyDetails(
+                    DependencyEcosystem.MAVEN,
+                    "org.apache.logging.log4j:log4j-core",
+                    "2.14.1",
+                    "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"))
+            .getId();
+    dependencies.link(shop, log4j, "CVE-2021-44228", RemediationStatus.CONFIRMED, null, null);
+    dependencies.add(
+        shop, new DependencyDetails(DependencyEcosystem.NPM, "lodash", "4.17.21", null));
+    dependencies.add(
+        shop, new DependencyDetails(DependencyEcosystem.CONTAINER, "postgres", "17-alpine", null));
   }
 
   /** Oś czasu, IoC i źródła incydentu ACME; adresy z puli zarezerwowanej dla dokumentacji. */

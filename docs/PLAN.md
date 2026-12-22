@@ -81,7 +81,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Szablon pokazuje dziś „Powiązane incydenty” i „Historię zmian” także przy ukrytych szczegółach. Obie sekcje muszą znikać, a wspólne IoC liczą się tylko z incydentów o szczegółach widocznych dla oglądającego.
 - **Gotowe, gdy** szukanie po IoC nie zwraca osobie z zewnątrz incydentu o ukrytych szczegółach.
 
-### 7.5 Zależności projektów, R-DEP-1–3 (L)
+### 7.5 Zależności projektów, R-DEP-1–3 (L) ✅
 - Tabele `project_dependency` i `dependency_vulnerability`, reguła `canManageDependencies` w `AccessPolicy`.
 - Strona `/projects/{org}/{slug}/dependencies`. W konfiguracji bezpieczeństwa jej reguła musi stać **przed** publicznym `/projects/**`.
 - Podpowiedź zależności przy podpinaniu CVE do incydentu; odświeżanie CVE z NVD obejmuje też wpisy zależności.

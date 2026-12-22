@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.Incident;
@@ -52,10 +53,12 @@ import pl.koder95.incydentariusz.taxonomy.Category;
 import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.taxonomy.CategoryService.CategoryNode;
 import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.vulnerability.IncidentVulnerability;
 import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
+import pl.koder95.incydentariusz.web.view.DependencyViews;
 import pl.koder95.incydentariusz.web.view.DiagnosisForms;
 import pl.koder95.incydentariusz.web.view.DiagnosisForms.Rejected;
 import pl.koder95.incydentariusz.web.view.Pagers;
@@ -99,6 +102,7 @@ class IncidentController {
   private final DiagnosisService diagnosis;
   private final DiagnosisForms forms;
   private final RelatedIncidents related;
+  private final DependencyService dependencies;
   private final RevisionService revisions;
   private final RevisionViews revisionViews;
 
@@ -117,7 +121,9 @@ class IncidentController {
       DiagnosisForms forms,
       RelatedIncidents related,
       RevisionService revisions,
-      RevisionViews revisionViews) {
+      RevisionViews revisionViews,
+      DependencyService dependencies) {
+    this.dependencies = dependencies;
     this.related = related;
     this.revisions = revisions;
     this.revisionViews = revisionViews;
@@ -297,8 +303,32 @@ class IncidentController {
               .map(p -> new Option(p.getSlug(), p.getName(), false))
               .toList());
       model.addAttribute("cweSuggestions", remediation.suggestedCwes(incident));
+      model.addAttribute("dependencyHints", dependencyHints(incident));
     }
     return "incidents/vulnerabilities";
+  }
+
+  /** Zależności projektów organizacji z tym samym CVE co incydent (R-DEP-2); dane zastrzeżone. */
+  private List<DependencyViews.Hint> dependencyHints(Incident incident) {
+    if (!access.canManageDependencies(account.get(), incident.getOwnerOrganization())) {
+      return List.of();
+    }
+    List<String> cves =
+        remediation.entries(incident).stream()
+            .filter(v -> v.getCve() != null)
+            .map(IncidentVulnerability::getRefId)
+            .toList();
+    String org = incident.getOwnerOrganization().getSlug();
+    return dependencies.withCves(incident.getOwnerOrganization(), cves).stream()
+        .map(v ->
+            DependencyViews.hint(
+                v,
+                "/projects/"
+                    + org
+                    + "/"
+                    + v.getDependency().getProject().getSlug()
+                    + "/dependencies"))
+        .toList();
   }
 
   @PostMapping("/{publicId}/vulnerabilities")
@@ -397,7 +427,7 @@ class IncidentController {
     return id;
   }
 
-  private static java.math.BigDecimal decimal(String text) {
+  static java.math.BigDecimal decimal(String text) {
     if (text == null || text.isBlank()) {
       return null;
     }
