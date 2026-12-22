@@ -22,19 +22,25 @@ Publiczny katalog `/cve` pokazuje też **każde** CVE z lokalnej bazy, również
 
 ## 2. Decyzje właściciela projektu
 
-Jeśli nie będzie innej decyzji, prace idą według rekomendacji.
+Podjęte:
+
+| # | Decyzja | Wymaganie | Dotyczy |
+|---|---|---|---|
+| D1 | Organizację zakłada każde konto z potwierdzonym adresem. Znacznik weryfikacji nadaje administrator. | R-ORG-5 | 7.1 |
+| D8 | Informator wysyła centrali tylko dane publiczne. Ukryte szczegóły może udostępnić z własnej woli, ale jest to odradzane i domyślnie wyłączone. | R-FED-7 | 8.3, 8.4 |
+| D9 | W centrali można zgłosić incydent organizacji przypisanej do informatora. Numer nadaje informator w odpowiedzi na żądanie centrali. | R-FED-8 | 8.5 |
+
+Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
 | # | Pytanie | Rekomendacja | Blokuje |
 |---|---|---|---|
-| D1 | Kto może założyć organizację? | Każde konto z potwierdzonym adresem. Znacznik weryfikacji nadaje administrator. | 7.1 |
 | D2 | Kto dostaje powiadomienia o raporcie i osi czasu przy ukrytych szczegółach? | Tylko zespół organizacji. | 7.1, 7.3 |
 | D3 | Co pokazuje publiczny katalog CVE? | Tylko CVE z opublikowanych raportów incydentów o jawnych szczegółach. Analityk widzi też wpisy swojej organizacji. | 7.1 |
 | D4 | Token wypisu: skrót czy zmiana wymagania? | Zmienić R-SEC-4. Token musi trafiać do każdego e-maila, a pozwala tylko na wypis. | 7.1 |
 | D5 | Czy ponowne otwarcie odrzuconego incydentu wymaga CWE? | Tak, tak samo jak wyjście z `PUBLISHED`. | 7.2 |
 | D6 | „Źródła” są w R-INC-8 i na stronie incydentu, ale nie mają własnego wymagania. | Dodać R-DIAG-4: etykieta i adres `https`, edycja przez analityka. | 7.3 |
 | D7 | Gdzie trzymać załączniki, jakie formaty i limit? | W PostgreSQL, więc kopia bazy obejmuje wszystko. PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Tylko dla zespołu, bez synchronizacji. | 7.7 |
-| D8 | Czy centrala wydaje ukryte szczegóły innym informatorom? | Nie. Pełna treść trafia tylko do centrali i informatora źródłowego. | 8.3, 8.4 |
-| D9 | Czy w centrali można tworzyć incydenty organizacji przypisanej do informatora? | Nie. Obie strony nadawałyby te same numery `INC-…`. | 8.2 |
+| D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Do tego czasu centrala przechowuje tylko numer i stan zgłoszenia, a dalsza edycja odbywa się u informatora. | 8.5 |
 
 Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
 
@@ -97,27 +103,37 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 ### 8.2 Rejestr informatorów, R-FED-2, R-FED-3, R-ORG-4 (L)
 - Kreator, przypisanie organizacji, zawieszanie, rotacja i unieważnianie tokenu.
 - Numery od `INF-0011` nadawane atomowo, pula `INF-0001`–`0010` tylko dla KDR.
-- Blokada tworzenia incydentów według D9.
+- Lokalne nadawanie numerów w centrali zablokowane dla organizacji przypisanych do informatora. Zgłaszanie ich incydentów w centrali dochodzi w 8.5.
 - Dane z bazy zastępują makiety informatorów.
 
 ### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7 (L)
 - Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
 - Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
 - Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności i załączniki nie wychodzą z instancji.
-- **Gotowe, gdy** ponowiona rewizja nic nie zmienia, starsza daje 409, a obcy slug i szkic są odrzucane.
+- Treść do wysłania powstaje z tych samych danych publicznych co API z 7.6. Udostępnianie ukrytych szczegółów to osobne ustawienie, domyślnie wyłączone, z ostrzeżeniem w panelu.
+- Ukrycie szczegółów po wysłaniu usuwa je w centrali, także z historii zmian.
+- **Gotowe, gdy** ponowiona rewizja nic nie zmienia, starsza daje 409, a obcy slug i szkic są odrzucane. Test potwierdza, że żądanie z domyślnymi ustawieniami nie zawiera ukrytej treści ani informacji o jej pominięciu.
 
 ### 8.4 Pobieranie z centrali, R-FED-4, R-FED-6 (L)
 - Podpisany kanał zmian z kursorem, zapisywanym w tej samej transakcji co dane.
 - Rekordy z centrali są tylko do odczytu. Pilnuje tego `AccessPolicy` i serwis, a nie sam brak przycisków.
 - Import omija regułę CWE z 7.2 i lokalne nadawanie numerów.
+- Szczegóły udostępnione centrali jako ukryte nie wchodzą do kanału zmian dla innych informatorów.
 
-### 8.5 Panel synchronizacji i test całości (M)
+### 8.5 Zgłaszanie w centrali, R-FED-8 (L)
+- Jedyne połączenie w kierunku centrala → informator, więc adres instancji musi być osiągalny z centrali. Informator za zaporą nadal może synchronizować dane, ale nie przyjmie zgłoszeń z centrali.
+- Żądanie podpisane kluczem roboczym centrali, z terminem ważności i unikalnym numerem. Numer chroni przed powtórzeniem i dublowaniem incydentu, gdy odpowiedź zginie.
+- Ochrona centrali przed wywołaniem adresów wewnętrznych: tylko HTTPS, bez przekierowań, bez adresów prywatnych, z limitem czasu.
+- Zgłaszać może osoba z rolą co najmniej zgłaszającej w tej organizacji w centrali.
+- **Gotowe, gdy** ponowione żądanie zwraca ten sam numer, a niedostępny informator nie zostawia w centrali incydentu ani zużytego numeru.
+
+### 8.6 Panel synchronizacji i test całości (M)
 - Prawdziwy stan i kolejka w `/admin/sync`, „Synchronizuj teraz”.
 - Usunięcie `MockData` i obsługi `data-mock`.
 - Test dwóch instancji z osobnymi bazami.
 - **Gotowe, gdy** przechodzi scenariusz 7.
 
-**Kolejność:** 8.1 i 8.2 równolegle, potem 8.3 → 8.4 → 8.5. PR 8.3 wymaga rewizji z 7.4.
+**Kolejność:** 8.1 i 8.2 równolegle, potem 8.3 → 8.4 → 8.5 → 8.6. PR 8.3 wymaga rewizji z 7.4 i publicznej postaci danych z 7.6.
 
 ## 5. Wydanie 1.0
 

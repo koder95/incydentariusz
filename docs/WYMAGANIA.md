@@ -84,6 +84,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Działanie | Gość | Czytelnik | Zgłaszający | Analityk | Zarządca | Admin |
 |---|---|---|---|---|---|---|
 | Opublikowane incydenty (nagłówek, podsumowanie) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Założenie organizacji (R-ORG-5) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Ukryte szczegóły (R-INC-8) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Szkice organizacji | — | — | ✓ | ✓ | ✓ | ✓ |
 | Zgłoszenie incydentu (szkic) | — | — | ✓ | ✓ | ✓ | ✓ |
@@ -112,6 +113,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Zastrzeżenia dodaje i zdejmuje tylko administrator.
 - **R-ORG-3** ✅ Grupy incydentów są własne dla każdej organizacji; slug grupy jest unikalny w organizacji. Zarchiwizowana grupa nie przyjmuje nowych incydentów.
 - **R-ORG-4** ⬜ (KM 8) Slug grupy `inf` jest zastrzeżony dla incydentów samej instancji informatora.
+- **R-ORG-5** ⬜ (KM 7) Organizację może założyć każde konto z potwierdzonym adresem; zostaje jej zarządcą (R-ROLE-4). Zastrzeżone slugi pozostają chronione (R-ORG-2). Znacznik weryfikacji nadaje i zdejmuje tylko administrator.
 
 ## 7. Incydenty
 
@@ -234,9 +236,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   3. informator z numerem `INF-NNNN` i tokenem `inf_…` (256 bitów, pokazywany raz; w bazie tylko SHA-256, z możliwością rotacji i unieważnienia).
 - **R-FED-3** ⬜ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`.
 - **R-FED-4** ⬜ Synchronizacja dwukierunkowa (`/api/federation/v1`):
-  - **wysyłanie (informator → centrala):** przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
+  - **wysyłanie (informator → centrala):** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
   - **pobieranie (centrala → informator):** kanał zmian od kursora;
-  - szkice nigdy nie opuszczają instancji;
+  - szkice nigdy nie opuszczają instancji, w której powstały (zgłoszenie z centrali: R-FED-8);
   - centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora.
 - **R-FED-5** ⬜ Zaufanie wyłącznie do oficjalnej centrali właściciela:
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
@@ -244,7 +246,14 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem.
   - Centrala bez ważnego klucza roboczego nie startuje w trybie `CENTRAL`.
 - **R-FED-6** ⬜ Rekordy pobrane z centrali są lokalnie tylko do odczytu i oznaczone źródłem (`INF-NNNN`).
-- **R-FED-7** ⬜ Ukryte szczegóły (R-INC-8) są synchronizowane razem z flagą i chronione w centrali tak samo jak lokalnie.
+- **R-FED-7** ⬜ **Informator wysyła centrali tylko dane publiczne.**
+  - Z incydentu o ukrytych szczegółach (R-INC-8) wychodzi tylko to, co widać publicznie. Centrala nie żąda ukrytych danych i nie dostaje informacji, że je pominięto.
+  - Informator może włączyć udostępnianie centrali ukrytych szczegółów. Domyślnie jest wyłączone, a interfejs i dokumentacja je odradzają. Udostępnione szczegóły idą z flagą ukrycia, są chronione w centrali tak samo jak lokalnie i nie trafiają do innych informatorów.
+  - Ukrycie szczegółów już wysłanego incydentu wysyła nową rewizję bez nich. Centrala i pozostali informatorzy usuwają je wtedy także z historii zmian.
+- **R-FED-8** ⬜ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.**
+  - Centrala nie nadaje mu numeru, tylko wysyła podpisane żądanie do informatora. Informator tworzy incydent, nadaje identyfikator (R-ID-3) i zwraca go w odpowiedzi.
+  - Ponowione żądanie zwraca ten sam identyfikator i nie tworzy drugiego incydentu.
+  - Gdy informator nie odpowiada albo odmawia, incydent nie powstaje, a zgłaszająca osoba widzi przyczynę i może ponowić zgłoszenie.
 
 ## 12. Interfejs
 
@@ -314,4 +323,4 @@ Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` trac
 5. (KM 6) CVE z NVD z podpowiedzianym CWE → `REMEDIATED` z wersją → incydent `RESOLVED` → publikacja raportu. Przy wpisie `SUSPECTED` publikacja jest odrzucana.
 6. (KM 7) Analityk próbuje przenieść opublikowany incydent do „W analizie” bez CWE i dostaje odmowę. Po podpięciu ogólnego CWE-20 przejście się udaje. Zależność projektu z podpiętym CVE widzi analityk organizacji, a gość i członek innej organizacji nie znajdą jej ani na stronach, ani w katalogu `/cve`.
 7. (KM 8) Incydent
- organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Instancja z obcym kluczem centrali jest odrzucana.
+ organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Szczegóły ukryte u informatora nie docierają do centrali. Incydent tej organizacji zgłoszony w centrali dostaje numer od informatora. Instancja z obcym kluczem centrali jest odrzucana.
