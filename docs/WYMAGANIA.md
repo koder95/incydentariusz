@@ -30,6 +30,7 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 | Główny informator | Administrator instancji wskazany przez `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL`. |
 | Informator | Instancja zarejestrowana w centrali, z numerem `INF-NNNN` (KM 8). |
 | Szkic | Incydent w statusie `DRAFT`, widoczny tylko dla zespołu organizacji. |
+| Zadanie | Nazwana lista czynności (checklista), którą przypisane osoby z zespołu wykonują przy każdym incydencie organizacji (R-TASK-1). |
 
 ## 3. Identyfikator incydentu
 
@@ -84,6 +85,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Działanie | Gość | Czytelnik | Zgłaszający | Analityk | Zarządca | Admin |
 |---|---|---|---|---|---|---|
 | Opublikowane incydenty (nagłówek, podsumowanie) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Założenie organizacji (R-ORG-5) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Ukryte szczegóły (R-INC-8) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Szkice organizacji | — | — | ✓ | ✓ | ✓ | ✓ |
 | Zgłoszenie incydentu (szkic) | — | — | ✓ | ✓ | ✓ | ✓ |
@@ -93,6 +95,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | CVE/CWE, stan naprawy i raport naprawczy przed publikacją | — | — | — | ✓ | ✓ | ✓ |
 | Zależności projektu i ich CVE/CWE (zastrzeżone, R-DEP-3) | — | — | — | ✓ | ✓ | ✓ |
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
+| Podgląd zadań i checklist incydentu (R-TASK-4) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Odhaczanie checklisty (R-TASK-2) | — | — | przypisane | przypisane | przypisane | ✓ |
+| Tworzenie zadań i przypisywanie osób (R-TASK-1) | — | — | — | — | ✓ | ✓ |
 | Panel `/admin` | — | — | — | — | — | ✓ |
 | Informatorzy: lista, szczegóły, rejestracja | — | — | — | — | — | ✓ |
 
@@ -101,7 +106,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-ROLE-3** ✅ Do zespołu można dodać tylko konto z potwierdzonym adresem.
   - Organizacja zawsze ma co najmniej jednego zarządcę: nie da się usunąć ani zdegradować ostatniego.
 - **R-ROLE-4** ✅ Twórca organizacji zostaje jej zarządcą.
-- **R-ROLE-5** ✅ Wyłączone konto traci wszystkie uprawnienia.
+- **R-ROLE-5** ✅ Wyłączone konto traci wszystkie uprawnienia, a jego trwająca sesja się kończy. Konta wyłącza i włącza administrator; nie może wyłączyć własnego konta ani konta właściciela serwisu.
 - **R-ROLE-6** ✅ Informatorzy są widoczni tylko dla administracji instancji: `/informants`, `/informants/{numer}` i `/orgs/{slug}/informants/**` wymagają roli `ADMIN` (gość trafia do logowania, inne konta dostają 403). Pozostałym nie pokazuje się też odnośników ani oznaczeń informatorów: pozycji w menu i stopce, licznika na stronie głównej, sekcji na stronie organizacji, oznaczeń „przez informatora” i „prowadzona przez” ani numeru `INF-NNNN` tej instancji.
 
 ## 6. Organizacje, grupy, projekty, zastrzeżone slugi
@@ -109,9 +114,10 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-ORG-1** ✅ Organizacja ma slug, nazwę, stronę WWW, opis, znacznik weryfikacji i właściciela.
 - **R-ORG-2** ✅ Slugi `acme` i `kdr` należą do właściciela serwisu. Chroni je tabela `reserved_slug` oraz lista z konfiguracji (`INCYDENTARIUSZ_RESERVED_SLUGS`), więc działa to także bez centrali.
   - Porównanie bez względu na wielkość liter.
-  - Zastrzeżenia dodaje i zdejmuje tylko administrator.
+  - Zastrzeżenia dodaje i zdejmuje tylko administrator. Slugów z listy w konfiguracji nie da się zwolnić.
 - **R-ORG-3** ✅ Grupy incydentów są własne dla każdej organizacji; slug grupy jest unikalny w organizacji. Zarchiwizowana grupa nie przyjmuje nowych incydentów.
 - **R-ORG-4** ⬜ (KM 8) Slug grupy `inf` jest zastrzeżony dla incydentów samej instancji informatora.
+- **R-ORG-5** ✅ Organizację może założyć każde konto z potwierdzonym adresem; zostaje jej zarządcą (R-ROLE-4). Zastrzeżone slugi pozostają chronione (R-ORG-2). Znacznik weryfikacji nadaje i zdejmuje tylko administrator. Zarządca zmienia nazwę, stronę i opis organizacji oraz dodaje i zmienia projekty. Adresy stron i repozytoriów muszą być pełnymi adresami HTTP lub HTTPS.
 
 ## 7. Incydenty
 
@@ -124,7 +130,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - projekt;
   - chwila wykrycia (wymagana) i wystąpienia (nie później niż wykrycie);
   - kategorie;
-  - załączniki (dostępne jedynie dla organizacji, formaty dokumentów);
+  - załączniki (R-INC-11);
   - autor.
 - **R-INC-2** ✅ Ważność: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFORMATIONAL`.
 - **R-INC-3** ✅ Statusy i dozwolone przejścia:
@@ -144,9 +150,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - surowy HTML jest wyświetlany jako tekst;
   - dozwolone nagłówki, listy, linki, kod i tabele.
 - **R-INC-6** ✅ Lista incydentów:
-  - filtry: ważność, status, organizacja, grupa, projekt, kategoria, zakres dat;
+  - filtry: ważność, status, organizacja, grupa, projekt, kategoria, zakres dat wykrycia (grupa i projekt po wybraniu organizacji);
   - wyszukiwanie pełnotekstowe w PostgreSQL (`websearch_to_tsquery`, wagi: tytuł A, podsumowanie B, opis C);
-  - strona ma 50 pozycji; wyszukiwanie zwraca najwyżej 1000 dopasowań.
+  - strona ma 50 pozycji, z przejściem do następnych; wyszukiwanie zwraca najwyżej 1000 dopasowań.
 - **R-INC-7** ✅ Zapisywany jest autor incydentu (pokazywany jako „Zgłosił”).
 - **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
   - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
@@ -157,6 +163,35 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Osoby spoza organizacji nie dostają informacji, że szczegóły ukryto: strona wygląda jak incydent, który ma tylko podsumowanie. Komunikat „Szczegóły ukryte publicznie” widzi tylko zespół.
 - **R-INC-9** ⬜ (KM 7) Historia zmian (`incident_revision`: kolejne rewizje ze snapshotem treści, autorem i czasem).
 - **R-INC-10** ⬜ (KM 7) Dodatkowe dotknięte organizacje i projekty (`incident_affected`).
+- **R-INC-11** ⬜ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
+  - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
+  - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
+  - Formaty dokumentów: PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Typ jest sprawdzany po zawartości.
+  - Osoby spoza zespołu nie dowiadują się, że załączniki istnieją.
+
+### Zadania zespołu
+
+- **R-TASK-1** ⬜ (KM 7) **Zadanie** to nazwana lista czynności, które dana rola może wykonywać przy każdym incydencie organizacji. Zadania tworzy, zmienia i archiwizuje zarządca.
+  - Zadanie ma nazwę, wymaganą rolę (`REPORTER`, `ANALYST` albo `MANAGER`) i uporządkowane kroki checklisty.
+  - Do zadania można przypisać kilka osób z zespołu, z rolą co najmniej równą wymaganej. Jedna osoba może mieć wiele zadań.
+  - Przypisanie **nie daje żadnych uprawnień**. Wymagana rola nie może być niższa niż ta, której potrzebują akcje zadania (R-TASK-3).
+  - Usunięcie z zespołu albo obniżenie roli poniżej wymaganej usuwa przypisanie.
+- **R-TASK-2** ⬜ (KM 7) **Checklista incydentu.** Każdy incydent organizacji, także szkic, ma checklistę każdego aktywnego zadania.
+  - Checklista jest wspólna dla przypisanych osób: krok odhacza jedna z nich, a pozostałe widzą kto i kiedy.
+  - Odhaczenie można cofnąć. Nie cofa to skutków akcji.
+  - Zmiana zadania obejmuje incydenty niezakończone. W `RESOLVED` i `REJECTED` checklista zostaje taka, jaka była przy zakończeniu. Odhaczone kroki zachowują treść z chwili odhaczenia.
+- **R-TASK-3** ⬜ (KM 7) **Akcje.** Krok albo ukończenie całej checklisty zadania może wyzwalać akcję: zmianę statusu incydentu (także publikację) albo publikację raportu naprawczego.
+  - Akcję wykonuje osoba odhaczająca, z własnymi uprawnieniami i według tych samych reguł co ręcznie (R-INC-3, R-VULN-4, R-VULN-7). W historii i powiadomieniach wygląda jak jej zwykłe działanie.
+  - Gdy reguła odmawia, krok zostaje nieodhaczony, a komunikat mówi, czego brakuje.
+  - Interfejs pokazuje skutek przed odhaczeniem, np. „zmieni status na: Złagodzony”.
+  - Akcja wykonuje się w incydencie najwyżej raz; ponowne odhaczenie jej nie powtarza.
+  - Akcja nigdy nie cofa incydentu do wcześniejszego etapu ani nie otwiera zakończonego. Gdy incydent jest już w docelowym statusie lub dalej, krok się odhacza bez zmiany statusu.
+- **R-TASK-4** ⬜ (KM 7) Zadania, przypisania i checklisty widzi tylko zespół organizacji i administrator. Nie trafiają na strony publiczne, do API, kanału Atom, powiadomień osób spoza zespołu ani do centrali (KM 8).
+- **R-TASK-5** ⬜ (KM 7) **Widok „Moje zadania”** (`/account/tasks`) pokazuje zalogowanej osobie nieodhaczone kroki zadań, do których jest przypisana, we wszystkich jej organizacjach.
+  - Obejmuje incydenty niezakończone, także szkice. Kroki są pogrupowane według incydentu, a incydenty ułożone od najwyższej ważności, potem od najdawniej wykrytych.
+  - Krok można odhaczyć od razu w tym widoku, na zasadach z R-TASK-2 i R-TASK-3. Nazwa incydentu prowadzi do jego strony.
+  - Krok odhaczony przez inną przypisaną osobę znika z widoku, bo checklista jest wspólna.
+  - Można filtrować po organizacji i zadaniu. Odnośnik w menu konta widzą osoby, które mają przypisane zadanie.
 
 ## 8. Diagnoza (KM 7)
 
@@ -194,6 +229,12 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Po wyjściu z etapu nie da się odpiąć ostatniego CWE incydentu; można je najpierw zastąpić innym.
   - Odmowa przejścia mówi, czego brakuje, i prowadzi do zakładki CVE/CWE. Incydenty, które już są dalej niż `PUBLISHED`, nie są cofane.
 
+- **R-VULN-8** ✅ **Katalog CVE nie zdradza nieopublikowanych prac.** Lista, strona wpisu (404), podpowiedzi, liczniki i „CVE z tą słabością” pokazują:
+  - wszystkim: CVE z opublikowanych raportów incydentów o jawnych szczegółach;
+  - członkom organizacji: także CVE z jej opublikowanych raportów przy ukrytych szczegółach;
+  - analitykom organizacji: także wszystkie CVE podpięte do jej incydentów;
+  - administratorowi: cały katalog.
+
 ### Zależności projektów
 
 - **R-DEP-1** ⬜ (KM 7) W przestrzeni projektu analityk i zarządca organizacji prowadzą listę zależności:
@@ -223,7 +264,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   Pasują subskrypcje organizacji-właściciela, projektu, grupy i samego incydentu. Jedna osoba dostaje jedno powiadomienie na zdarzenie, nawet przy kilku pasujących subskrypcjach; liczy się wtedy najsilniejszy kanał (e-mail od razu > raz dziennie > w aplikacji). Powiadomienia nie dostają: autor zmiany, konta wyłączone i niepotwierdzone, subskrypcje z progiem wyższym niż ważność incydentu.
 - **R-SUB-3** ✅ E-maile trafiają do kolejki (`outbox_email`) w tej samej transakcji co powiadomienie. Wysyła je zadanie cykliczne (`for update skip locked`, więc kilka instancji nie wyśle wiadomości dwa razy). Nieudaną wysyłkę ponawia po 1 min, 5 min, 30 min i 2 h; po 5 próbach wiadomość dostaje status `FAILED`. Każdy e-mail ma link wypisu z losowym tokenem subskrypcji oraz nagłówki `List-Unsubscribe` i `List-Unsubscribe-Post` (wypis jednym kliknięciem, RFC 8058). `GET /unsubscribe` tylko pyta o potwierdzenie (skanery poczty otwierają linki); wypisuje `POST` bez logowania i bez tokenu CSRF.
 - **R-SUB-4** ✅ Licznik nieprzeczytanych w nawigacji. Kliknięcie powiadomienia oznacza je jako przeczytane i prowadzi do incydentu; jest też „Oznacz wszystkie jako przeczytane”. Cudze powiadomienia i subskrypcje dają 404.
-- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji.
+- **R-SUB-5** ✅ Powiadomienia **nie ujawniają** ukrytych szczegółów (R-INC-8) ani szkiców: e-mail zawiera tylko identyfikator, tytuł, organizację, ważność, status i link, a szkic nie tworzy powiadomień aż do publikacji. O publikacji raportu naprawczego przy ukrytych szczegółach dowiaduje się tylko zespół organizacji.
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
@@ -233,18 +274,32 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   2. grupa `INF` w tej organizacji;
   3. informator z numerem `INF-NNNN` i tokenem `inf_…` (256 bitów, pokazywany raz; w bazie tylko SHA-256, z możliwością rotacji i unieważnienia).
 - **R-FED-3** ⬜ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`.
-- **R-FED-4** ⬜ Synchronizacja dwukierunkowa (`/api/federation/v1`):
-  - **wysyłanie (informator → centrala):** przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
-  - **pobieranie (centrala → informator):** kanał zmian od kursora;
-  - szkice nigdy nie opuszczają instancji;
+- **R-FED-4** ⬜ Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
+  - **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
+  - **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);
+  - **odbiór żądań utworzenia incydentu:** po nagłówku w odpowiedzi centrali (R-FED-8);
+  - szkice nigdy nie opuszczają instancji, w której powstały;
   - centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora.
 - **R-FED-5** ⬜ Zaufanie wyłącznie do oficjalnej centrali właściciela:
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
   - klucz publiczny klucza głównego jest wbudowany w aplikację;
   - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem.
   - Centrala bez ważnego klucza roboczego nie startuje w trybie `CENTRAL`.
-- **R-FED-6** ⬜ Rekordy pobrane z centrali są lokalnie tylko do odczytu i oznaczone źródłem (`INF-NNNN`).
-- **R-FED-7** ⬜ Ukryte szczegóły (R-INC-8) są synchronizowane razem z flagą i chronione w centrali tak samo jak lokalnie.
+- **R-FED-6** ⬜ **Informator nie zapisuje w swojej bazie informacji o cudzych incydentach.** Pobiera je z centrali w chwili wyświetlania, pokazuje tylko do odczytu i oznacza źródłem (`INF-NNNN`, z zachowaniem R-ROLE-6). Gdy centrala nie odpowiada, własne incydenty działają normalnie, a w miejscu cudzych jest komunikat.
+- **R-FED-7** ⬜ **Informator wysyła centrali tylko dane publiczne.**
+  - Z incydentu o ukrytych szczegółach (R-INC-8) wychodzi tylko to, co widać publicznie. Centrala nie żąda ukrytych danych i nie dostaje informacji, że je pominięto.
+  - Informator może włączyć udostępnianie centrali ukrytych szczegółów. Domyślnie jest wyłączone, a interfejs i dokumentacja je odradzają. Udostępnione szczegóły idą z flagą ukrycia, są chronione w centrali tak samo jak lokalnie i nie trafiają do innych informatorów.
+  - Ukrycie szczegółów już wysłanego incydentu wysyła nową rewizję bez nich. Centrala usuwa je wtedy także z historii zmian.
+- **R-FED-8** ⬜ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.** Numer nadaje informator:
+  1. centrala zapisuje żądanie utworzenia, bez numeru, w stanie „oczekuje”;
+  2. przy najbliższej synchronizacji informator dostaje w odpowiedzi nagłówek z informacją, że czekają na niego żądania;
+  3. informator pobiera je z osobnego punktu końcowego, tworzy incydent, nadaje identyfikator (R-ID-3) i odsyła go centrali albo odmawia z podaniem przyczyny.
+
+  Osoba zgłaszająca widzi w centrali stan żądania, a po przyjęciu numer. Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
+- **R-FED-9** ⬜ **Centrala wie o załącznikach tylko tyle, że incydent ma co najmniej jeden.** Nie dostaje plików, ich nazw, typów, rozmiarów ani liczby.
+  - Informator wysyła tę informację tylko wtedy, gdy włączy jej udostępnianie. Domyślnie jest wyłączone.
+  - Centrala pokazuje wtedy zespołowi organizacji taki sam przycisk „Załączniki” jak u informatora (R-INC-11), ale przekierowujący do panelu informatora z załącznikami tego incydentu. Dostęp do pliku sprawdza informator, według własnych kont i uprawnień.
+  - Przekierowanie prowadzi wyłącznie pod adres instancji zapisany w rejestrze informatorów. Gdy instancja jest lokalna, odnośnik działa tylko w jej sieci.
 
 ## 12. Interfejs
 
@@ -265,7 +320,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
   Skrypty JS tylko jako pliki statyczne.
 - **R-SEC-3** ✅ Sekrety tylko w zmiennych środowiskowych, nigdy w repozytorium. `.env` jest w `.gitignore`.
-- **R-SEC-4** ✅ Tokeny (aktywacja konta, w przyszłości informatorów i wypisu) są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją.
+- **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, w przyszłości informatorów), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji.
 - **R-SEC-5** ✅ Treść od użytkowników jest zawsze escapowana albo sanityzowana (R-INC-5). Żaden szablon nie wstawia niesanityzowanego HTML.
 
 ## 14. Wymagania techniczne
@@ -296,7 +351,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ (zdarzenia osi czasu dochodzą w KM 7) |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, etap określania słabości, zastrzeżone zależności projektów | ⬜ |
+| 7 | Oś czasu, IoC, powiązania, historia zmian, Atom/API, panel administracyjny, etap określania słabości, zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
@@ -313,5 +368,5 @@ Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` trac
 4. (KM 5) Subskrybent organizacji dostaje powiadomienie w aplikacji i e-mail po publikacji incydentu jej projektu.
 5. (KM 6) CVE z NVD z podpowiedzianym CWE → `REMEDIATED` z wersją → incydent `RESOLVED` → publikacja raportu. Przy wpisie `SUSPECTED` publikacja jest odrzucana.
 6. (KM 7) Analityk próbuje przenieść opublikowany incydent do „W analizie” bez CWE i dostaje odmowę. Po podpięciu ogólnego CWE-20 przejście się udaje. Zależność projektu z podpiętym CVE widzi analityk organizacji, a gość i członek innej organizacji nie znajdą jej ani na stronach, ani w katalogu `/cve`.
-7. (KM 8) Incydent
- organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Instancja z obcym kluczem centrali jest odrzucana.
+7. (KM 8) Incydent organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Szczegóły ukryte u informatora nie docierają do centrali. Incydent tej organizacji zgłoszony w centrali dostaje numer od informatora. Instancja z obcym kluczem centrali jest odrzucana.
+8. (KM 7) Zarządca tworzy zadanie „Analiza” z krokiem zmieniającym status na „W analizie” i przypisuje dwie osoby z rolą analityka. Jedna odhacza krok bez podpiętego CWE i dostaje odmowę, a po podpięciu CWE status się zmienia. Druga widzi krok jako odhaczony, a w jej widoku „Moje zadania” już go nie ma. Analityk bez przypisania nie może go odhaczyć, a gość nie widzi checklisty.

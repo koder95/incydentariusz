@@ -2,20 +2,29 @@ package pl.koder95.incydentariusz.web;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import pl.koder95.incydentariusz.access.AccessPolicy;
+import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.organization.ReservedSlugService;
+import pl.koder95.incydentariusz.user.AccountService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
 import pl.koder95.incydentariusz.web.mock.MockData;
+import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.ModerationItem;
 import pl.koder95.incydentariusz.web.view.Views.ReservedSlug;
@@ -35,13 +44,22 @@ class AdminController {
   private final AppUserRepository users;
   private final ViewMapper views;
   private final MockData data;
+  private final AccountService accounts;
+  private final AccessPolicy access;
+  private final CurrentAccount account;
 
   AdminController(
       IncidentService incidents,
       ReservedSlugService reservedSlugs,
       AppUserRepository users,
       ViewMapper views,
-      MockData data) {
+      MockData data,
+      AccountService accounts,
+      AccessPolicy access,
+      CurrentAccount account) {
+    this.accounts = accounts;
+    this.access = access;
+    this.account = account;
     this.incidents = incidents;
     this.reservedSlugs = reservedSlugs;
     this.users = users;
@@ -74,6 +92,49 @@ class AdminController {
     return "admin/reserved-slugs";
   }
 
+  @PostMapping("/reserved-slugs")
+  String reserveSlug(
+      @RequestParam String slug,
+      @RequestParam(required = false) String reason,
+      RedirectAttributes redirect) {
+    AccessPolicy.require(access.isAdmin(account.get()));
+    try {
+      String reserved = reservedSlugs.reserve(slug, null, reason).getSlug();
+      redirect.addFlashAttribute(
+          "flash", "Zastrzeżono slug " + reserved.toUpperCase(Locale.ROOT) + ".");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/admin/reserved-slugs";
+  }
+
+  @PostMapping("/reserved-slugs/{slug}/release")
+  String releaseSlug(@PathVariable String slug, RedirectAttributes redirect) {
+    AccessPolicy.require(access.isAdmin(account.get()));
+    try {
+      reservedSlugs.release(slug);
+      redirect.addFlashAttribute("flash", "Zwolniono slug " + slug.toUpperCase(Locale.ROOT) + ".");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/admin/reserved-slugs";
+  }
+
+  @PostMapping("/users/{id}/enabled")
+  String enableAccount(
+      @PathVariable long id, @RequestParam boolean enabled, RedirectAttributes redirect) {
+    AppUser admin = account.get();
+    AccessPolicy.require(access.isAdmin(admin));
+    try {
+      AppUser changed = accounts.setEnabled(id, enabled, admin);
+      redirect.addFlashAttribute(
+          "flash", (enabled ? "Włączono konto: " : "Wyłączono konto: ") + changed.getEmail());
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/admin";
+  }
+
   private List<ModerationItem> queue() {
     return incidents
         .search(
@@ -89,22 +150,26 @@ class AdminController {
   }
 
   private List<User> users() {
-    return users.findAll(Sort.by("createdAt", "id")).stream().map(this::user).toList();
+    AppUser viewer = account.get();
+    return users.findAll(Sort.by("createdAt", "id")).stream().map(u -> user(u, viewer)).toList();
   }
 
-  private User user(AppUser user) {
+  private User user(AppUser user, AppUser viewer) {
     String role = user.getRole() == Role.ADMIN ? "Administrator" : "Czytelnik";
     if (user.isServiceOwner()) {
       role = "Właściciel serwisu";
     } else if (!user.isEmailVerified()) {
       role += " (niepotwierdzony)";
     }
+    boolean self = viewer != null && Objects.equals(viewer.getId(), user.getId());
     return new User(
+        user.getId(),
         user.getDisplayName(),
         user.getEmail(),
         role,
         views.display(user.getCreatedAt()),
-        user.isEnabled());
+        user.isEnabled(),
+        !self && !user.isServiceOwner());
   }
 
   private List<ReservedSlug> slugs() {
@@ -114,7 +179,8 @@ class AdminController {
                 s.getSlug().toUpperCase(Locale.ROOT),
                 s.getOwner() == null ? "Właściciel serwisu" : s.getOwner().getDisplayName(),
                 s.getReason(),
-                views.display(s.getCreatedAt())))
+                views.display(s.getCreatedAt()),
+                !reservedSlugs.isPermanent(s.getSlug())))
         .toList();
   }
 

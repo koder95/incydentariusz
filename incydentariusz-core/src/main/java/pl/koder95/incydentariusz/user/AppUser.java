@@ -133,6 +133,11 @@ public class AppUser {
     return emailVerifiedAt;
   }
 
+  /** Włącza albo wyłącza konto. */
+  void changeEnabled(boolean enabled) {
+    this.enabled = enabled;
+  }
+
   public boolean isEnabled() {
     return enabled;
   }

@@ -125,7 +125,9 @@ class PagesIT {
         "/cwe/CWE-79",
         "/cwe?q=injection",
         "/cwe?q=79&page=3",
-        "/cve/CVE-2024-3094",
+        "/incidents?org=acme&group=web&project=shop&category=rce&from=2026-01-01&to=2026-12-31",
+        "/incidents?group=web&from=bzdura&page=-1",
+        "/incidents?page=2147483647",
         "/taxonomy",
         "/login",
         "/login?error",
@@ -171,6 +173,7 @@ class PagesIT {
         "/incidents/nie-id",
         "/orgs/brak",
         "/cve/CVE-1999-0001",
+        "/cve/CVE-2024-3094",
         "/cve/CWE-79",
         "/cwe/CWE-999999",
         "/cwe/xss"
@@ -204,7 +207,9 @@ class PagesIT {
         .contains("aria-label=\"Sekcje\"", "/vulnerabilities\"", "/remediation\"");
 
     assertThat(mvc.get().uri("/cve/CVE-2021-44228")).bodyText().contains(LOG4SHELL, "2.17.1");
-    assertThat(mvc.get().uri("/cve/CVE-2024-3094")).bodyText().doesNotContain(XZ);
+    // CVE z nieopublikowanych prac KDR nie zdradza się nawet w katalogu.
+    assertThat(mvc.get().uri("/cve")).bodyText().doesNotContain("CVE-2024-3094");
+    assertThat(mvc.get().uri("/cwe/CWE-506")).bodyText().doesNotContain("CVE-2024-3094");
     assertThat(mvc.get().uri("/cwe/CWE-502"))
         .bodyText()
         .contains(LOG4SHELL, "CVE-2021-44228", "Deserialization of Untrusted Data");
@@ -213,6 +218,31 @@ class PagesIT {
         .bodyText()
         .contains("CWE-502")
         .doesNotContain("CWE-79\"");
+  }
+
+  @Test
+  void listFiltersByGroupProjectCategoryAndDates() {
+    assertThat(mvc.get().uri("/incidents?org=acme&group=web"))
+        .bodyText()
+        .contains(LOG4SHELL, "id=\"f-group\"", "<option value=\"web\" selected>")
+        .doesNotContain("INC-ACME-INFRA-");
+    assertThat(mvc.get().uri("/incidents?org=acme&project=shop"))
+        .bodyText()
+        .contains(LOG4SHELL)
+        .doesNotContain("INC-ACME-INFRA-");
+    assertThat(mvc.get().uri("/incidents?category=phishing"))
+        .bodyText()
+        .contains(PHISHING)
+        .doesNotContain(LOG4SHELL, "id=\"f-group\"");
+    // Zakres dat obejmuje cały ostatni dzień.
+    assertThat(mvc.get().uri("/incidents?from=2026-11-28&to=2026-11-28"))
+        .bodyText()
+        .contains(LOG4SHELL)
+        .doesNotContain(PHISHING);
+    assertThat(mvc.get().uri("/incidents?from=2026-11-29"))
+        .bodyText()
+        .contains(PHISHING)
+        .doesNotContain(LOG4SHELL);
   }
 
   @Test
@@ -796,6 +826,14 @@ class PagesIT {
 
     @Test
     void adminIsForbiddenForNonAdmin() {
+      for (String url :
+          List.of(
+              "/admin/reserved-slugs?slug=bank",
+              "/admin/reserved-slugs/bank/release",
+              "/admin/users/1/enabled?enabled=false",
+              "/orgs/acme/verified?verified=false")) {
+        assertThat(mvc.post().uri(url).with(csrf())).hasStatus(403);
+      }
       assertThat(mvc.get().uri("/admin")).hasStatus(403);
     }
 
@@ -1004,6 +1042,109 @@ class PagesIT {
     }
   }
 
+  /** Od potwierdzonego konta do opublikowanego incydentu we własnej organizacji. */
+  @Test
+  void confirmedAccountFoundsOrganizationAndPublishesIncident() {
+    AppUser founder = confirmed("zalozyciel@example.test");
+    RequestPostProcessor as = user(founder.getEmail()).roles("READER");
+    assertThat(mvc.get().uri("/orgs")).bodyText().doesNotContain("id=\"new-org\"");
+    assertThat(mvc.get().uri("/orgs").with(as)).bodyText().contains("id=\"new-org\"");
+
+    assertThat(post("/orgs", as, Map.of("slug", "kdr", "name", "Podróbka")))
+        .hasRedirectedUrl("/orgs")
+        .flash()
+        .containsKey("flashError");
+    assertThat(
+            post("/orgs", as, Map.of("slug", "zlaorg", "name", "Zła", "website", "javascript:x")))
+        .flash()
+        .containsKey("flashError");
+    assertThat(mvc.get().uri("/orgs/zlaorg")).hasStatus(404);
+    assertThat(post("/orgs", as, Map.of("slug", "NOWA", "name", "Nowa <b>firma</b>")))
+        .hasRedirectedUrl("/orgs/nowa/groups");
+    assertThat(mvc.get().uri("/incidents/new").with(as))
+        .bodyText()
+        .contains("nie ma jeszcze grupy incydentów");
+
+    assertThat(post("/orgs/nowa/groups", as, Map.of("slug", "web", "name", "WWW")))
+        .hasRedirectedUrl("/orgs/nowa/groups/web");
+    assertThat(post("/orgs/nowa/projects", as, Map.of("slug", "sklep", "name", "Sklep")))
+        .hasRedirectedUrl("/projects/nowa/sklep");
+    assertThat(post("/projects/nowa/sklep", as, Map.of("name", "Sklep internetowy")))
+        .hasRedirectedUrl("/projects/nowa/sklep");
+    assertThat(post("/orgs/nowa", as, Map.of("name", "Nowa firma", "description", "Opis firmy")))
+        .hasRedirectedUrl("/orgs/nowa");
+    assertThat(mvc.get().uri("/orgs/nowa").with(as))
+        .bodyText()
+        .contains("Nowa firma", "Opis firmy", "Sklep internetowy", "id=\"edit-org\"")
+        .doesNotContain("Oznacz jako zweryfikowaną");
+    assertThat(mvc.get().uri("/projects/nowa/sklep").with(as))
+        .bodyText()
+        .contains("id=\"edit-project\"");
+
+    String incident =
+        post(
+                "/incidents",
+                as,
+                Map.of(
+                    "target", "nowa/web",
+                    "title", "Pierwszy incydent",
+                    "severity", "LOW",
+                    "detectedAt", "2026-12-01T10:00"))
+            .getMvcResult()
+            .getResponse()
+            .getRedirectedUrl();
+    assertThat(incident).startsWith("/incidents/INC-NOWA-WEB-");
+    post(incident + "/status", as, Map.of("status", "PUBLISHED"));
+    assertThat(mvc.get().uri(incident)).hasStatusOk().bodyText().contains("Pierwszy incydent");
+
+    // Cudze konto i gość nie zmienią organizacji ani jej projektów.
+    RequestPostProcessor stranger = user(confirmed("obcy@example.test").getEmail()).roles("READER");
+    for (String url : List.of("/orgs/nowa", "/orgs/nowa/projects?slug=x", "/projects/nowa/sklep")) {
+      assertThat(post(url, stranger, Map.of("name", "Przejęta"))).hasStatus(403);
+      assertThat(mvc.post().uri(url).with(csrf()).param("name", "Przejęta"))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .endsWith("/login");
+    }
+    // Zarządca nie nadaje sobie weryfikacji.
+    assertThat(post("/orgs/nowa/verified", as, Map.of("verified", "true"))).hasStatus(403);
+    assertThat(organizationService.get("nowa").isVerified()).isFalse();
+  }
+
+  @Test
+  void disabledAdministratorLosesRunningSession() {
+    AppUser second = confirmed("drugi-admin@example.test");
+    second.makeAdministrator();
+    users.save(second);
+    RequestPostProcessor as = user(second.getEmail()).roles("ADMIN");
+    assertThat(mvc.get().uri("/admin").with(as)).hasStatusOk();
+
+    RequestPostProcessor admin = user(ADMIN).roles("ADMIN");
+    assertThat(
+            post("/admin/users/" + second.getId() + "/enabled", admin, Map.of("enabled", "false")))
+        .hasRedirectedUrl("/admin");
+    assertThat(mvc.get().uri("/admin").with(as))
+        .hasStatus3xxRedirection()
+        .redirectedUrl()
+        .endsWith("/login");
+    assertThat(mvc.get().uri("/").with(as)).hasStatusOk().bodyText().contains("Załóż konto");
+
+    post("/admin/users/" + second.getId() + "/enabled", admin, Map.of("enabled", "true"));
+    assertThat(mvc.get().uri("/admin").with(as)).hasStatusOk();
+  }
+
+  private AppUser confirmed(String email) {
+    AppUser account =
+        new AppUser(
+            email, "Konto testowe", pl.koder95.incydentariusz.user.Role.READER, Instant.now());
+    account.verifyEmail(Instant.now());
+    return users.save(account);
+  }
+
+  private MvcTestResult post(String url, RequestPostProcessor as, Map<String, String> params) {
+    return mvc.post().uri(url).with(as).with(csrf()).params(form(params)).exchange();
+  }
+
   /** Konto bez zespołu: czyta, subskrybuje, ale nie zgłasza. */
   @Nested
   @WithMockUser(username = "czytelnik@example.test")
@@ -1119,6 +1260,34 @@ class PagesIT {
       assertThat(mvc.get().uri("/admin/reserved-slugs"))
           .bodyText()
           .contains("ACME", "KDR", "Właściciel serwisu");
+    }
+
+    @Test
+    void reservesAndReleasesSlugs() {
+      RequestPostProcessor self = user(ADMIN).roles("ADMIN");
+      assertThat(post("/admin/reserved-slugs", self, Map.of("slug", "BANK", "reason", "Znak")))
+          .hasRedirectedUrl("/admin/reserved-slugs");
+      assertThat(mvc.get().uri("/admin/reserved-slugs"))
+          .bodyText()
+          .contains("/admin/reserved-slugs/BANK/release", "Znak")
+          .doesNotContain("/admin/reserved-slugs/ACME/release", "data-mock");
+      assertThat(post("/admin/reserved-slugs/BANK/release", self, Map.of()))
+          .flash()
+          .containsKey("flash");
+      assertThat(post("/admin/reserved-slugs/KDR/release", self, Map.of()))
+          .flash()
+          .containsKey("flashError");
+    }
+
+    @Test
+    void verifiesOrganizationAndSeesWholeCatalog() {
+      RequestPostProcessor self = user(ADMIN).roles("ADMIN");
+      assertThat(mvc.get().uri("/orgs/or1")).bodyText().contains("Oznacz jako zweryfikowaną");
+      post("/orgs/or1/verified", self, Map.of("verified", "true"));
+      assertThat(organizationService.get("or1").isVerified()).isTrue();
+      post("/orgs/or1/verified", self, Map.of("verified", "false"));
+      assertThat(organizationService.get("or1").isVerified()).isFalse();
+      assertThat(mvc.get().uri("/cve/CVE-2024-3094")).hasStatusOk();
     }
 
     @Test

@@ -1,7 +1,10 @@
 {{> layout/header}}
-<div class="mb-6">
-  <h1>Organizacje</h1>
-  <p class="mt-1 muted">Podmioty, których dotyczą incydenty. Slug organizacji jest częścią identyfikatora incydentu.</p>
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1>Organizacje</h1>
+    <p class="mt-1 muted">Podmioty, których dotyczą incydenty. Slug organizacji jest częścią identyfikatora incydentu.</p>
+  </div>
+  {{#canCreate}}<button type="button" class="btn-primary" data-dialog-open="new-org">Załóż organizację</button>{{/canCreate}}
 </div>
 <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
   {{#orgs}}
@@ -25,4 +28,25 @@
   </li>
   {{/orgs}}
 </ul>
+{{#canCreate}}
+<dialog id="new-org" class="modal" aria-labelledby="new-org-h">
+  <form method="post" action="/orgs" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <h2 id="new-org-h">Nowa organizacja</h2>
+    <div class="field">
+      <label for="o-slug" class="label">Slug</label>
+      <input id="o-slug" name="slug" class="input mono uppercase" pattern="[A-Za-z0-9]{2,16}" required placeholder="FIRMA">
+      <p class="hint">2–16 liter lub cyfr, bez myślników. Wchodzi do identyfikatorów incydentów.</p>
+    </div>
+    <div class="field"><label for="o-name" class="label">Nazwa</label><input id="o-name" name="name" class="input" maxlength="200" required></div>
+    <div class="field"><label for="o-web" class="label">Strona WWW</label><input id="o-web" name="website" type="url" class="input" maxlength="500" placeholder="https://"></div>
+    <div class="field"><label for="o-desc" class="label">Opis</label><textarea id="o-desc" name="description" class="textarea min-h-20" maxlength="2000"></textarea></div>
+    <p class="hint">Zostaniesz zarządcą tej organizacji.</p>
+    <div class="flex justify-end gap-2">
+      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+      <button type="submit" class="btn-primary">Załóż</button>
+    </div>
+  </form>
+</dialog>
+{{/canCreate}}
 {{> layout/footer}}

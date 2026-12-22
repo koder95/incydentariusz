@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.Slugs;
+import pl.koder95.incydentariusz.common.WebAddresses;
 import pl.koder95.incydentariusz.incident.IncidentRepository;
 import pl.koder95.incydentariusz.project.Project;
 import pl.koder95.incydentariusz.project.ProjectRepository;
@@ -21,6 +22,10 @@ import pl.koder95.incydentariusz.user.AppUser;
 @Service
 @Transactional
 public class OrganizationService {
+
+  private static final int NAME_LENGTH = 200;
+  private static final int GROUP_NAME_LENGTH = 100;
+  private static final int DESCRIPTION_LENGTH = 2000;
 
   private final OrganizationRepository organizations;
   private final IncidentGroupRepository groups;
@@ -63,10 +68,24 @@ public class OrganizationService {
       throw new RuleViolationException("Slug „%s” jest już zajęty.".formatted(slug));
     }
     Organization organization =
-        organizations.save(new Organization(normalized, requireName(name), actor, clock.instant()));
+        organizations.save(
+            new Organization(normalized, requireName(name, NAME_LENGTH), actor, clock.instant()));
     if (actor != null) {
       memberships.save(new Membership(organization, actor, MemberRole.MANAGER, clock.instant()));
     }
+    return organization;
+  }
+
+  /**
+   * Zakłada organizację od razu ze stroną i opisem.
+   *
+   * @see #create(String, String, AppUser)
+   */
+  public Organization create(
+      String slug, String name, String website, String description, AppUser actor) {
+    Organization organization = create(slug, name, actor);
+    organization.describe(
+        organization.getName(), WebAddresses.optional(website), optionalText(description));
     return organization;
   }
 
@@ -81,7 +100,8 @@ public class OrganizationService {
    */
   public Organization describe(String slug, String name, String website, String description) {
     Organization organization = get(slug);
-    organization.describe(requireName(name), website, description);
+    organization.describe(
+        requireName(name, NAME_LENGTH), WebAddresses.optional(website), optionalText(description));
     return organization;
   }
 
@@ -164,7 +184,11 @@ public class OrganizationService {
     }
     return groups.save(
         new IncidentGroup(
-            organization, normalized, requireName(name), description, clock.instant()));
+            organization,
+            normalized,
+            requireName(name, GROUP_NAME_LENGTH),
+            optionalText(description),
+            clock.instant()));
   }
 
   /**
@@ -246,7 +270,28 @@ public class OrganizationService {
           "Organizacja %s ma już projekt %s.".formatted(organization.getCode(), normalized));
     }
     return projects.save(
-        new Project(organization, normalized, requireName(name), repoUrl, clock.instant()));
+        new Project(
+            organization,
+            normalized,
+            requireName(name, NAME_LENGTH),
+            WebAddresses.optional(repoUrl),
+            clock.instant()));
+  }
+
+  /**
+   * Zmienia nazwę i adres repozytorium projektu. Slug pozostaje bez zmian, bo jest w adresach.
+   *
+   * @param organizationSlug slug organizacji
+   * @param slug slug projektu
+   * @param name nazwa projektu
+   * @param repoUrl adres repozytorium, opcjonalny
+   * @return zmieniony projekt
+   */
+  public Project describeProject(
+      String organizationSlug, String slug, String name, String repoUrl) {
+    Project project = getProject(organizationSlug, slug);
+    project.describe(requireName(name, NAME_LENGTH), WebAddresses.optional(repoUrl));
+    return project;
   }
 
   /**
@@ -274,10 +319,26 @@ public class OrganizationService {
     return projects.findByOrganizationOrderByNameAsc(get(organizationSlug));
   }
 
-  private static String requireName(String name) {
+  private static String requireName(String name, int max) {
     if (name == null || name.isBlank()) {
       throw new RuleViolationException("Nazwa nie może być pusta.");
     }
-    return name.strip();
+    String stripped = name.strip();
+    if (stripped.length() > max) {
+      throw new RuleViolationException("Nazwa może mieć najwyżej " + max + " znaków.");
+    }
+    return stripped;
+  }
+
+  private static String optionalText(String text) {
+    if (text == null || text.isBlank()) {
+      return null;
+    }
+    String stripped = text.strip();
+    if (stripped.length() > DESCRIPTION_LENGTH) {
+      throw new RuleViolationException(
+          "Opis może mieć najwyżej " + DESCRIPTION_LENGTH + " znaków.");
+    }
+    return stripped;
   }
 }

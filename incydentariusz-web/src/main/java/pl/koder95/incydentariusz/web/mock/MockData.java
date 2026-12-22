@@ -25,10 +25,8 @@ import pl.koder95.incydentariusz.web.view.Views.Group;
 import pl.koder95.incydentariusz.web.view.Views.Incident;
 import pl.koder95.incydentariusz.web.view.Views.Informant;
 import pl.koder95.incydentariusz.web.view.Views.Instance;
-import pl.koder95.incydentariusz.web.view.Views.ModerationItem;
 import pl.koder95.incydentariusz.web.view.Views.Org;
 import pl.koder95.incydentariusz.web.view.Views.Project;
-import pl.koder95.incydentariusz.web.view.Views.ReservedSlug;
 import pl.koder95.incydentariusz.web.view.Views.SeverityStat;
 import pl.koder95.incydentariusz.web.view.Views.SyncQueueItem;
 import pl.koder95.incydentariusz.web.view.Views.SyncState;
@@ -468,27 +466,6 @@ public class MockData {
             "SUPPLY", "Łańcuch dostaw", "Zależności, obrazy, narzędzia budowania.", List.of()),
         new Category("RECON", "Rekonesans", "Skanowanie i zbieranie informacji.", List.of()),
         new Category("AVAIL", "Dostępność", "Awarie i ataki na dostępność.", List.of()));
-  }
-
-  public List<ReservedSlug> reservedSlugs() {
-    return List.of(
-        new ReservedSlug("ACME", "Właściciel serwisu", "Organizacja demonstracyjna", "01.12.2026"),
-        new ReservedSlug(
-            "KDR", "Właściciel serwisu", "Organizacja właściciela, INF-0001–0010", "01.12.2026"));
-  }
-
-  public List<ModerationItem> moderationQueue() {
-    return List.of(
-        new ModerationItem(
-            "INC-OR1-OPS-2026-0004",
-            "Nieautoryzowane logowanie do CRM",
-            "anna.k",
-            "04.12.2026 21:10"),
-        new ModerationItem(
-            "INC-ACME-WEB-2026-0043",
-            "XSS w formularzu kontaktowym",
-            "reporter-7",
-            "05.12.2026 08:02"));
   }
 
   public SyncState syncState() {

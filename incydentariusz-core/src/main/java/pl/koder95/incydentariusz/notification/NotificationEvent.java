@@ -12,6 +12,14 @@ public enum NotificationEvent {
   /** Opublikowano raport naprawczy CVE/CWE. */
   REMEDIATION_PUBLISHED;
 
+  /**
+   * Czy zdarzenie dotyczy szczegółów incydentu. O takim zdarzeniu wiedzą tylko osoby, które widzą
+   * szczegóły (R-INC-8).
+   */
+  public boolean concernsDetails() {
+    return this == REMEDIATION_PUBLISHED;
+  }
+
   /** Polska nazwa do wyświetlenia. */
   public String label() {
     return switch (this) {

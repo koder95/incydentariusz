@@ -4,9 +4,13 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Year;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,6 +50,7 @@ import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
+import pl.koder95.incydentariusz.web.view.Pagers;
 import pl.koder95.incydentariusz.web.view.RemediationViews;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
@@ -58,7 +63,7 @@ import pl.koder95.incydentariusz.web.view.Views.Tab;
 @RequestMapping("/incidents")
 class IncidentController {
 
-  /** Na razie jedna strona wyników; stronicowanie dojdzie z większą liczbą danych. */
+  /** Liczba incydentów na stronie listy (R-INC-6). */
   static final int PAGE_SIZE = 50;
 
   private static final Map<String, String> FIELD_LABELS =
@@ -112,6 +117,12 @@ class IncidentController {
       @RequestParam(required = false) String severity,
       @RequestParam(required = false) String status,
       @RequestParam(required = false) String org,
+      @RequestParam(required = false) String group,
+      @RequestParam(required = false) String project,
+      @RequestParam(required = false) String category,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(defaultValue = "0") int page,
       Model model) {
     // Wpisany pełny identyfikator prowadzi wprost do incydentu.
     Optional<IncidentId> typed = IncidentId.tryParse(q);
@@ -124,6 +135,27 @@ class IncidentController {
     if (statusFilter == IncidentStatus.DRAFT) {
       statusFilter = null;
     }
+    // Grupa i projekt mają sens tylko w wybranej organizacji: obce wartości są pomijane.
+    Optional<Organization> organization =
+        organizations.list().stream().filter(o -> o.getSlug().equals(org)).findFirst();
+    List<Option> groups =
+        organization.stream()
+            .flatMap(o -> organizations.groups(o.getSlug()).stream())
+            .map(g ->
+                new Option(
+                    g.getSlug(), g.getCode() + " – " + g.getName(), g.getSlug().equals(group)))
+            .toList();
+    List<Option> projects =
+        organization.stream()
+            .flatMap(o -> organizations.projects(o.getSlug()).stream())
+            .map(p -> new Option(p.getSlug(), p.getName(), p.getSlug().equals(project)))
+            .toList();
+    List<Option> categoryOptions = categoryOptions(categories.tree(), "", category);
+    String groupFilter = selected(groups);
+    String projectFilter = selected(projects);
+    String categoryFilter = selected(categoryOptions);
+    LocalDate fromDate = date(from);
+    LocalDate toDate = date(to);
     Page<Incident> found =
         incidents.search(
             IncidentQuery.builder()
@@ -131,8 +163,14 @@ class IncidentController {
                 .severity(severityFilter)
                 .status(statusFilter)
                 .organization(blankToNull(org))
+                .group(groupFilter)
+                .project(projectFilter)
+                .category(categoryFilter)
+                .detectedBetween(
+                    fromDate == null ? null : views.instant(fromDate.atStartOfDay()),
+                    toDate == null ? null : views.instant(toDate.plusDays(1).atStartOfDay()))
                 .build(),
-            PageRequest.of(0, PAGE_SIZE));
+            PageRequest.of(Pagers.number(page), PAGE_SIZE));
     model.addAttribute("pageTitle", "Incydenty");
     model.addAttribute("q", q == null ? "" : q);
     model.addAttribute("incidents", found.map(views::summary).getContent());
@@ -155,13 +193,48 @@ class IncidentController {
         organizations.list().stream()
             .map(o -> new Option(o.getSlug(), o.getName(), o.getSlug().equals(org)))
             .toList());
-    model.addAttribute(
-        "filtered",
-        q != null && !q.isBlank()
-            || severityFilter != null
-            || statusFilter != null
-            || blankToNull(org) != null);
+    model.addAttribute("groupOptions", groups);
+    model.addAttribute("projectOptions", projects);
+    model.addAttribute("categoryOptions", categoryOptions);
+    model.addAttribute("from", fromDate == null ? "" : fromDate.toString());
+    model.addAttribute("to", toDate == null ? "" : toDate.toString());
+    Map<String, String> filters = new LinkedHashMap<>();
+    filters.put("q", q);
+    filters.put("severity", severityFilter == null ? null : severityFilter.name());
+    filters.put("status", statusFilter == null ? null : statusFilter.name());
+    filters.put("org", org);
+    filters.put("group", groupFilter);
+    filters.put("project", projectFilter);
+    filters.put("category", categoryFilter);
+    filters.put("from", fromDate == null ? null : fromDate.toString());
+    filters.put("to", toDate == null ? null : toDate.toString());
+    model.addAttribute("pager", Pagers.of(found, "/incidents", filters));
+    model.addAttribute("filtered", filters.values().stream().anyMatch(v -> blankToNull(v) != null));
     return "incidents/list";
+  }
+
+  private static List<Option> categoryOptions(
+      List<CategoryNode> nodes, String indent, String selected) {
+    List<Option> options = new ArrayList<>();
+    for (CategoryNode n : nodes) {
+      options.add(new Option(n.slug(), indent + n.name(), n.slug().equals(selected)));
+      options.addAll(categoryOptions(n.children(), indent + "– ", selected));
+    }
+    return options;
+  }
+
+  private static String selected(List<Option> options) {
+    return options.stream().filter(Option::selected).map(Option::value).findFirst().orElse(null);
+  }
+
+  /** Data z pola formularza; niepoprawna jest pomijana jak każdy nieznany filtr. */
+  private static LocalDate date(String value) {
+    try {
+      LocalDate date = value == null || value.isBlank() ? null : LocalDate.parse(value.strip());
+      return date == null || date.getYear() < 1 || date.getYear() > 9998 ? null : date;
+    } catch (DateTimeParseException e) {
+      return null;
+    }
   }
 
   @GetMapping("/{publicId}")
@@ -460,6 +533,7 @@ class IncidentController {
     }
     model.addAttribute("targets", targets);
     model.addAttribute("noTargets", targets.isEmpty());
+    model.addAttribute("noOrganization", orgs.isEmpty());
     model.addAttribute(
         "idPreview",
         isEditing

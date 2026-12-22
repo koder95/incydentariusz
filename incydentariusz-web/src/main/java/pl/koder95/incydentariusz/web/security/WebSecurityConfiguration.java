@@ -24,6 +24,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
@@ -31,6 +32,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.user.AppUserRepository;
 
 /**
  * Bezpieczeństwo warstwy web. Strony do przeglądania rejestru są publiczne; konto jest potrzebne do
@@ -47,6 +49,7 @@ public class WebSecurityConfiguration {
       HttpSecurity http,
       AbuseProtection protection,
       Passkeys passkeys,
+      AppUserRepository users,
       IncydentariuszProperties properties)
       throws Exception {
     URI site = URI.create(properties.baseUrl());
@@ -90,6 +93,7 @@ public class WebSecurityConfiguration {
                 PathPatternRequestMatcher.withDefaults().matcher(POST, "/unsubscribe")))
         .addFilterBefore(
             new LoginThrottleFilter(protection), UsernamePasswordAuthenticationFilter.class)
+        .addFilterBefore(new DisabledAccountFilter(users), AnonymousAuthenticationFilter.class)
         .formLogin(form ->
             form.loginPage("/login")
                 .successHandler(successHandler(protection))

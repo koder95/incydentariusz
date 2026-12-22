@@ -38,12 +38,6 @@
 </div>
 {{/cwes.size}}
 {{^cwes.size}}<div class="card py-10 text-center text-sm muted">Nic nie pasuje do „{{q}}”.</div>{{/cwes.size}}
-{{#pager}}
-<nav class="mt-4 flex items-center justify-between gap-2" aria-label="Strony katalogu">
-  {{#prevUrl}}<a href="{{prevUrl}}" class="btn-light btn-sm" rel="prev">Poprzednia</a>{{/prevUrl}}{{^prevUrl}}<span></span>{{/prevUrl}}
-  <span class="text-sm muted">{{label}}</span>
-  {{#nextUrl}}<a href="{{nextUrl}}" class="btn-light btn-sm" rel="next">Następna</a>{{/nextUrl}}{{^nextUrl}}<span></span>{{/nextUrl}}
-</nav>
-{{/pager}}
+{{> partials/pager}}
 {{/empty}}
 {{> layout/footer}}

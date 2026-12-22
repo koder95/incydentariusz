@@ -19,6 +19,7 @@ import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.user.AccountService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
@@ -32,6 +33,7 @@ class OrganizationServiceIT {
   @Autowired ReservedSlugService reservedSlugs;
   @Autowired IncidentService incidents;
   @Autowired AppUserRepository users;
+  @Autowired AccountService accounts;
 
   AppUser serviceOwner;
   AppUser alice;
@@ -159,5 +161,45 @@ class OrganizationServiceIT {
   private static IncidentDetails details() {
     return new IncidentDetails(
         "Test", null, null, Severity.LOW, null, Instant.now(), null, Set.of());
+  }
+
+  @Test
+  void organizationAndProjectDescriptionsAreValidated() {
+    String slug = uniqueSlug();
+    organizations.create(slug, "Nowa", "https://nowa.example", " ", alice);
+    assertThat(organizations.get(slug).getWebsite()).isEqualTo("https://nowa.example");
+    assertThat(organizations.get(slug).getDescription()).isNull();
+    assertThatThrownBy(() -> organizations.describe(slug, "Nowa", "javascript:alert(1)", null))
+        .isInstanceOf(RuleViolationException.class);
+    assertThatThrownBy(() -> organizations.describe(slug, "x".repeat(201), null, null))
+        .isInstanceOf(RuleViolationException.class);
+
+    organizations.createProject(slug, "sklep", "Sklep", null);
+    organizations.describeProject(slug, "sklep", "Sklep 2", "https://git.example/sklep");
+    assertThat(organizations.getProject(slug, "sklep").getName()).isEqualTo("Sklep 2");
+    assertThatThrownBy(() -> organizations.describeProject(slug, "sklep", "S", "ftp://git.example"))
+        .isInstanceOf(RuleViolationException.class);
+  }
+
+  @Test
+  void reservationCanBeReleasedUnlessPermanent() {
+    String slug = uniqueSlug();
+    reservedSlugs.reserve(slug, null, " ");
+    reservedSlugs.release(slug.toUpperCase());
+    assertThat(organizations.create(slug, "Zwolniona", alice).getSlug()).isEqualTo(slug);
+
+    assertThatThrownBy(() -> reservedSlugs.release("ACME"))
+        .isInstanceOf(RuleViolationException.class)
+        .hasMessageContaining("na stałe");
+  }
+
+  @Test
+  void accountsCanBeDisabledExceptOwnAndServiceOwner() {
+    assertThat(accounts.setEnabled(bob.getId(), false, alice).isEnabled()).isFalse();
+    assertThat(accounts.setEnabled(bob.getId(), true, alice).isEnabled()).isTrue();
+    assertThatThrownBy(() -> accounts.setEnabled(alice.getId(), false, alice))
+        .isInstanceOf(RuleViolationException.class);
+    assertThatThrownBy(() -> accounts.setEnabled(serviceOwner.getId(), false, alice))
+        .isInstanceOf(RuleViolationException.class);
   }
 }

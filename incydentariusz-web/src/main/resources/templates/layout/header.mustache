@@ -29,7 +29,7 @@
     </div>
     <form action="/incidents" method="get" class="ml-auto hidden md:block" role="search">
       <label for="global-search" class="sr-only">Szukaj incydentów</label>
-      <input id="global-search" name="q" type="search" class="input w-48 xl:w-72" placeholder="Szukaj: tytuł, INC-…, IoC, CVE">
+      <input id="global-search" name="q" type="search" class="input w-48 xl:w-72" placeholder="Szukaj: tytuł, treść, INC-…">
     </form>
     <div class="ml-auto flex items-center gap-1 md:ml-2">
       <a href="/incidents" class="btn-light btn-icon md:hidden" aria-label="Szukaj">
@@ -75,7 +75,7 @@
   <div id="mobile-menu" class="hidden border-t border-zinc-200 px-4 py-3 lg:hidden dark:border-zinc-800">
     <form action="/incidents" method="get" class="mb-3 md:hidden" role="search">
       <label for="mobile-search" class="sr-only">Szukaj incydentów</label>
-      <input id="mobile-search" name="q" type="search" class="input" placeholder="Szukaj: tytuł, INC-…, IoC, CVE">
+      <input id="mobile-search" name="q" type="search" class="input" placeholder="Szukaj: tytuł, treść, INC-…">
     </form>
     <div class="grid gap-1">
       <a href="/incidents" class="{{#nav.incidents}}nav-link-active{{/nav.incidents}}{{^nav.incidents}}nav-link{{/nav.incidents}}">Incydenty</a>

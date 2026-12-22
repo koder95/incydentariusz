@@ -1,7 +1,10 @@
 package pl.koder95.incydentariusz.access;
 
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.common.ForbiddenException;
 import pl.koder95.incydentariusz.incident.Incident;
@@ -41,7 +44,31 @@ public class AccessPolicy {
     return has(user, organization, MemberRole.REPORTER);
   }
 
-  /** Grupy, projekty i członkowie organizacji. */
+  /** Zakładanie organizacji: każde włączone konto z potwierdzonym adresem (R-ORG-5). */
+  public boolean canCreateOrganization(AppUser user) {
+    return isAdmin(user) || user != null && user.isEnabled() && user.isEmailVerified();
+  }
+
+  /** Znacznik weryfikacji organizacji nadaje i zdejmuje tylko administrator. */
+  public boolean canVerifyOrganization(AppUser user) {
+    return isAdmin(user);
+  }
+
+  /**
+   * Organizacje, w których konto ma co najmniej wskazaną rolę. Nie uwzględnia administratora, który
+   * może wszystko bez członkostwa.
+   */
+  public Set<Long> organizationsWithRole(AppUser user, MemberRole needed) {
+    if (user == null || !user.isEnabled()) {
+      return Set.of();
+    }
+    return memberships.rolesOf(user).entrySet().stream()
+        .filter(e -> e.getValue().includes(needed))
+        .map(Map.Entry::getKey)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /** Dane, grupy, projekty i członkowie organizacji. */
   public boolean canManage(AppUser user, Organization organization) {
     return has(user, organization, MemberRole.MANAGER);
   }

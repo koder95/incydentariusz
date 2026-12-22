@@ -7,8 +7,14 @@
 {{#formError}}<div class="alert-danger mb-6" role="alert">{{.}}</div>{{/formError}}
 {{#noTargets}}
 <div class="card py-10 text-center">
+  {{#noOrganization}}
   <p class="font-medium">Nie należysz do zespołu żadnej organizacji.</p>
-  <p class="mt-1 text-sm muted">Incydenty zgłaszają członkowie organizacji. Poproś jej zarządcę, aby dodał Cię do zespołu.</p>
+  <p class="mt-1 text-sm muted">Incydenty zgłaszają członkowie organizacji. Poproś zarządcę o dodanie do zespołu albo <a href="/orgs" class="link">załóż własną organizację</a>.</p>
+  {{/noOrganization}}
+  {{^noOrganization}}
+  <p class="font-medium">Twoja organizacja nie ma jeszcze grupy incydentów.</p>
+  <p class="mt-1 text-sm muted">Grupa wchodzi do identyfikatora incydentu. Dodaje ją zarządca organizacji.</p>
+  {{/noOrganization}}
 </div>
 {{/noTargets}}
 {{^noTargets}}

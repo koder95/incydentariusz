@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.Slugs;
@@ -15,14 +16,21 @@ import pl.koder95.incydentariusz.user.AppUser;
 @Transactional
 public class ReservedSlugService {
 
+  private static final int REASON_LENGTH = 300;
+
   private final ReservedSlugRepository reservedSlugs;
   private final OrganizationRepository organizations;
+  private final IncydentariuszProperties properties;
   private final Clock clock;
 
   ReservedSlugService(
-      ReservedSlugRepository reservedSlugs, OrganizationRepository organizations, Clock clock) {
+      ReservedSlugRepository reservedSlugs,
+      OrganizationRepository organizations,
+      IncydentariuszProperties properties,
+      Clock clock) {
     this.reservedSlugs = reservedSlugs;
     this.organizations = organizations;
+    this.properties = properties;
     this.clock = clock;
   }
 
@@ -37,6 +45,10 @@ public class ReservedSlugService {
    *     właściciela
    */
   public ReservedSlug reserve(String slug, AppUser owner, String reason) {
+    String note = reason == null || reason.isBlank() ? null : reason.strip();
+    if (note != null && note.length() > REASON_LENGTH) {
+      throw new RuleViolationException("Powód może mieć najwyżej " + REASON_LENGTH + " znaków.");
+    }
     String normalized = Slugs.requireIdPart(slug);
     if (reservedSlugs.existsById(normalized)) {
       throw new RuleViolationException("Slug „%s” jest już zastrzeżony.".formatted(slug));
@@ -51,13 +63,14 @@ public class ReservedSlugService {
                 "Slug „%s” należy do organizacji innego właściciela.".formatted(slug));
           }
         });
-    return reservedSlugs.save(new ReservedSlug(normalized, owner, reason, clock.instant()));
+    return reservedSlugs.save(new ReservedSlug(normalized, owner, note, clock.instant()));
   }
 
   /**
-   * Zdejmuje zastrzeżenie. Slugi z {@code incydentariusz.reserved-slugs} pozostają chronione.
+   * Zdejmuje zastrzeżenie.
    *
    * @param slug slug organizacji
+   * @throws RuleViolationException gdy slug jest zastrzeżony na stałe ({@link #isPermanent})
    */
   public void release(String slug) {
     String normalized = Slugs.normalize(slug);
@@ -66,7 +79,16 @@ public class ReservedSlugService {
             .findById(normalized == null ? "" : normalized)
             .orElseThrow(() ->
                 new ResourceNotFoundException("Slug „%s” nie jest zastrzeżony.".formatted(slug)));
+    if (isPermanent(normalized)) {
+      throw new RuleViolationException(
+          "Slug „%s” jest zastrzeżony na stałe.".formatted(reservation.getSlug().toUpperCase()));
+    }
     reservedSlugs.delete(reservation);
+  }
+
+  /** Czy slug jest na liście {@code incydentariusz.reserved-slugs}, więc nie można go zwolnić. */
+  public boolean isPermanent(String slug) {
+    return properties.reservedSlugs().contains(slug);
   }
 
   /** Wszystkie zastrzeżenia z bazy w kolejności alfabetycznej. */
