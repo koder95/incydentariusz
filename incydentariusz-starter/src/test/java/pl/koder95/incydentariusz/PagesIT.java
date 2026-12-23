@@ -52,12 +52,16 @@ import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.notification.NotificationRepository;
+import pl.koder95.incydentariusz.organization.MemberRole;
+import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.subscription.SubscriptionRepository;
 import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.subscription.SubscriptionTarget;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
+import pl.koder95.incydentariusz.vulnerability.RemediationService;
+import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
 /**
  * Renderuje strony na prawdziwej bazie z danymi demonstracyjnymi i sprawdza formularze. Kompilator
@@ -100,6 +104,8 @@ class PagesIT {
   @Autowired NotificationRepository notificationRepository;
   @Autowired SubscriptionService subscriptionService;
   @Autowired OrganizationService organizationService;
+  @Autowired MembershipService membershipService;
+  @Autowired RemediationService remediationService;
 
   static Stream<String> publicPages() {
     return Stream.of(
@@ -1755,6 +1761,138 @@ class PagesIT {
 
   private MvcTestResult post(String url, RequestPostProcessor as, Map<String, String> params) {
     return mvc.post().uri(url).with(as).with(csrf()).params(form(params)).exchange();
+  }
+
+  /** Scenariusz 8: wspólna checklista z akcją i „Moje zadania”, niewidoczne poza zespołem. */
+  @Test
+  void teamTaskGoesFromManagerToChecklist() throws Exception {
+    AppUser boss = confirmed("szef-zadan@example.test");
+    AppUser first = confirmed("pierwsza-zadan@example.test");
+    AppUser second = confirmed("druga-zadan@example.test");
+    AppUser unassigned = confirmed("wolna-zadan@example.test");
+    organizationService.create("zadaniowo", "Zadaniowo", boss);
+    organizationService.createGroup("zadaniowo", "web", "Web", null);
+    for (AppUser analyst : List.of(first, second, unassigned)) {
+      membershipService.add("zadaniowo", analyst.getEmail(), MemberRole.ANALYST);
+    }
+    IncidentId id =
+        incidentService
+            .create(
+                "zadaniowo",
+                "web",
+                new IncidentDetails(
+                    "Incydent z zadaniem",
+                    "Opis",
+                    null,
+                    Severity.HIGH,
+                    null,
+                    Instant.now(),
+                    null,
+                    Set.of()),
+                first)
+            .getIncidentId();
+    incidentService.changeStatus(id, IncidentStatus.PUBLISHED, first);
+    String incident = "/incidents/" + id.format();
+    String panel = "/orgs/zadaniowo/tasks";
+    RequestPostProcessor manager = user(boss.getEmail());
+    RequestPostProcessor analyst = user(first.getEmail());
+
+    // Zadanie z akcją tworzy tylko zarządca, a za niska rola wraca do formularza z treścią.
+    var task = new org.springframework.util.LinkedMultiValueMap<String, String>();
+    task.add("name", "Analiza <wstępna>");
+    task.add("role", "REPORTER");
+    task.addAll("stepId", List.of("", "", ""));
+    task.addAll("stepText", List.of("Zbierz-tajne-logi", "", "Zacznij analizę"));
+    task.addAll("stepAction", List.of("", "", "INVESTIGATE"));
+    task.addAll("assignee", List.of(first.getId().toString(), second.getId().toString()));
+    assertThat(mvc.post().uri(panel).with(manager).with(csrf()).params(task))
+        .hasStatusOk()
+        .bodyText()
+        .contains("co najmniej roli", "Zbierz-tajne-logi");
+    task.set("role", "ANALYST");
+    assertThat(mvc.post().uri(panel).with(analyst).with(csrf()).params(task)).hasStatus(403);
+    assertThat(mvc.post().uri(panel).with(manager).with(csrf()).params(task))
+        .hasRedirectedUrl(panel);
+    String list = page(panel, manager);
+    assertThat(list).contains("Analiza &lt;wstępna&gt;", "zmieni status na: W analizie");
+    String edit = list.replaceAll("(?s).*?href=\"(" + panel + "/\\d+)\".*", "$1");
+    assertThat(page(edit, manager)).contains("Zacznij analizę");
+    assertThat(page(panel, analyst)).contains("Zbierz-tajne-logi").doesNotContain("Archiwizuj");
+    assertThat(mvc.get().uri(edit).with(analyst)).hasStatus(403);
+    assertThat(post(edit + "/archive", analyst, Map.of("archived", "true"))).hasStatus(403);
+
+    // Skutek widać przed odhaczeniem; bez CWE reguła odmawia.
+    String mine = page("/account/tasks", analyst);
+    assertThat(mine)
+        .contains("Incydent z zadaniem", "Zbierz-tajne-logi", "zmieni status na: W analizie");
+    assertThat(page("/", analyst)).contains("href=\"/account/tasks\"");
+    List<String> steps =
+        java.util.regex.Pattern.compile("action=\"(" + incident + "/tasks/\\d+)\"")
+            .matcher(mine)
+            .results()
+            .map(m -> m.group(1))
+            .toList();
+    assertThat(steps).hasSize(2);
+    Map<String, String> check =
+        Map.of("checked", "true", "version", "INVESTIGATE/", "mine", "true", "org", "zadaniowo");
+    assertThat(post(steps.get(1), analyst, check))
+        .hasRedirectedUrl("/account/tasks?org=zadaniowo")
+        .flash()
+        .extractingByKey("flashError")
+        .asString()
+        .contains("CWE");
+    assertThat(incidentService.get(id).getStatus()).isEqualTo(IncidentStatus.PUBLISHED);
+    remediationService.link(id, "CWE-79", RemediationStatus.SUSPECTED, null, null, null);
+    assertThat(post(steps.get(1), analyst, check)).flash().containsKey("flash");
+    assertThat(incidentService.get(id).getStatus()).isEqualTo(IncidentStatus.INVESTIGATING);
+
+    // Druga przypisana osoba widzi odhaczony krok, ale już nie w „Moich zadaniach”.
+    RequestPostProcessor colleague = user(second.getEmail());
+    assertThat(page(incident, colleague)).contains("1 z 2", "Odhaczone:", "Cofnij");
+    assertThat(page("/account/tasks", colleague))
+        .contains("Zbierz-tajne-logi")
+        .doesNotContain("Zacznij analizę");
+    Map<String, String> plain = Map.of("checked", "true", "version", "/");
+    RequestPostProcessor free = user(unassigned.getEmail());
+    assertThat(page(incident, free)).contains("Zbierz-tajne-logi").doesNotContain(steps.get(0));
+    assertThat(page("/account/tasks", free)).doesNotContain("Zbierz-tajne-logi");
+    assertThat(post(steps.get(0), free, plain)).hasStatus(403);
+
+    // Poza zespołem zadania nie istnieją.
+    for (RequestPostProcessor as : List.of(anonymous(), user(MANAGER), user(ANALYST))) {
+      for (String url :
+          List.of(incident, "/orgs/zadaniowo", "/feeds/incidents.atom", "/api/v1" + incident)) {
+        assertThat(mvc.get().uri(url).with(as))
+            .hasStatusOk()
+            .bodyText()
+            .doesNotContain("Zbierz-tajne-logi", "Analiza &lt;", "checklists", panel);
+      }
+    }
+    for (String url : List.of(panel, edit, "/account/tasks")) {
+      assertThat(mvc.get().uri(url).with(anonymous()))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .endsWith("/login");
+    }
+    for (String url : List.of(panel, edit, panel + "/999999", panel + "/new")) {
+      assertThat(mvc.get().uri(url).with(user(ANALYST))).hasStatus(403);
+    }
+    assertThat(post(steps.get(0), user(ANALYST), plain)).hasStatus(403);
+    assertThat(post("/incidents/" + DRAFT + "/tasks/1", user(MANAGER), plain)).hasStatus(404);
+
+    // Osoba usunięta z zespołu traci zadania razem z pozycją w menu.
+    membershipService.remove("zadaniowo", second.getId());
+    assertThat(page("/account/tasks", colleague))
+        .contains("Nie masz przypisanych zadań")
+        .doesNotContain("Zbierz-tajne-logi");
+    assertThat(page("/", colleague)).doesNotContain("href=\"/account/tasks\"");
+    assertThat(post(steps.get(0), colleague, plain)).hasStatus(403);
+  }
+
+  private String page(String url, RequestPostProcessor as) throws Exception {
+    MvcTestResult result = mvc.get().uri(url).with(as).exchange();
+    assertThat(result).hasStatusOk();
+    return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
   }
 
   /** Konto bez zespołu: czyta, subskrybuje, ale nie zgłasza. */

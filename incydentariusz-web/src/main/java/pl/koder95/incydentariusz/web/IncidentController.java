@@ -51,6 +51,7 @@ import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.subscription.SubscriptionService;
+import pl.koder95.incydentariusz.task.ChecklistService;
 import pl.koder95.incydentariusz.taxonomy.Category;
 import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.taxonomy.CategoryService.CategoryNode;
@@ -66,6 +67,7 @@ import pl.koder95.incydentariusz.web.view.DiagnosisForms.Rejected;
 import pl.koder95.incydentariusz.web.view.Pagers;
 import pl.koder95.incydentariusz.web.view.RemediationViews;
 import pl.koder95.incydentariusz.web.view.RevisionViews;
+import pl.koder95.incydentariusz.web.view.TaskViews;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
 import pl.koder95.incydentariusz.web.view.Views.IncidentDetail;
@@ -108,6 +110,8 @@ class IncidentController {
   private final RevisionService revisions;
   private final RevisionViews revisionViews;
   private final AttachmentService attachments;
+  private final ChecklistService checklists;
+  private final TaskViews taskViews;
 
   IncidentController(
       IncidentService incidents,
@@ -126,7 +130,11 @@ class IncidentController {
       RevisionService revisions,
       RevisionViews revisionViews,
       DependencyService dependencies,
-      AttachmentService attachments) {
+      AttachmentService attachments,
+      ChecklistService checklists,
+      TaskViews taskViews) {
+    this.checklists = checklists;
+    this.taskViews = taskViews;
     this.attachments = attachments;
     this.dependencies = dependencies;
     this.related = related;
@@ -786,6 +794,15 @@ class IncidentController {
     model.addAttribute("canAttach", access.canAttach(user, incident));
     model.addAttribute("attachmentFormats", AttachmentFormat.extensions(","));
     model.addAttribute("attachmentMaxBytes", String.valueOf(AttachmentService.MAX_SIZE));
+    // Checklisty tylko dla zespołu (R-TASK-4); pozostali nie dostają ich nawet w modelu.
+    model.addAttribute(
+        "checklists",
+        "overview".equals(activeTab) && access.canSeeTasks(user, incident.getOwnerOrganization())
+            ? checklists.of(incident, user).stream()
+                .map(c -> taskViews.full(c, incident.getPublicId()))
+                .toList()
+            : List.of());
+    model.addAttribute("back", null);
     model.addAttribute("follow", SubscriptionController.incident(subscriptions, user, incident));
     model.addAttribute(
         "authorName", incident.getAuthor() == null ? null : incident.getAuthor().getDisplayName());

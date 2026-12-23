@@ -13,6 +13,7 @@ import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.organization.MemberRole;
 import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.Organization;
+import pl.koder95.incydentariusz.task.TeamTask;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.Role;
 
@@ -132,6 +133,25 @@ public class AccessPolicy {
   /** Dodawanie i usuwanie załączników: kto może edytować incydent. */
   public boolean canAttach(AppUser user, Incident incident) {
     return canEdit(user, incident);
+  }
+
+  /** Zadania, przypisania i checklisty incydentów organizacji: tylko zespół (R-TASK-4). */
+  public boolean canSeeTasks(AppUser user, Organization organization) {
+    return isMember(user, organization);
+  }
+
+  /** Tworzenie, zmiana i archiwizacja zadań oraz przypisywanie osób: zarządca. */
+  public boolean canManageTasks(AppUser user, Organization organization) {
+    return canManage(user, organization);
+  }
+
+  /**
+   * Odhaczanie kroków zadania: przypisana osoba, która nadal ma wymaganą rolę, albo administrator.
+   * Samo przypisanie nie daje prawa do akcji; te sprawdza się osobno.
+   */
+  public boolean canCheckTask(AppUser user, TeamTask task) {
+    return isAdmin(user)
+        || has(user, task.getOrganization(), task.getRequiredRole()) && task.isAssigned(user);
   }
 
   /** Publikacja i zmiany statusu: analityk organizacji. */

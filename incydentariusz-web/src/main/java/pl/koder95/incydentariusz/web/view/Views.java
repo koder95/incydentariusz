@@ -36,6 +36,31 @@ public final class Views {
       String incidentId,
       boolean canDelete) {}
 
+  /**
+   * Checklista zadania w incydencie.
+   *
+   * @param effect skutek ukończenia; {@code null}, gdy nic się nie stanie
+   * @param progress np. „1 z 3”; {@code null} w „Moich zadaniach”, gdzie widać tylko nieodhaczone
+   */
+  public record ChecklistView(
+      String name,
+      String assignees,
+      String effect,
+      String progress,
+      boolean canCheck,
+      List<ChecklistStep> steps) {}
+
+  /**
+   * Krok checklisty.
+   *
+   * @param url adres odhaczania
+   * @param effect skutek odhaczenia; {@code null}, gdy nic się nie stanie
+   * @param version akcje widziane przez oglądającego
+   * @param info kto i kiedy odhaczył
+   */
+  public record ChecklistStep(
+      String url, String text, String effect, String version, boolean checked, String info) {}
+
   public record Org(
       String slug,
       String code,

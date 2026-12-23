@@ -1,6 +1,5 @@
 package pl.koder95.incydentariusz.web;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -38,7 +37,6 @@ import pl.koder95.incydentariusz.organization.Membership;
 import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
-import pl.koder95.incydentariusz.organization.SlugPolicy;
 import pl.koder95.incydentariusz.project.Project;
 import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.user.AppUser;
@@ -50,7 +48,6 @@ import pl.koder95.incydentariusz.web.view.Views;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
 import pl.koder95.incydentariusz.web.view.Views.Option;
 import pl.koder95.incydentariusz.web.view.Views.Org;
-import pl.koder95.incydentariusz.web.view.Views.Tab;
 
 /**
  * Organizacje (podmioty), ich grupy incydentów, projekty i zespoły. Informatorzy i kreator ich
@@ -63,7 +60,7 @@ class OrganizationController {
   private final MembershipService memberships;
   private final IncidentService incidents;
   private final IncidentStatistics statistics;
-  private final SlugPolicy slugPolicy;
+  private final OrganizationHeader headers;
   private final AccessPolicy access;
   private final CurrentAccount account;
   private final ViewMapper views;
@@ -78,7 +75,7 @@ class OrganizationController {
       MembershipService memberships,
       IncidentService incidents,
       IncidentStatistics statistics,
-      SlugPolicy slugPolicy,
+      OrganizationHeader headers,
       AccessPolicy access,
       CurrentAccount account,
       ViewMapper views,
@@ -92,7 +89,7 @@ class OrganizationController {
     this.memberships = memberships;
     this.incidents = incidents;
     this.statistics = statistics;
-    this.slugPolicy = slugPolicy;
+    this.headers = headers;
     this.access = access;
     this.account = account;
     this.views = views;
@@ -582,58 +579,11 @@ class OrganizationController {
   }
 
   private Org header(Organization organization, Model model, String activeTab) {
-    Org org = org(organization, statistics.perOrganization());
-    AppUser user = account.get();
-    String base = "/orgs/" + org.slug();
-    model.addAttribute("org", org);
-    model.addAttribute("canManage", access.canManage(user, organization));
-    model.addAttribute(
-        "follow", SubscriptionController.organization(subscriptions, user, organization));
-    List<Tab> tabs =
-        new ArrayList<>(
-            List.of(
-                new Tab("Przegląd", base, "overview".equals(activeTab), null),
-                new Tab(
-                    "Grupy incydentów",
-                    base + "/groups",
-                    "groups".equals(activeTab),
-                    organizations.groups(org.slug()).size())));
-    if (access.isMember(user, organization)) {
-      tabs.add(
-          new Tab(
-              "Zespół",
-              base + "/members",
-              "members".equals(activeTab),
-              memberships.members(org.slug()).size()));
-    }
-    if (access.canSeeAttachments(user, organization)) {
-      tabs.add(
-          new Tab(
-              "Załączniki",
-              base + "/attachments",
-              "attachments".equals(activeTab),
-              Math.toIntExact(attachments.count(organization))));
-    }
-    if (access.canDecideAffected(user, organization)) {
-      tabs.add(
-          new Tab(
-              "Wskazania",
-              base + "/affected",
-              "affected".equals(activeTab),
-              Math.toIntExact(affected.pending(organization))));
-    }
-    model.addAttribute("tabs", tabs);
-    model.addAttribute(
-        "breadcrumbs", List.of(new Crumb("Organizacje", "/orgs"), new Crumb(org.name(), null)));
-    return org;
+    return headers.show(organization, model, activeTab);
   }
 
   private Org org(Organization organization, Map<Long, Long> counts) {
-    return views.org(
-        organization,
-        counts,
-        organizations.projects(organization.getSlug()).size(),
-        slugPolicy.isReserved(organization.getSlug()));
+    return headers.org(organization, counts);
   }
 
   private boolean hasInformantGroup(String orgSlug) {

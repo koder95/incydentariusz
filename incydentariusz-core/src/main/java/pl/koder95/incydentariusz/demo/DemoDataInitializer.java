@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -32,8 +33,12 @@ import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.MemberRole;
 import pl.koder95.incydentariusz.organization.MembershipService;
+import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.project.Project;
+import pl.koder95.incydentariusz.task.TaskAction;
+import pl.koder95.incydentariusz.task.TaskDetails;
+import pl.koder95.incydentariusz.task.TaskService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
@@ -70,6 +75,7 @@ class DemoDataInitializer implements ApplicationRunner {
   private final RemediationService remediation;
   private final DiagnosisService diagnosis;
   private final DependencyService dependencies;
+  private final TaskService tasks;
   private final IncidentVulnerabilityRepository vulnerabilityLinks;
 
   DemoDataInitializer(
@@ -85,7 +91,9 @@ class DemoDataInitializer implements ApplicationRunner {
       RemediationService remediation,
       IncidentVulnerabilityRepository vulnerabilityLinks,
       DiagnosisService diagnosis,
-      DependencyService dependencies) {
+      DependencyService dependencies,
+      TaskService tasks) {
+    this.tasks = tasks;
     this.dependencies = dependencies;
     this.diagnosis = diagnosis;
     this.remediation = remediation;
@@ -108,6 +116,8 @@ class DemoDataInitializer implements ApplicationRunner {
         jdbc.sql("select count(*) from timeline_entry").query(Long.class).single() == 0;
     boolean withoutDependencies =
         jdbc.sql("select count(*) from project_dependency").query(Long.class).single() == 0;
+    boolean withoutTasks =
+        jdbc.sql("select count(*) from team_task").query(Long.class).single() == 0;
     boolean withoutLinks = vulnerabilityLinks.count() == 0;
     if (incidents.count() == 0) {
       AppUser owner = users.findByServiceOwnerTrue().orElse(null);
@@ -130,6 +140,40 @@ class DemoDataInitializer implements ApplicationRunner {
         && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
       dependencies();
     }
+    if (withoutTasks && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+      tasks();
+    }
+  }
+
+  /** Zadania zespołu ACME; kroki zmieniające status pokazują akcje. */
+  private void tasks() {
+    Set<Long> analyst =
+        users.findByEmail("analityk@incydentariusz.local").stream()
+            .map(AppUser::getId)
+            .collect(Collectors.toSet());
+    Organization acme = organizations.get("acme");
+    tasks.create(
+        acme,
+        new TaskDetails(
+            "Analiza",
+            MemberRole.ANALYST,
+            null,
+            List.of(
+                new TaskDetails.Step(null, "Zabezpiecz logi i dowody", null),
+                new TaskDetails.Step(
+                    null, "Wskaż słabość CWE i zacznij analizę", TaskAction.INVESTIGATE),
+                new TaskDetails.Step(null, "Potwierdź ograniczenie skutków", TaskAction.MITIGATE)),
+            analyst));
+    tasks.create(
+        acme,
+        new TaskDetails(
+            "Zamknięcie incydentu",
+            MemberRole.ANALYST,
+            TaskAction.RESOLVE,
+            List.of(
+                new TaskDetails.Step(null, "Opublikuj raport naprawczy", TaskAction.PUBLISH_REPORT),
+                new TaskDetails.Step(null, "Powiadom zespół o wnioskach", null)),
+            analyst));
   }
 
   /** Zależności sklepu ACME; jedna ma to samo CVE co incydent. */

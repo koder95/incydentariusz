@@ -188,23 +188,25 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ### Zadania zespołu
 
-- **R-TASK-1** ⬜ (KM 7) **Zadanie** to nazwana lista czynności, które dana rola może wykonywać przy każdym incydencie organizacji. Zadania tworzy, zmienia i archiwizuje zarządca.
+- **R-TASK-1** ✅ (KM 7) **Zadanie** to nazwana lista czynności, które dana rola może wykonywać przy każdym incydencie organizacji. Zadania tworzy, zmienia i archiwizuje zarządca.
   - Zadanie ma nazwę, wymaganą rolę (`REPORTER`, `ANALYST` albo `MANAGER`) i uporządkowane kroki checklisty.
   - Do zadania można przypisać kilka osób z zespołu, z rolą co najmniej równą wymaganej. Jedna osoba może mieć wiele zadań.
   - Przypisanie **nie daje żadnych uprawnień**. Wymagana rola nie może być niższa niż ta, której potrzebują akcje zadania (R-TASK-3).
   - Usunięcie z zespołu albo obniżenie roli poniżej wymaganej usuwa przypisanie.
-- **R-TASK-2** ⬜ (KM 7) **Checklista incydentu.** Każdy incydent organizacji, także szkic, ma checklistę każdego aktywnego zadania.
+- **R-TASK-2** ✅ (KM 7) **Checklista incydentu.** Każdy incydent organizacji, także szkic, ma checklistę każdego aktywnego zadania.
   - Checklista jest wspólna dla przypisanych osób: krok odhacza jedna z nich, a pozostałe widzą kto i kiedy.
   - Odhaczenie można cofnąć. Nie cofa to skutków akcji.
-  - Zmiana zadania obejmuje incydenty niezakończone. W `RESOLVED` i `REJECTED` checklista zostaje taka, jaka była przy zakończeniu. Odhaczone kroki zachowują treść z chwili odhaczenia.
-- **R-TASK-3** ⬜ (KM 7) **Akcje.** Krok albo ukończenie całej checklisty zadania może wyzwalać akcję: zmianę statusu incydentu (także publikację) albo publikację raportu naprawczego.
+  - Zmiana zadania obejmuje incydenty niezakończone. W `RESOLVED` i `REJECTED` checklista zostaje taka, jaka była przy zakończeniu. Odhaczone kroki zachowują treść z chwili odhaczenia, także gdy krok usunięto potem z zadania.
+  - Ponowne otwarcie incydentu przywraca bieżące zadania, z zachowaniem odhaczeń.
+- **R-TASK-3** ✅ (KM 7) **Akcje.** Krok albo ukończenie całej checklisty zadania może wyzwalać akcję: zmianę statusu incydentu (także publikację) albo publikację raportu naprawczego.
   - Akcję wykonuje osoba odhaczająca, z własnymi uprawnieniami i według tych samych reguł co ręcznie (R-INC-3, R-VULN-4, R-VULN-7). W historii i powiadomieniach wygląda jak jej zwykłe działanie.
   - Gdy reguła odmawia, krok zostaje nieodhaczony, a komunikat mówi, czego brakuje.
   - Interfejs pokazuje skutek przed odhaczeniem, np. „zmieni status na: Złagodzony”.
+  - Gdy akcje zadania zmieniono po otwarciu strony, odhaczenie jest odrzucane, aż osoba zobaczy nowy skutek.
   - Akcja wykonuje się w incydencie najwyżej raz; ponowne odhaczenie jej nie powtarza.
   - Akcja nigdy nie cofa incydentu do wcześniejszego etapu ani nie otwiera zakończonego. Gdy incydent jest już w docelowym statusie lub dalej, krok się odhacza bez zmiany statusu.
-- **R-TASK-4** ⬜ (KM 7) Zadania, przypisania i checklisty widzi tylko zespół organizacji i administrator. Nie trafiają na strony publiczne, do API, kanału Atom, powiadomień osób spoza zespołu ani do centrali (KM 8).
-- **R-TASK-5** ⬜ (KM 7) **Widok „Moje zadania”** (`/account/tasks`) pokazuje zalogowanej osobie nieodhaczone kroki zadań, do których jest przypisana, we wszystkich jej organizacjach.
+- **R-TASK-4** ✅ (KM 7) Zadania, przypisania i checklisty widzi tylko zespół organizacji i administrator. Nie trafiają na strony publiczne, do API, kanału Atom, powiadomień osób spoza zespołu ani do centrali (KM 8).
+- **R-TASK-5** ✅ (KM 7) **Widok „Moje zadania”** (`/account/tasks`) pokazuje zalogowanej osobie nieodhaczone kroki zadań, do których jest przypisana, we wszystkich jej organizacjach.
   - Obejmuje incydenty niezakończone, także szkice. Kroki są pogrupowane według incydentu, a incydenty ułożone od najwyższej ważności, potem od najdawniej wykrytych.
   - Krok można odhaczyć od razu w tym widoku, na zasadach z R-TASK-2 i R-TASK-3. Nazwa incydentu prowadzi do jego strony.
   - Krok odhaczony przez inną przypisaną osobę znika z widoku, bo checklista jest wspólna.
@@ -386,7 +388,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, zadania zespołu | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):

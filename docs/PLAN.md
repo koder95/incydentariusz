@@ -101,7 +101,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Usunięcie szkicu usuwa też jego pliki.
 - **Gotowe, gdy** osoba spoza zespołu nie pobierze pliku ani nie dowie się o jego istnieniu, a załączniki przetrwają ponowne utworzenie kontenera.
 
-### 7.8 Zadania zespołu, R-TASK-1–5 (L)
+### 7.8 Zadania zespołu, R-TASK-1–5 (L) ✅
 - Tabele zadań, kroków, przypisań i odhaczeń (z treścią kroku, osobą i czasem). Reguły `canManageTasks` i `canCheckTask` w `AccessPolicy`.
 - Zakładka „Zadania” w panelu organizacji i sekcja checklist na stronie incydentu, obie poza publicznym `/orgs/**` i publicznym modelem incydentu.
 - Akcje wywołują istniejące `IncidentService.changeStatus` i `RemediationService.publish`, bez osobnej ścieżki zmiany statusu. Odhaczenie i akcja to jedna transakcja z blokadą incydentu, więc równoczesne kliknięcia nie wykonają akcji dwa razy.

@@ -57,6 +57,11 @@ public enum IncidentStatus {
     return this != DRAFT;
   }
 
+  /** Czy incydent jest zakończony: rozwiązany albo odrzucony. */
+  public boolean isClosed() {
+    return this == RESOLVED || this == REJECTED;
+  }
+
   /**
    * Statusy, do których można przejść z bieżącego.
    *

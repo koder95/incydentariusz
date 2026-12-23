@@ -1,0 +1,25 @@
+{{! Moje zadania (R-TASK-5). }}
+{{> layout/header}}
+<div class="mb-6"><h1>Moje zadania</h1><p class="mt-1 muted">Nieodhaczone kroki zadań, do których masz przypisanie, w niezakończonych incydentach. Checklista jest wspólna, więc krok odhaczony przez inną osobę stąd znika.</p></div>
+{{#hasTasks}}
+<form method="get" action="/account/tasks" class="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+  <div class="field"><label for="mt-org" class="label">Organizacja</label><select id="mt-org" name="org" class="select"><option value="">Wszystkie</option>{{#orgOptions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/orgOptions}}</select></div>
+  <div class="field"><label for="mt-task" class="label">Zadanie</label><select id="mt-task" name="task" class="select"><option value="">Wszystkie</option>{{#taskOptions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/taskOptions}}</select></div>
+  <button type="submit" class="btn-flat">Filtruj</button>
+</form>
+{{/hasTasks}}
+<ul class="grid grid-cols-1 gap-4">
+  {{#incidents}}
+  <li class="card">
+    <div class="mb-3">
+      <div class="mb-2 flex flex-wrap items-center gap-2">{{#severity}}{{> partials/chip}}{{/severity}}{{#status}}{{> partials/chip}}{{/status}}</div>
+      <h2 class="text-lg"><a href="{{url}}" class="break-words hover:text-primary">{{title}}</a></h2>
+      <p class="mt-1 text-sm muted"><span class="id-tag">{{publicId}}</span> · {{organization}}</p>
+    </div>
+    <div class="grid gap-3">{{> partials/checklists}}</div>
+  </li>
+  {{/incidents}}
+</ul>
+{{^incidents.size}}<div class="card py-10 text-center text-sm muted">{{#hasTasks}}Nie masz nieodhaczonych kroków.{{/hasTasks}}{{^hasTasks}}Nie masz przypisanych zadań. Przypisuje je zarządca organizacji.{{/hasTasks}}</div>{{/incidents.size}}
+{{> partials/pager}}
+{{> layout/footer}}

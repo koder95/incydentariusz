@@ -1,0 +1,41 @@
+{{! Formularz zadania (R-TASK-1); tylko dla zarządcy. }}
+{{> layout/header}}
+{{> partials/org-head}}
+<h2 class="mb-4">{{#isNew}}Nowe zadanie{{/isNew}}{{^isNew}}Edycja zadania{{/isNew}}</h2>
+{{#formError}}<div class="alert-danger mb-4" role="alert">{{formError}}</div>{{/formError}}
+<form method="post" action="{{formAction}}" class="grid gap-6">
+  {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+  <section class="card grid gap-4 sm:grid-cols-2">
+    <div class="field sm:col-span-2">
+      <label for="t-name" class="label">Nazwa</label>
+      <input id="t-name" name="name" value="{{name}}" class="input" maxlength="200" required placeholder="np. Analiza">
+    </div>
+    <div class="field">
+      <label for="t-role" class="label">Wymagana rola</label>
+      <select id="t-role" name="role" class="select" aria-describedby="t-role-hint">{{#roles}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/roles}}</select>
+      <p id="t-role-hint" class="hint">Najniższa rola przypisanych osób. Zadanie z akcją wymaga co najmniej analityka.</p>
+    </div>
+    <div class="field">
+      <label for="t-action" class="label">Akcja po ukończeniu wszystkich kroków</label>
+      <select id="t-action" name="action" class="select">{{#actions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/actions}}</select>
+    </div>
+  </section>
+  <section class="card" aria-labelledby="steps-h">
+    <h3 id="steps-h" class="font-semibold">Kroki</h3>
+    <p class="mb-3 mt-1 text-sm muted">Puste kroki są pomijane, a wyczyszczenie treści usuwa krok. Akcję wykonuje osoba odhaczająca, z własnymi uprawnieniami i według zwykłych reguł, najwyżej raz w incydencie.</p>
+    <ol id="task-steps" class="grid gap-2">{{#steps}}{{> partials/task-step-row}}{{/steps}}</ol>
+    <template id="task-steps-template">{{#blankStep}}{{> partials/task-step-row}}{{/blankStep}}</template>
+    <button type="button" class="btn-flat btn-sm mt-3" data-row-add="task-steps" hidden>Dodaj krok</button>
+  </section>
+  <fieldset class="card">
+    <legend class="sr-only">Przypisane osoby</legend>
+    <h3 class="font-semibold" aria-hidden="true">Przypisane osoby</h3>
+    <p class="mb-3 mt-1 text-sm muted">Mają wspólną checklistę: krok odhacza jedna z nich. Przypisanie nie daje dodatkowych uprawnień.</p>
+    <div class="grid gap-2 sm:grid-cols-2">
+      {{#people}}<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="assignee" value="{{value}}"{{#selected}} checked{{/selected}}>{{label}}</label>{{/people}}
+    </div>
+    {{^people.size}}<p class="text-sm muted">Zespół nie ma jeszcze żadnej osoby.</p>{{/people.size}}
+  </fieldset>
+  <div class="flex justify-end gap-2"><a href="{{listUrl}}" class="btn-light">Anuluj</a><button type="submit" class="btn-primary">Zapisz</button></div>
+</form>
+{{> layout/footer}}

@@ -50,6 +50,7 @@
         <div class="menu">
           <p class="px-3 py-2 text-sm"><span class="muted block text-xs">Zalogowano jako</span><strong>{{name}}</strong></p>
           <hr class="divider my-1">
+          {{#assigned}}<a href="/account/tasks" class="menu-item">Moje zadania</a>{{/assigned}}
           <a href="/account/subscriptions" class="menu-item">Subskrypcje</a>
           <a href="/account/notifications" class="menu-item">Powiadomienia</a>
           <a href="/incidents/new" class="menu-item">Zgłoś incydent</a>

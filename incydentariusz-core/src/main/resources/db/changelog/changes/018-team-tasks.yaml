@@ -1,0 +1,119 @@
+databaseChangeLog:
+  - changeSet:
+      id: 018-team-tasks
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: team_task
+            remarks: Zadanie zespołu, czyli checklista wspólna dla incydentów organizacji. Widzi je tylko zespół i administrator.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_team_task } }
+              - column:
+                  name: organization_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_team_task_organization, references: organization(id), deleteCascade: true }
+              - column: { name: name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: required_role, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: action, type: varchar(16), remarks: Akcja po ukończeniu całej checklisty. }
+              - column: { name: archived, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createIndex:
+            tableName: team_task
+            indexName: ix_team_task_organization
+            columns:
+              - column: { name: organization_id }
+        - createTable:
+            tableName: team_task_step
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_team_task_step } }
+              - column:
+                  name: task_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_team_task_step_task, references: team_task(id), deleteCascade: true }
+              - column: { name: position, type: int, constraints: { nullable: false } }
+              - column: { name: text, type: varchar(500), constraints: { nullable: false } }
+              - column: { name: action, type: varchar(16), remarks: Akcja po odhaczeniu kroku. }
+              - column: { name: removed, type: boolean, defaultValueBoolean: false, remarks: "Usunięty z zadania; zostaje dla incydentów, w których go odhaczono.", constraints: { nullable: false } }
+        - createIndex:
+            tableName: team_task_step
+            indexName: ix_team_task_step_task
+            columns:
+              - column: { name: task_id }
+        - createTable:
+            tableName: team_task_assignee
+            columns:
+              - column:
+                  name: task_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_team_task_assignee, foreignKeyName: fk_team_task_assignee_task, references: team_task(id), deleteCascade: true }
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_team_task_assignee, foreignKeyName: fk_team_task_assignee_user, references: app_user(id), deleteCascade: true }
+        - createIndex:
+            tableName: team_task_assignee
+            indexName: ix_team_task_assignee_user
+            columns:
+              - column: { name: user_id }
+        - createTable:
+            tableName: incident_task_check
+            remarks: Odhaczony krok w incydencie.
+            columns:
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_incident_task_check, foreignKeyName: fk_incident_task_check_incident, references: incident(id), deleteCascade: true }
+              - column:
+                  name: step_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_incident_task_check, foreignKeyName: fk_incident_task_check_step, references: team_task_step(id), deleteCascade: true }
+              - column: { name: text, type: varchar(500), remarks: Treść kroku z chwili odhaczenia., constraints: { nullable: false } }
+              - column:
+                  name: checked_by
+                  type: bigint
+                  constraints: { foreignKeyName: fk_incident_task_check_user, references: app_user(id), deleteSetNull: true }
+              - column: { name: checked_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createTable:
+            tableName: incident_task_action
+            remarks: Akcja już wykonana w incydencie; drugi raz się nie wykona. Bez kroku oznacza akcję całego zadania.
+            columns:
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_task_action_incident, references: incident(id), deleteCascade: true }
+              - column:
+                  name: task_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_task_action_task, references: team_task(id), deleteCascade: true }
+              - column:
+                  name: step_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_incident_task_action_step, references: team_task_step(id), deleteCascade: true }
+              - column: { name: performed_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createTable:
+            tableName: incident_task_frozen_step
+            remarks: Checklista incydentu z chwili jego zakończenia; późniejsze zmiany zadań jej nie dotyczą.
+            columns:
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_incident_task_frozen_step, foreignKeyName: fk_incident_task_frozen_step_incident, references: incident(id), deleteCascade: true }
+              - column:
+                  name: step_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_incident_task_frozen_step, foreignKeyName: fk_incident_task_frozen_step_step, references: team_task_step(id), deleteCascade: true }
+              - column: { name: task_id, type: bigint, constraints: { nullable: false } }
+              - column: { name: task_name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: position, type: int, constraints: { nullable: false } }
+              - column: { name: text, type: varchar(500), constraints: { nullable: false } }
+        - sql:
+            sql: >-
+              alter table team_task add constraint ck_team_task_role
+              check (required_role in ('REPORTER', 'ANALYST', 'MANAGER'));
+              alter table team_task add constraint ck_team_task_action
+              check (action in ('PUBLISH', 'INVESTIGATE', 'MITIGATE', 'RESOLVE', 'REJECT', 'PUBLISH_REPORT'));
+              alter table team_task_step add constraint ck_team_task_step_action
+              check (action in ('PUBLISH', 'INVESTIGATE', 'MITIGATE', 'RESOLVE', 'REJECT', 'PUBLISH_REPORT'));
+              alter table incident_task_action add constraint uq_incident_task_action
+              unique nulls not distinct (incident_id, task_id, step_id);

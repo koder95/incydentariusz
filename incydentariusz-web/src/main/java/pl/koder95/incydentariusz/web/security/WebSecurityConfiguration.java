@@ -68,8 +68,9 @@ public class WebSecurityConfiguration {
                 .hasRole("ADMIN")
                 // Zależności projektów są zastrzeżone (R-DEP-3); ta reguła musi stać przed
                 // publicznym /projects/**.
-                // Tak samo załączniki (R-INC-11) przed publicznym /orgs/**.
-                .requestMatchers("/projects/*/*/dependencies/**", "/orgs/*/attachments/**")
+                // Tak samo załączniki (R-INC-11) i zadania (R-TASK-4) przed publicznym /orgs/**.
+                .requestMatchers(
+                    "/projects/*/*/dependencies/**", "/orgs/*/attachments/**", "/orgs/*/tasks/**")
                 .authenticated()
                 .requestMatchers("/account/**", "/incidents/new", "/incidents/*/edit")
                 .authenticated()

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.notification.NotificationService;
+import pl.koder95.incydentariusz.task.TaskService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.Role;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
@@ -20,11 +21,14 @@ public class GlobalModelAdvice {
   private final IncydentariuszProperties properties;
   private final CurrentAccount account;
   private final NotificationService notifications;
+  private final TaskService tasks;
 
   GlobalModelAdvice(
       IncydentariuszProperties properties,
       CurrentAccount account,
-      NotificationService notifications) {
+      NotificationService notifications,
+      TaskService tasks) {
+    this.tasks = tasks;
     this.properties = properties;
     this.account = account;
     this.notifications = notifications;
@@ -43,7 +47,8 @@ public class GlobalModelAdvice {
         user.getEmail(),
         name.substring(0, 1).toUpperCase(Locale.ROOT),
         user.getRole() == Role.ADMIN,
-        (int) Math.min(notifications.unreadCount(user), Integer.MAX_VALUE));
+        (int) Math.min(notifications.unreadCount(user), Integer.MAX_VALUE),
+        tasks.hasAssigned(user));
   }
 
   /**
@@ -91,7 +96,8 @@ public class GlobalModelAdvice {
         : new Instance("INFORMANT", "Informator", null);
   }
 
-  public record CurrentUser(String name, String email, String initial, boolean admin, int unread) {
+  public record CurrentUser(
+      String name, String email, String initial, boolean admin, int unread, boolean assigned) {
     public boolean hasUnread() {
       return unread > 0;
     }
