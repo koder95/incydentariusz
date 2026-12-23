@@ -6,9 +6,10 @@ import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.WebAddresses;
 
 /**
- * Połączenie informatora z centralą. Bez adresu albo tokenu synchronizacja jest wyłączona.
+ * Połączenie informatora z centralą. Bez tokenu synchronizacja jest wyłączona.
  *
- * @param centralUrl adres centrali; HTTPS, a HTTP tylko na tym samym komputerze
+ * @param centralUrl adres centrali, domyślnie {@link #OFFICIAL_CENTRAL}; HTTPS, a HTTP tylko na tym
+ *     samym komputerze
  * @param token token {@code inf_…}; sekret, tylko ze środowiska
  * @param shareHiddenDetails czy wysyłać także ukryte szczegóły (odradzane)
  * @param shareAttachments czy wysyłać informację, że incydent ma załączniki
@@ -17,13 +18,17 @@ import pl.koder95.incydentariusz.common.WebAddresses;
 public record SyncProperties(
     String centralUrl, String token, boolean shareHiddenDetails, boolean shareAttachments) {
 
+  /** Oficjalna centrala właściciela serwisu. */
+  public static final String OFFICIAL_CENTRAL = "https://incydenty.koder95.pl";
+
   public SyncProperties {
     token = token == null || token.isBlank() ? null : token.strip();
-    centralUrl = centralUrl == null || centralUrl.isBlank() ? null : address(centralUrl.strip());
+    centralUrl =
+        centralUrl == null || centralUrl.isBlank() ? OFFICIAL_CENTRAL : address(centralUrl.strip());
   }
 
   public boolean isConfigured() {
-    return centralUrl != null && token != null;
+    return token != null;
   }
 
   /** Zmiana tych ustawień wymaga ponownego wysłania wszystkich incydentów. */

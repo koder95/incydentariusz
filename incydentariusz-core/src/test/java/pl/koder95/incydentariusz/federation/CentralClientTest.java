@@ -179,7 +179,10 @@ class CentralClientTest {
     SyncProperties ok = new SyncProperties("https://centrala.example/", " t ", false, false);
     assertThat(ok.centralUrl()).isEqualTo("https://centrala.example");
     assertThat(ok.isConfigured()).isTrue();
-    assertThat(new SyncProperties("", "", false, false).isConfigured()).isFalse();
+    SyncProperties defaults = new SyncProperties("", "", false, false);
+    assertThat(defaults.isConfigured()).isFalse();
+    assertThat(defaults.centralUrl()).isEqualTo("https://incydenty.koder95.pl");
+    assertThat(new SyncProperties(null, "t", false, false).isConfigured()).isTrue();
     assertThat(new SyncProperties("https://c.example", "inf_sekret", true, false).toString())
         .doesNotContain("inf_sekret");
   }

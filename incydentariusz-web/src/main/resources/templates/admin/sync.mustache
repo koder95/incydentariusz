@@ -28,7 +28,7 @@
     <div class="mb-3 flex items-center justify-between gap-2"><h2>Stan</h2>{{#enabled}}<span class="chip-success">Włączona</span>{{/enabled}}{{^enabled}}<span class="chip-default">Wyłączona</span>{{/enabled}}</div>
     <dl class="dl-grid">
       <dt>Informator</dt><dd class="mono">{{#informant}}{{informant}}{{/informant}}{{^informant}}—{{/informant}}</dd>
-      <dt>Centrala</dt><dd class="break-all">{{#centralUrl}}{{centralUrl}}{{/centralUrl}}{{^centralUrl}}—{{/centralUrl}}</dd>
+      <dt>Centrala</dt><dd class="break-all">{{centralUrl}}</dd>
       <dt>Udana</dt><dd>{{#lastSuccess}}{{lastSuccess}}{{/lastSuccess}}{{^lastSuccess}}Jeszcze nie{{/lastSuccess}}</dd>
       <dt>Ostatnia próba</dt><dd>{{#lastAttempt}}{{lastAttempt}}{{/lastAttempt}}{{^lastAttempt}}—{{/lastAttempt}}</dd>
       <dt>Załączniki</dt><dd>{{#sharesAttachments}}Centrala wie, które incydenty je mają{{/sharesAttachments}}{{^sharesAttachments}}Centrala o nich nie wie{{/sharesAttachments}}</dd>

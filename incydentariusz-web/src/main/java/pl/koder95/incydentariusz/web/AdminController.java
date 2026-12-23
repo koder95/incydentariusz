@@ -140,11 +140,7 @@ class AdminController {
         state.informant(),
         syncProperties.centralUrl(),
         centralSync.isEnabled(),
-        syncProperties.isConfigured()
-            ? null
-            : syncProperties.centralUrl() == null
-                ? "INCYDENTARIUSZ_CENTRAL_URL"
-                : "INCYDENTARIUSZ_INFORMANT_TOKEN",
+        syncProperties.isConfigured() ? null : "INCYDENTARIUSZ_INFORMANT_TOKEN",
         syncProperties.shareHiddenDetails(),
         syncProperties.shareAttachments(),
         state.attemptAt() == null ? null : views.display(state.attemptAt()),

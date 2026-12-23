@@ -56,7 +56,7 @@ incydentariusz:
   central:
     key: ${INCYDENTARIUSZ_CENTRAL_KEY:}
     authorization: ${INCYDENTARIUSZ_CENTRAL_AUTHORIZATION:}
-  # Połączenie informatora z centralą; działa po ustawieniu adresu i tokenu.
+  # Połączenie informatora z centralą; działa po ustawieniu tokenu. Pusty adres to oficjalna centrala.
   sync:
     central-url: ${INCYDENTARIUSZ_CENTRAL_URL:}
     token: ${INCYDENTARIUSZ_INFORMANT_TOKEN:}

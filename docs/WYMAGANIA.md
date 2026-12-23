@@ -317,6 +317,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - ✅ **odebrany incydent jest w centrali tylko do odczytu**, także dla administratora. Wyjątkiem są decyzje o powiązaniach (R-INC-12). Zespół widzi, że incydent prowadzi inna instancja. Zdjęcie przypisania tego nie zmienia, a organizację można ponownie przypisać do tego samego informatora, dopóki centrala nie nada jej własnego numeru;
   - ✅ subskrybenci w centrali dostają powiadomienia o odebranych zmianach, ale nie o publikacjach starszych niż doba, np. przy pierwszej synchronizacji.
 - **R-FED-5** ✅ Zaufanie wyłącznie do oficjalnej centrali właściciela:
+  - oficjalna centrala ma adres `https://incydenty.koder95.pl` i jest to domyślny adres u informatora. O zaufaniu decyduje podpis, nie adres;
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
   - klucz publiczny klucza głównego jest wbudowany w aplikację i żadne ustawienie go nie podmienia;
   - upoważnienie klucza roboczego ma termin ważności (najwyżej 398 dni), a nowsze unieważnia wszystkie starsze;

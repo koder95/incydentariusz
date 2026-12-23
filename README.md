@@ -93,7 +93,7 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `INCYDENTARIUSZ_MODE` | `INFORMANT` | tryb instancji: `CENTRAL` (centralny rejestr, wymaga [kluczy](#klucze-centrali)) albo `INFORMANT`; administrator centrali rozstrzyga o powiązaniach incydentów z organizacjami |
 | `INCYDENTARIUSZ_CENTRAL_KEY` | — | prywatny klucz roboczy centrali (sekret), tylko w trybie `CENTRAL` |
 | `INCYDENTARIUSZ_CENTRAL_AUTHORIZATION` | — | upoważnienie klucza roboczego podpisane kluczem głównym, tylko w trybie `CENTRAL` |
-| `INCYDENTARIUSZ_CENTRAL_URL` | — | adres centrali (HTTPS), tylko u [informatora](#rejestracja-informatora) |
+| `INCYDENTARIUSZ_CENTRAL_URL` | `https://incydenty.koder95.pl` | adres centrali (HTTPS), tylko u [informatora](#rejestracja-informatora) |
 | `INCYDENTARIUSZ_INFORMANT_TOKEN` | — | token `inf_…` od centrali (sekret), tylko u informatora |
 | `INCYDENTARIUSZ_SYNC_INTERVAL` | `PT1M` | przerwa między synchronizacjami z centralą |
 | `INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS` | `false` | czy wysyłać centrali ukryte szczegóły (odradzane) |
@@ -120,9 +120,9 @@ W bazie są tylko dane załączników, więc kopię bazy i wolumenu rób razem. 
 
 ## Rejestracja informatora
 
-Informatorów rejestruje administrator centrali: strona organizacji prowadzącej instancję → „Informatorzy” → „Zarejestruj”. Token `inf_…` widać tylko raz. Potem aktywuj informatora i przypisz mu organizacje, które nie mają jeszcze incydentów w centrali.
+Oficjalna centrala ma adres <https://incydenty.koder95.pl>. Informatorów rejestruje jej administrator: strona organizacji prowadzącej instancję → „Informatorzy” → „Zarejestruj”. Token `inf_…` widać tylko raz. Potem aktywuj informatora i przypisz mu organizacje, które nie mają jeszcze incydentów w centrali.
 
-W instancji informatora ustaw `INCYDENTARIUSZ_CENTRAL_URL` i `INCYDENTARIUSZ_INFORMANT_TOKEN`, a potem uruchom ją ponownie. Stan i kolejkę pokazuje „Administracja” → „Synchronizacja”.
+W instancji informatora ustaw `INCYDENTARIUSZ_INFORMANT_TOKEN` (adres centrali jest wbudowany), a potem uruchom ją ponownie. Stan i kolejkę pokazuje „Administracja” → „Synchronizacja”.
 
 - Slugi organizacji muszą być takie same w obu instancjach. Grupy i projekty centrala zakłada sama.
 - Do centrali trafia tylko to, co widać publicznie. `INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS=true` wysyła też ukryte szczegóły; **odradzamy to**, bo zobaczą je administratorzy centrali i członkowie organizacji w centrali.
