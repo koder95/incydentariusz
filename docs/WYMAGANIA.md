@@ -178,11 +178,13 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - **zrywa** je, czyli usuwa. Zespół widzi to w historii zmian, a ponowne wskazanie wymaga nowego potwierdzenia.
   - Potwierdzonego powiązania organizacja nie może odrzucić, niezależnie od tego, kto je potwierdził. Może natomiast wnioskować o jego ukrycie, z opcjonalnym uzasadnieniem. Sam wniosek niczego nie ukrywa, a po odmowie można złożyć nowy.
   - U informatora panel i wnioski nie są dostępne. Przekazywanie ich między informatorem a centralą opisuje R-FED-10.
-- **R-INC-11** ⬜ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
+- **R-INC-11** ✅ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
   - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
-  - Formaty dokumentów: PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Typ jest sprawdzany po zawartości.
-  - Osoby spoza zespołu nie dowiadują się, że załączniki istnieją.
+  - Formaty dokumentów: PDF, DOCX, XLSX, ODT, ODS, TXT i CSV, do 10 MB. Typ jest sprawdzany po zawartości; dokumenty z makrami (DOCM, XLSM) i zaszyfrowane są odrzucane.
+  - Przegląda i pobiera cały zespół. Dodaje i usuwa ten, kto może edytować incydent: analityk, zarządca, administrator albo autor własnego szkicu.
+  - Plik jest zawsze pobierany, nigdy otwierany w serwisie. Usunięcie szkicu usuwa jego pliki.
+  - Osoby spoza zespołu nie dowiadują się, że załączniki istnieją. Dodanie i usunięcie pliku nie zmienia daty aktualizacji ani historii zmian incydentu.
 
 ### Zadania zespołu
 
@@ -384,7 +386,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, załączniki, zadania zespołu | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, zadania zespołu | ⬜ |
 | 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
 
 Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):

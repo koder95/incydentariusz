@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -30,8 +31,10 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.util.unit.DataSize;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 
@@ -51,7 +54,8 @@ public class WebSecurityConfiguration {
       AbuseProtection protection,
       Passkeys passkeys,
       AppUserRepository users,
-      IncydentariuszProperties properties)
+      IncydentariuszProperties properties,
+      @Value("${spring.servlet.multipart.max-request-size:12MB}") DataSize uploadLimit)
       throws Exception {
     URI site = URI.create(properties.baseUrl());
     http.authorizeHttpRequests(auth ->
@@ -64,7 +68,8 @@ public class WebSecurityConfiguration {
                 .hasRole("ADMIN")
                 // Zależności projektów są zastrzeżone (R-DEP-3); ta reguła musi stać przed
                 // publicznym /projects/**.
-                .requestMatchers("/projects/*/*/dependencies/**")
+                // Tak samo załączniki (R-INC-11) przed publicznym /orgs/**.
+                .requestMatchers("/projects/*/*/dependencies/**", "/orgs/*/attachments/**")
                 .authenticated()
                 .requestMatchers("/account/**", "/incidents/new", "/incidents/*/edit")
                 .authenticated()
@@ -101,6 +106,7 @@ public class WebSecurityConfiguration {
         .csrf(csrf ->
             csrf.ignoringRequestMatchers(
                 PathPatternRequestMatcher.withDefaults().matcher(POST, "/unsubscribe")))
+        .addFilterBefore(new UploadLimitFilter(uploadLimit), CsrfFilter.class)
         .addFilterBefore(
             new LoginThrottleFilter(protection), UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(new DisabledAccountFilter(users), AnonymousAuthenticationFilter.class)

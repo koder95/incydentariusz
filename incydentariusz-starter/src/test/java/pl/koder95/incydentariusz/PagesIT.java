@@ -9,6 +9,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.Year;
@@ -33,6 +34,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -817,6 +819,111 @@ class PagesIT {
             .bodyText()
             .doesNotContain(id);
       }
+    }
+
+    @Test
+    void attachmentsStayInsideTheTeam() throws Exception {
+      String incident = "/incidents/" + LOG4SHELL;
+      String panel = "/orgs/acme/attachments";
+      String filtered = panel + "?incident=" + LOG4SHELL;
+      String button = "href=\"" + filtered.replace("=", "&#x3D;") + "\"";
+      RequestPostProcessor analyst = user(ANALYST);
+      List<RequestPostProcessor> outsiders =
+          List.of(user("czytelnik@example.test"), user(REPORTER), user(MANAGER));
+      String before = apiBody(incident);
+
+      // Bez załączników zespół nie widzi przycisku, tylko możliwość dodania.
+      assertThat(mvc.get().uri(incident))
+          .bodyText()
+          .contains("Dodaj załącznik")
+          .doesNotContain(button);
+      String secret = "zrzut-pamięci.txt";
+      assertThat(upload(incident, analyst, "zly.exe", "MZ"))
+          .hasRedirectedUrl(incident)
+          .flash()
+          .containsKey("flashError");
+      assertThat(upload(incident, analyst, secret, "<script>alert(1)</script>"))
+          .hasRedirectedUrl(filtered);
+      assertThat(mvc.get().uri(incident)).bodyText().contains(button);
+      assertThat(mvc.get().uri("/orgs/acme")).bodyText().contains(panel);
+      String page = mvc.get().uri(filtered).exchange().getResponse().getContentAsString();
+      assertThat(page).contains(secret, "25 B", LOG4SHELL, "Dodaj załącznik");
+      assertThat(mvc.get().uri(panel + "?q=nic-takiego")).bodyText().contains("nic-takiego");
+      String file = page.replaceAll("(?s).*?href=\"(" + panel + "/\\d+)\".*", "$1");
+      assertThat(file).matches(panel + "/\\d+");
+
+      MvcTestResult download = mvc.get().uri(file).exchange();
+      assertThat(download).hasStatusOk().bodyText().isEqualTo("<script>alert(1)</script>");
+      assertThat(download.getResponse().getContentType()).startsWith("text/plain");
+      assertThat(download.getResponse().getHeader("Content-Disposition"))
+          .startsWith("attachment;")
+          .contains("zrzut-pami%C4%99ci.txt");
+      assertThat(download.getResponse().getHeaders("X-Content-Type-Options"))
+          .containsOnly("nosniff");
+      assertThat(download.getResponse().getHeader("Cache-Control")).contains("no-store");
+
+      // Cudzy i nieistniejący incydent wyglądają tak samo.
+      for (String id : List.of(PHISHING, "INC-ACME-WEB-" + YEAR + "-9999", "bzdura")) {
+        assertThat(mvc.get().uri(panel + "?incident=" + id)).hasStatus(404);
+      }
+      assertThat(mvc.get().uri(panel + "/999999")).hasStatus(404);
+
+      for (String url : List.of(panel, filtered, file)) {
+        assertThat(mvc.get().uri(url).with(anonymous()))
+            .hasStatus3xxRedirection()
+            .redirectedUrl()
+            .endsWith("/login");
+      }
+      for (RequestPostProcessor as : outsiders) {
+        // Istniejący i nieistniejący załącznik dają tę samą odpowiedź.
+        for (String url : List.of(panel, filtered, file, panel + "/999999")) {
+          assertThat(mvc.get().uri(url).with(as)).hasStatus(403);
+        }
+        assertThat(post(file + "/delete", as, Map.of())).hasStatus(403);
+        assertThat(upload(incident, as, "a.txt", "x")).hasStatus(403);
+        assertThat(upload("/incidents/" + DRAFT, as, "a.txt", "x")).hasStatus(404);
+      }
+      List<RequestPostProcessor> everyone = new ArrayList<>(outsiders);
+      everyone.add(anonymous());
+      for (RequestPostProcessor as : everyone) {
+        for (String url :
+            List.of(incident, "/orgs/acme", "/incidents?q=zrzut", "/feeds/incidents.atom", "/")) {
+          assertThat(mvc.get().uri(url).with(as))
+              .hasStatusOk()
+              .bodyText()
+              .doesNotContain("ałącznik", "/attachments", "zrzut-pami");
+        }
+      }
+      assertThat(apiBody(incident)).isEqualTo(before);
+
+      assertThat(post(file + "/delete", analyst, Map.of())).hasRedirectedUrl(filtered);
+      assertThat(mvc.get().uri(file)).hasStatus(404);
+      assertThat(mvc.get().uri(incident)).bodyText().doesNotContain(button);
+    }
+
+    @Test
+    void tooLargeUploadIsRejectedBeforeCsrf() {
+      assertThat(
+              mvc.post()
+                  .uri("/incidents/" + LOG4SHELL + "/attachments")
+                  .contentType("multipart/form-data; boundary=x")
+                  .content(new byte[13 * 1024 * 1024]))
+          .hasStatus(413);
+    }
+
+    private String apiBody(String incident) throws Exception {
+      return mvc.get().uri("/api/v1" + incident).exchange().getResponse().getContentAsString();
+    }
+
+    private MvcTestResult upload(
+        String incident, RequestPostProcessor as, String name, String content) {
+      return mvc.post()
+          .uri(incident + "/attachments")
+          .multipart()
+          .file(new MockMultipartFile("file", name, null, content.getBytes(StandardCharsets.UTF_8)))
+          .with(as)
+          .with(csrf())
+          .exchange();
     }
 
     @Test

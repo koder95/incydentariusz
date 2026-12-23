@@ -1,0 +1,39 @@
+{{! Panel załączników zespołu (R-INC-11). }}
+{{> layout/header}}
+{{> partials/org-head}}
+<div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div><h2>Załączniki</h2><p class="mt-1 max-w-3xl text-sm muted">Pliki incydentów organizacji. Widzi je tylko zespół i administrator. Nowe dodaje się na stronie incydentu.</p></div>
+  {{#canAttach}}<button type="button" class="btn-primary shrink-0" data-dialog-open="attachment-new">Dodaj załącznik</button>{{/canAttach}}
+</div>
+<form method="get" action="{{url}}" class="mb-4 flex gap-2" role="search">
+  {{#filter}}<input type="hidden" name="incident" value="{{filter}}">{{/filter}}
+  <label for="att-q" class="sr-only">Szukaj po nazwie pliku albo identyfikatorze incydentu</label>
+  <input id="att-q" name="q" value="{{q}}" class="input" type="search" placeholder="Nazwa pliku albo identyfikator incydentu" maxlength="200">
+  <button type="submit" class="btn-flat">Szukaj</button>
+</form>
+{{#filter}}<p class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">Tylko incydent <a href="/incidents/{{filter}}" class="link mono">{{filter}}</a><a href="{{url}}" class="link">Pokaż wszystkie</a></p>{{/filter}}
+<ul class="grid grid-cols-1 gap-3">
+  {{#attachments}}
+  <li class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="min-w-0">
+      <p class="break-words font-medium">{{name}}</p>
+      <p class="mt-1 text-sm muted">{{format}} · {{size}} · {{at}}{{#author}} · {{.}}{{/author}}</p>
+      <p class="mt-1 text-sm"><a href="/incidents/{{incidentId}}" class="link mono break-all">{{incidentId}}</a></p>
+      <details class="mt-1 text-xs muted"><summary>Skrót SHA-256</summary><span class="mono break-all">{{sha256}}</span></details>
+    </div>
+    <div class="flex shrink-0 flex-wrap gap-2">
+      <a href="{{url}}" class="btn-flat btn-sm" download>Pobierz<span class="sr-only"> {{name}}</span></a>
+      {{#canDelete}}
+      <form method="post" action="{{url}}/delete">
+        {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+        <button type="submit" class="btn-light btn-sm text-danger">Usuń<span class="sr-only"> {{name}}</span></button>
+      </form>
+      {{/canDelete}}
+    </div>
+  </li>
+  {{/attachments}}
+</ul>
+{{^attachments.size}}<div class="card py-10 text-center text-sm muted">{{#q}}Brak załączników pasujących do „{{q}}”.{{/q}}{{^q}}Brak załączników.{{/q}}</div>{{/attachments.size}}
+{{> partials/pager}}
+{{#canAttach}}{{#selectedIncident}}{{> partials/attachment-form}}{{/selectedIncident}}{{/canAttach}}
+{{> layout/footer}}

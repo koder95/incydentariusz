@@ -52,4 +52,19 @@ class ApplicationIT {
     assertThat(css.statusCode()).isEqualTo(200);
     assertThat(css.body()).contains("--color-primary");
   }
+
+  /** Tylko prawdziwy serwer: strona błędu powstaje z żądania, którego nie udało się odczytać. */
+  @Test
+  void tooLargeUploadGetsReadableErrorPage() throws Exception {
+    var request =
+        HttpRequest.newBuilder(
+                URI.create("http://localhost:" + port + "/incidents/INC-A-B-2026-0001/attachments"))
+            .header("Content-Type", "multipart/form-data; boundary=x")
+            .header("Accept", "text/html")
+            .POST(HttpRequest.BodyPublishers.ofByteArray(new byte[13 * 1024 * 1024]))
+            .build();
+    var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+    assertThat(response.statusCode()).isEqualTo(413);
+    assertThat(response.body()).contains("Plik jest za duży", "</html>");
+  }
 }

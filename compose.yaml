@@ -47,10 +47,13 @@ services:
       INCYDENTARIUSZ_MAIL_FROM: ${INCYDENTARIUSZ_MAIL_FROM:-Incydentariusz <no-reply@incydentariusz.local>}
       INCYDENTARIUSZ_MAIL_OUTBOX_INTERVAL: ${INCYDENTARIUSZ_MAIL_OUTBOX_INTERVAL:-PT30S}
       INCYDENTARIUSZ_MAIL_DIGEST_CRON: ${INCYDENTARIUSZ_MAIL_DIGEST_CRON:-0 0 7 * * *}
+      INCYDENTARIUSZ_ATTACHMENTS_DIR: /data/attachments
       INCYDENTARIUSZ_CATALOG_ONLINE: ${INCYDENTARIUSZ_CATALOG_ONLINE:-true}
       INCYDENTARIUSZ_CATALOG_NVD_URL: ${INCYDENTARIUSZ_CATALOG_NVD_URL:-https://services.nvd.nist.gov/rest/json/cves/2.0}
       INCYDENTARIUSZ_CATALOG_NVD_API_KEY: ${INCYDENTARIUSZ_CATALOG_NVD_API_KEY:-}
       INCYDENTARIUSZ_CATALOG_CWE_URL: ${INCYDENTARIUSZ_CATALOG_CWE_URL:-https://cwe.mitre.org/data/xml/cwec_latest.xml.zip}
+    volumes:
+      - attachments:/data/attachments
     ports:
       - "8080:8080"
     healthcheck:
@@ -62,3 +65,4 @@ services:
 
 volumes:
   pgdata:
+  attachments:

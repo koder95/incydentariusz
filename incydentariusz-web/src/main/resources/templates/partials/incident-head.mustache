@@ -18,6 +18,8 @@
   </div>
   <div class="flex shrink-0 flex-wrap gap-2">
     {{> partials/follow}}
+    {{#attachmentsUrl}}<a href="{{.}}" class="btn-flat">Załączniki</a>{{/attachmentsUrl}}
+    {{#canAttach}}<button type="button" class="btn-flat" data-dialog-open="attachment-new">Dodaj załącznik</button>{{/canAttach}}
     {{#canEdit}}<a href="/incidents/{{publicId}}/edit" class="btn-flat">Edytuj</a>{{/canEdit}}
   </div>
 </div>
@@ -50,6 +52,7 @@
   </div>
 </div>
 {{/weaknessMissing}}
+{{#canAttach}}{{> partials/attachment-form}}{{/canAttach}}
 {{/i}}
 {{#detailsHiddenPublicly}}
 <div class="alert-primary mb-6" role="note"><span><strong>Szczegóły ukryte publicznie.</strong> Opis, diagnozę, oś czasu, IoC, CVE/CWE i raport naprawczy widzą tylko członkowie organizacji.</span></div>

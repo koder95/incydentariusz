@@ -5,6 +5,7 @@
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
 //  - form[data-mock]          makieta: blokuje wysłanie i pokazuje komunikat
 //  - form[data-incident-form] podgląd identyfikatora i filtr projektów wybranej organizacji
+//  - input[data-max-bytes]   za duży plik jest zgłaszany przed wysłaniem
 //  - input[data-suggest="url"] podpowiedzi z ?q= do powiązanej <datalist> (JSON: id, title)
 (function () {
   function toast(message) {
@@ -88,6 +89,15 @@
 
   var autoDialog = document.querySelector("dialog[data-dialog-auto]");
   if (autoDialog && autoDialog.showModal) autoDialog.showModal();
+
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input.matches || !input.matches("input[data-max-bytes]")) return;
+    var max = Number(input.getAttribute("data-max-bytes"));
+    var tooLarge = input.files.length > 0 && input.files[0].size > max;
+    input.setCustomValidity(tooLarge ? "Plik jest za duży. Limit to " + max / 1048576 + " MB." : "");
+    if (tooLarge) input.reportValidity();
+  });
 
   var suggestTimer;
   document.addEventListener("input", function (event) {

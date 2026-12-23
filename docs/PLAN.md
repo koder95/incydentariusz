@@ -93,7 +93,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Osobne typy odpowiedzi budowane z danych po usunięciu ukrytej treści.
 - **Gotowe, gdy** szkic daje 404, a ukryte pola nie występują w JSON ani w Atomie.
 
-### 7.7 Załączniki, R-INC-11 (L)
+### 7.7 Załączniki, R-INC-11 (L) ✅
 - Katalog na wolumenie ze zmiennej `INCYDENTARIUSZ_ATTACHMENTS_DIR`, wolumen w `compose.yaml` i prawa zapisu dla użytkownika `app` w obrazie. Brak możliwości zapisu zatrzymuje start z czytelnym komunikatem.
 - Nazwa na dysku jest losowa i nie pochodzi od użytkownika. Plik bez wpisu w bazie (przerwany zapis) usuwa zadanie cykliczne.
 - Panel załączników organizacji (`/orgs/{slug}/attachments`): lista z wyszukiwaniem, filtr po incydencie i pobieranie. Przycisk „Załączniki” na stronie incydentu otwiera panel z tym filtrem. Adres musi być chroniony **przed** publicznym `/orgs/**`.

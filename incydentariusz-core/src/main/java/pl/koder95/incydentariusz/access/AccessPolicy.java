@@ -121,6 +121,19 @@ public class AccessPolicy {
         || isOwnDraft(user, incident);
   }
 
+  /**
+   * Załączniki incydentów organizacji: przeglądanie, pobieranie i sama wiedza, że istnieją. Tylko
+   * zespół (R-INC-11).
+   */
+  public boolean canSeeAttachments(AppUser user, Organization organization) {
+    return isMember(user, organization);
+  }
+
+  /** Dodawanie i usuwanie załączników: kto może edytować incydent. */
+  public boolean canAttach(AppUser user, Incident incident) {
+    return canEdit(user, incident);
+  }
+
   /** Publikacja i zmiany statusu: analityk organizacji. */
   public boolean canChangeStatus(AppUser user, Incident incident) {
     return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);

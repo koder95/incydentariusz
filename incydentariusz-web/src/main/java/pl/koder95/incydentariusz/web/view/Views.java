@@ -19,6 +19,23 @@ public final class Views {
   /** Zakładka z adresem i stanem aktywności. */
   public record Tab(String label, String url, boolean active, Integer count) {}
 
+  /**
+   * Załącznik w panelu organizacji.
+   *
+   * @param url adres pobierania
+   * @param canDelete czy oglądający może go usunąć
+   */
+  public record AttachmentRow(
+      String url,
+      String name,
+      String format,
+      String size,
+      String sha256,
+      String author,
+      String at,
+      String incidentId,
+      boolean canDelete) {}
+
   public record Org(
       String slug,
       String code,

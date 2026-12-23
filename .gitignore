@@ -24,3 +24,6 @@ Thumbs.db
 # Klucze centrali
 root-private.key
 central-*.env
+
+# Załączniki z lokalnego uruchomienia
+data/attachments/

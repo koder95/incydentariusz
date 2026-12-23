@@ -211,6 +211,7 @@ public class IncidentService {
     if (incident.getStatus() != IncidentStatus.DRAFT) {
       throw new RuleViolationException("Usunąć można tylko szkic incydentu.");
     }
+    events.publishEvent(new DraftDeleted(incident.getId()));
     incidents.delete(incident);
   }
 

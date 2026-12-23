@@ -105,6 +105,13 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `INCYDENTARIUSZ_CATALOG_NVD_URL` | `https://services.nvd.nist.gov/rest/json/cves/2.0` | adres NVD CVE API 2.0 |
 | `INCYDENTARIUSZ_CATALOG_NVD_API_KEY` | — | klucz API NVD (sekret); bez niego odświeżanie CVE robi przerwy, żeby zmieścić się w limicie zapytań |
 | `INCYDENTARIUSZ_CATALOG_CWE_URL` | `https://cwe.mitre.org/data/xml/cwec_latest.xml.zip` | archiwum XML katalogu CWE od MITRE |
+| `INCYDENTARIUSZ_ATTACHMENTS_DIR` | `data/attachments` (w obrazie `/data/attachments`) | katalog na załączniki incydentów; bez prawa zapisu serwis nie startuje |
+
+### Wolumen załączników
+
+`compose.yaml` podpina wolumen `attachments` do `/data/attachments`. W innym środowisku podepnij własny, inaczej załączniki znikną razem z kontenerem. Katalog z hosta musi należeć do użytkownika `10001:10001` (`chown 10001:10001 katalog`).
+
+W bazie są tylko dane załączników, więc kopię bazy i wolumenu rób razem. Raz na dobę serwis usuwa pliki starsze niż 24 godziny bez wpisu w bazie. Nie podpinaj więc jednego wolumenu do dwóch instancji.
 
 ## Klucze centrali
 

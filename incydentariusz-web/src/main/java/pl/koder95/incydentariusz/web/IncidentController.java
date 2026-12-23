@@ -30,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
+import pl.koder95.incydentariusz.attachment.AttachmentFormat;
+import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.incident.Diagnosis;
@@ -105,6 +107,7 @@ class IncidentController {
   private final DependencyService dependencies;
   private final RevisionService revisions;
   private final RevisionViews revisionViews;
+  private final AttachmentService attachments;
 
   IncidentController(
       IncidentService incidents,
@@ -122,7 +125,9 @@ class IncidentController {
       RelatedIncidents related,
       RevisionService revisions,
       RevisionViews revisionViews,
-      DependencyService dependencies) {
+      DependencyService dependencies,
+      AttachmentService attachments) {
+    this.attachments = attachments;
     this.dependencies = dependencies;
     this.related = related;
     this.revisions = revisions;
@@ -771,6 +776,16 @@ class IncidentController {
                 || incident.getStatus() == IncidentStatus.REJECTED)
             && detail.vulnerabilities().stream().noneMatch(v -> "CWE".equals(v.kind())));
     model.addAttribute("canEdit", access.canEdit(user, incident));
+    // Adres panelu tylko dla zespołu: pozostali nie dowiadują się, że załączniki istnieją.
+    model.addAttribute(
+        "attachmentsUrl",
+        access.canSeeAttachments(user, incident.getOwnerOrganization())
+                && attachments.hasAny(incident)
+            ? AttachmentController.panel(incident)
+            : null);
+    model.addAttribute("canAttach", access.canAttach(user, incident));
+    model.addAttribute("attachmentFormats", AttachmentFormat.extensions(","));
+    model.addAttribute("attachmentMaxBytes", String.valueOf(AttachmentService.MAX_SIZE));
     model.addAttribute("follow", SubscriptionController.incident(subscriptions, user, incident));
     model.addAttribute(
         "authorName", incident.getAuthor() == null ? null : incident.getAuthor().getDisplayName());

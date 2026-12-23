@@ -1,0 +1,16 @@
+{{! Okno dodawania załącznika. Kontekst: publicId incydentu, attachmentFormats, attachmentMaxBytes. }}
+<dialog id="attachment-new" class="modal" aria-labelledby="attachment-new-h">
+  <form method="post" action="/incidents/{{publicId}}/attachments" enctype="multipart/form-data" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <h2 id="attachment-new-h">Dodaj załącznik</h2>
+    <div class="field">
+      <label for="attachment-file" class="label">Plik</label>
+      <input id="attachment-file" name="file" type="file" class="input h-auto py-2" required accept="{{attachmentFormats}}" data-max-bytes="{{attachmentMaxBytes}}" aria-describedby="attachment-hint">
+      <p id="attachment-hint" class="hint">PDF, DOCX, XLSX, ODT, ODS, TXT albo CSV, do 10 MB. Plik i jego nazwę widzi tylko zespół organizacji i administrator.</p>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+      <button type="submit" class="btn-primary">Dodaj</button>
+    </div>
+  </form>
+</dialog>

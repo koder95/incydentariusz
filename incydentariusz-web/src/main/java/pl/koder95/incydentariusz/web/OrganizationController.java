@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -15,12 +17,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
+import pl.koder95.incydentariusz.attachment.Attachment;
+import pl.koder95.incydentariusz.attachment.AttachmentFormat;
+import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.ForbiddenException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.incident.AffectedService;
 import pl.koder95.incydentariusz.incident.AffectedStatus;
 import pl.koder95.incydentariusz.incident.HideRequest;
+import pl.koder95.incydentariusz.incident.Incident;
+import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatistics;
@@ -37,6 +44,7 @@ import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
+import pl.koder95.incydentariusz.web.view.Pagers;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
@@ -63,6 +71,7 @@ class OrganizationController {
   private final SubscriptionService subscriptions;
 
   private final AffectedService affected;
+  private final AttachmentService attachments;
 
   OrganizationController(
       OrganizationService organizations,
@@ -75,7 +84,9 @@ class OrganizationController {
       ViewMapper views,
       MockData data,
       SubscriptionService subscriptions,
-      AffectedService affected) {
+      AffectedService affected,
+      AttachmentService attachments) {
+    this.attachments = attachments;
     this.affected = affected;
     this.organizations = organizations;
     this.memberships = memberships;
@@ -337,6 +348,71 @@ class OrganizationController {
     return "redirect:/orgs/" + organization.getSlug() + "/affected";
   }
 
+  /** Panel załączników zespołu (R-INC-11), także zawężony do jednego incydentu. */
+  @GetMapping("/orgs/{slug}/attachments")
+  String attachments(
+      @PathVariable String slug,
+      @RequestParam(defaultValue = "") String q,
+      @RequestParam(defaultValue = "") String incident,
+      @RequestParam(defaultValue = "0") int page,
+      Model model) {
+    Organization organization = organizations.get(slug);
+    AppUser user = account.get();
+    AccessPolicy.require(access.canSeeAttachments(user, organization));
+    Incident selected = incident.isBlank() ? null : ownIncident(organization, incident);
+    String filter = selected == null ? "" : selected.getPublicId();
+    Org org = header(organization, model, "attachments");
+    String url = "/orgs/" + org.slug() + "/attachments";
+    Page<Attachment> found =
+        attachments.list(
+            organization,
+            selected,
+            q,
+            PageRequest.of(Pagers.number(page), IncidentController.PAGE_SIZE));
+    model.addAttribute("pageTitle", "Załączniki · " + org.name());
+    model.addAttribute("url", url);
+    model.addAttribute("q", q.strip());
+    model.addAttribute("filter", filter);
+    model.addAttribute(
+        "attachments", found.getContent().stream().map(a -> attachment(a, url, user)).toList());
+    model.addAttribute("pager", Pagers.of(found, url, Map.of("q", q.strip(), "incident", filter)));
+    model.addAttribute("selectedIncident", Map.of("publicId", filter));
+    model.addAttribute("canAttach", selected != null && access.canAttach(user, selected));
+    model.addAttribute("attachmentFormats", AttachmentFormat.extensions(","));
+    model.addAttribute("attachmentMaxBytes", String.valueOf(AttachmentService.MAX_SIZE));
+    return "orgs/attachments";
+  }
+
+  /** Incydent organizacji; cudzy wygląda jak nieistniejący. */
+  private Incident ownIncident(Organization organization, String publicId) {
+    return IncidentId.tryParse(publicId)
+        .map(incidents::get)
+        .filter(i -> i.getOwnerOrganization().getId().equals(organization.getId()))
+        .orElseThrow(() -> new NotFoundException(publicId));
+  }
+
+  private Views.AttachmentRow attachment(Attachment attachment, String url, AppUser user) {
+    return new Views.AttachmentRow(
+        url + "/" + attachment.getId(),
+        attachment.getFileName(),
+        attachment.getFormat().name(),
+        size(attachment.getSize()),
+        attachment.getSha256(),
+        attachment.getAuthor() == null ? null : attachment.getAuthor().getDisplayName(),
+        views.display(attachment.getCreatedAt()),
+        attachment.getIncident().getPublicId(),
+        access.canAttach(user, attachment.getIncident()));
+  }
+
+  private static String size(long bytes) {
+    if (bytes < 1024) {
+      return bytes + " B";
+    }
+    return bytes < 1024 * 1024
+        ? Math.round(bytes / 1024.0) + " kB"
+        : String.format(Locale.forLanguageTag("pl"), "%.1f MB", bytes / 1024.0 / 1024.0);
+  }
+
   @GetMapping("/orgs/{slug}/members")
   String members(@PathVariable String slug, Model model) {
     Organization organization = organizations.get(slug);
@@ -529,6 +605,14 @@ class OrganizationController {
               base + "/members",
               "members".equals(activeTab),
               memberships.members(org.slug()).size()));
+    }
+    if (access.canSeeAttachments(user, organization)) {
+      tabs.add(
+          new Tab(
+              "Załączniki",
+              base + "/attachments",
+              "attachments".equals(activeTab),
+              Math.toIntExact(attachments.count(organization))));
     }
     if (access.canDecideAffected(user, organization)) {
       tabs.add(
