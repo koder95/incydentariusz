@@ -125,7 +125,7 @@ java -jar incydentariusz.jar central-keys root ./klucze
 ```
 
 - `root-private.key`: zaszyfrowany hasłem klucz prywatny. Zostaje poza siecią, z kopią zapasową. Kto zdobędzie plik i hasło, może podszyć się pod centralę, a po utracie klucza potrzebna jest nowa wersja aplikacji u wszystkich informatorów.
-- `root-public.txt`: klucz publiczny. Właściciel projektu wpisuje go do `CentralRootKey.EMBEDDED` i wydaje nową wersję. Żadne ustawienie go nie podmienia.
+- `root-public.txt`: klucz publiczny. Jest wbudowany w aplikację (`CentralRootKey.EMBEDDED`); zmienia go tylko właściciel projektu, wydając nową wersję. Żadne ustawienie go nie podmienia.
 
 **2. Klucz roboczy (przed końcem ważności, domyślnie co 90 dni):**
 

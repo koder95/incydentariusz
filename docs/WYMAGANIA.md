@@ -311,7 +311,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora.
 - **R-FED-5** 🟡 Zaufanie wyłącznie do oficjalnej centrali właściciela:
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
-  - klucz publiczny klucza głównego jest wbudowany w aplikację i żadne ustawienie go nie podmienia (**czeka na klucz właściciela**; do tego czasu tryb `CENTRAL` nie startuje);
+  - klucz publiczny klucza głównego jest wbudowany w aplikację i żadne ustawienie go nie podmienia;
   - upoważnienie klucza roboczego ma termin ważności (najwyżej 398 dni), a nowsze unieważnia wszystkie starsze;
   - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem (sprawdzanie gotowe, używane od R-FED-4);
   - klucze tworzy narzędzie `central-keys`, uruchamiane przez właściciela bez sieci (README).
