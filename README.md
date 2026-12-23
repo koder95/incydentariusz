@@ -90,7 +90,9 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `DB_URL` | `jdbc:postgresql://localhost:5432/incydentariusz` | adres bazy |
 | `DB_USER` / `DB_PASSWORD` | `incydentariusz` / — | dane dostępowe do bazy |
 | `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` | serwer SMTP |
-| `INCYDENTARIUSZ_MODE` | `INFORMANT` | tryb instancji: `CENTRAL` (centralny rejestr) albo `INFORMANT`; administrator centrali rozstrzyga o powiązaniach incydentów z organizacjami. Profil `dev` i `compose.yaml` ustawiają `CENTRAL` |
+| `INCYDENTARIUSZ_MODE` | `INFORMANT` | tryb instancji: `CENTRAL` (centralny rejestr, wymaga [kluczy](#klucze-centrali)) albo `INFORMANT`; administrator centrali rozstrzyga o powiązaniach incydentów z organizacjami |
+| `INCYDENTARIUSZ_CENTRAL_KEY` | — | prywatny klucz roboczy centrali (sekret), tylko w trybie `CENTRAL` |
+| `INCYDENTARIUSZ_CENTRAL_AUTHORIZATION` | — | upoważnienie klucza roboczego podpisane kluczem głównym, tylko w trybie `CENTRAL` |
 | `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL` | — | e-mail głównego informatora; przy starcie powstaje dla niego konto administratora tej instancji|
 | `INCYDENTARIUSZ_ADMIN_PASSWORD` | — | hasło administratora (12 znaków do 72 bajtów): głównego informatora, a gdy go nie wskazano (centrala), właściciela serwisu `kontakt@koder95.pl`. Ustawiane przy każdym starcie; puste nie zmienia hasła |
 | `INCYDENTARIUSZ_RESERVED_SLUGS` | `acme,kdr` | slugi organizacji zastrzeżone dla właściciela serwisu |
@@ -103,3 +105,27 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `INCYDENTARIUSZ_CATALOG_NVD_URL` | `https://services.nvd.nist.gov/rest/json/cves/2.0` | adres NVD CVE API 2.0 |
 | `INCYDENTARIUSZ_CATALOG_NVD_API_KEY` | — | klucz API NVD (sekret); bez niego odświeżanie CVE robi przerwy, żeby zmieścić się w limicie zapytań |
 | `INCYDENTARIUSZ_CATALOG_CWE_URL` | `https://cwe.mitre.org/data/xml/cwec_latest.xml.zip` | archiwum XML katalogu CWE od MITRE |
+
+## Klucze centrali
+
+Informatorzy ufają tylko centrali, której klucz roboczy podpisał właściciel serwisu kluczem głównym. Bez ważnego klucza roboczego tryb `CENTRAL` nie startuje. Klucze tworzy narzędzie w pliku aplikacji. Uruchamia się je w terminalu na komputerze bez sieci, z Javą 21; nie potrzebuje bazy.
+
+**1. Klucz główny (raz):**
+
+```bash
+mkdir klucze
+java -jar incydentariusz.jar central-keys root ./klucze
+```
+
+- `root-private.key`: zaszyfrowany hasłem klucz prywatny. Zostaje poza siecią, z kopią zapasową. Kto zdobędzie plik i hasło, może podszyć się pod centralę, a po utracie klucza potrzebna jest nowa wersja aplikacji u wszystkich informatorów.
+- `root-public.txt`: klucz publiczny. Właściciel projektu wpisuje go do `CentralRootKey.EMBEDDED` i wydaje nową wersję. Żadne ustawienie go nie podmienia.
+
+**2. Klucz roboczy (przed końcem ważności, domyślnie co 90 dni):**
+
+```bash
+java -jar incydentariusz.jar central-keys issue ./klucze/root-private.key ./klucze 90
+```
+
+Powstaje `central-RRRR-MM-DD.env` z dwiema zmiennymi do środowiska serwera centrali. Po ich dodaniu uruchom centralę ponownie i usuń plik. Na 14 dni przed końcem ważności centrala codziennie ostrzega w dzienniku, a po terminie przestaje podpisywać.
+
+**Unieważnienie:** gdy klucz roboczy wycieknie, wydaj nowy. Nowsze upoważnienie unieważnia wszystkie starsze u informatorów, którzy je zobaczyli; pozostałych chroni termin ważności, więc nie wydawaj kluczy na dłużej, niż trzeba. Data wydania pochodzi z zegara komputera, na którym działa narzędzie, więc musi być poprawna.

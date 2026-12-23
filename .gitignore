@@ -20,3 +20,7 @@ Thumbs.db
 # Lokalne sekrety
 .env
 *.local.yml
+
+# Klucze centrali
+root-private.key
+central-*.env

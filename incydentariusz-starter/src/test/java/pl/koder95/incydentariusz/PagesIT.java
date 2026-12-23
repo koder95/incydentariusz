@@ -63,7 +63,6 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
  */
 @SpringBootTest(
     properties = {
-      "incydentariusz.mode=CENTRAL",
       "incydentariusz.demo-data=true",
       "incydentariusz.main-informant-email=informator@example.test",
       "incydentariusz.admin-password=haslo-testowe-1",
@@ -71,7 +70,7 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
       "incydentariusz.catalog.online=false"
     })
 @AutoConfigureMockMvc
-@Import(PagesIT.Postgres.class)
+@Import({PagesIT.Postgres.class, CentralTestConfiguration.class})
 @Testcontainers(disabledWithoutDocker = true)
 class PagesIT {
 

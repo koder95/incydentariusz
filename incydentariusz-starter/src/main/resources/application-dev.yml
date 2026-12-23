@@ -20,7 +20,6 @@ management:
       show-details: always
 
 incydentariusz:
-  mode: ${INCYDENTARIUSZ_MODE:CENTRAL}
   # Administrator lokalnej instancji i dane jak na makietach: organizacje, grupy, incydenty.
   main-informant-email: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:informator@incydentariusz.local}
   admin-password: ${INCYDENTARIUSZ_ADMIN_PASSWORD:informator-dev}

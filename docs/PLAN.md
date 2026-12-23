@@ -42,6 +42,7 @@ Podjęte:
 | D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
 | D12 | O żądaniach utworzenia incydentu informator dowiaduje się z nagłówka odpowiedzi podczas synchronizacji i sam je pobiera. Centrala nigdy nie łączy się z informatorem. | R-FED-4, R-FED-8 | 8.3, 8.5 |
 | D15 | O powiązaniach incydentu z obcą organizacją rozstrzyga centrala: potwierdza, ukrywa albo zrywa. Potwierdzonego organizacja nie odrzuci, ale może wnioskować o ukrycie. | R-INC-12, R-FED-10 | 7.4, 8.3 |
+| D16 | Klucz roboczy centrali unieważnia się przez wydanie nowego: informator odrzuca upoważnienie starsze od ostatnio widzianego. Przyjęte dla prostoty zamiast osobnej listy unieważnień. | R-FED-5 | 8.1, 8.3 |
 
 Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
@@ -112,9 +113,9 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 
 ## 4. Kamień milowy 8
 
-### 8.1 Tryby i klucze, R-FED-1, R-FED-5 (L)
+### 8.1 Tryby i klucze, R-FED-1, R-FED-5 (L) ✅
 - `incydentariusz.mode`, domyślnie `INFORMANT`: istniejące instalacje bez kluczy muszą dalej startować.
-- Podpisy Ed25519 z JDK, bez nowej biblioteki. Klucze robocze z terminem ważności i listą unieważnień.
+- Podpisy Ed25519 z JDK, bez nowej biblioteki. Klucze robocze z terminem ważności; nowsze upoważnienie unieważnia starsze (D16), więc nie ma osobnej listy.
 - Narzędzie offline do generowania klucza głównego i podpisywania kluczy roboczych.
 - Klucza publicznego nie da się podmienić konfiguracją; klucz testowy istnieje tylko w kodzie testów.
 - **Gotowe, gdy** centrala bez ważnego klucza nie startuje, a dane z kluczem obcym, unieważnionym albo przeterminowanym są odrzucane.
@@ -128,6 +129,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 ### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7, R-FED-10 (L)
 - Decyzje centrali o powiązaniach wracają do informatora w odpowiedzi na synchronizację, a wnioski organizacji o ukrycie idą do centrali.
 - Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
+- Odpowiedzi podpisuje `CentralSigner`, a sprawdza `CentralTrust`. Informator zapamiętuje w bazie najnowsze upoważnienie, bo od tego zależy unieważnianie. Podpis obejmuje też losową wartość z żądania, żeby nie dało się podsunąć starej odpowiedzi.
 - Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
 - Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności, zadania i pliki załączników nie wychodzą z instancji.
 - Opcjonalna informacja, że incydent ma załączniki (R-FED-9): jedna wartość tak/nie, wysyłana ponownie po dodaniu pierwszego i usunięciu ostatniego. Adres panelu centrala składa sama z adresu instancji w rejestrze i identyfikatora incydentu, więc wysłane dane nie skierują nikogo na obcą stronę.

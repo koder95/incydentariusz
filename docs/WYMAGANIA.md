@@ -293,7 +293,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
-- **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Na razie decyduje o dostępności R-INC-12 i o nazwie trybu w stopce.
+- **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Decyduje o dostępności R-INC-12, o nazwie trybu w stopce i o wymaganiu klucza (R-FED-5). Wymiana danych między trybami powstaje w R-FED-4.
 - **R-FED-2** ⬜ Rejestracja informatora w centrali, w tej kolejności:
   1. organizacja operatora;
   2. grupa `INF` w tej organizacji;
@@ -305,10 +305,12 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - **odbiór żądań utworzenia incydentu:** po nagłówku w odpowiedzi centrali (R-FED-8);
   - szkice nigdy nie opuszczają instancji, w której powstały;
   - centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora.
-- **R-FED-5** ⬜ Zaufanie wyłącznie do oficjalnej centrali właściciela:
+- **R-FED-5** 🟡 Zaufanie wyłącznie do oficjalnej centrali właściciela:
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
-  - klucz publiczny klucza głównego jest wbudowany w aplikację;
-  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem.
+  - klucz publiczny klucza głównego jest wbudowany w aplikację i żadne ustawienie go nie podmienia (**czeka na klucz właściciela**; do tego czasu tryb `CENTRAL` nie startuje);
+  - upoważnienie klucza roboczego ma termin ważności (najwyżej 398 dni), a nowsze unieważnia wszystkie starsze;
+  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem (sprawdzanie gotowe, używane od R-FED-4);
+  - klucze tworzy narzędzie `central-keys`, uruchamiane przez właściciela bez sieci (README).
   - Centrala bez ważnego klucza roboczego nie startuje w trybie `CENTRAL`.
 - **R-FED-6** ⬜ **Informator nie zapisuje w swojej bazie informacji o cudzych incydentach.** Pobiera je z centrali w chwili wyświetlania, pokazuje tylko do odczytu i oznacza źródłem (`INF-NNNN`, z zachowaniem R-ROLE-6). Gdy centrala nie odpowiada, własne incydenty działają normalnie, a w miejscu cudzych jest komunikat.
 - **R-FED-7** ⬜ **Informator wysyła centrali tylko dane publiczne.**

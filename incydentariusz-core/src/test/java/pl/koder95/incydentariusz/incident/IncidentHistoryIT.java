@@ -19,6 +19,7 @@ import pl.koder95.incydentariusz.PostgresTestcontainersConfiguration;
 import pl.koder95.incydentariusz.TestData;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
+import pl.koder95.incydentariusz.federation.CentralTestConfiguration;
 import pl.koder95.incydentariusz.incident.RelatedIncidents.Related;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
@@ -26,8 +27,8 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
 
 /** Historia zmian, dodatkowe podmioty, szukanie po IoC i powiązane incydenty. */
-@SpringBootTest(properties = "incydentariusz.mode=CENTRAL")
-@Import(PostgresTestcontainersConfiguration.class)
+@SpringBootTest
+@Import({PostgresTestcontainersConfiguration.class, CentralTestConfiguration.class})
 @Testcontainers(disabledWithoutDocker = true)
 class IncidentHistoryIT {
 

@@ -42,6 +42,10 @@ management:
 incydentariusz:
   # CENTRAL (centralny rejestr) albo INFORMANT.
   mode: ${INCYDENTARIUSZ_MODE:INFORMANT}
+  # Klucz roboczy (sekret) i upoważnienie centrali; bez nich tryb CENTRAL nie startuje.
+  central:
+    key: ${INCYDENTARIUSZ_CENTRAL_KEY:}
+    authorization: ${INCYDENTARIUSZ_CENTRAL_AUTHORIZATION:}
   # Konto głównego informatora (administratora tej instancji) zakładane przy starcie.
   main-informant-email: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:}
   # Hasło głównego informatora, a bez niego (centrala) właściciela serwisu.
