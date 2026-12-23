@@ -8,6 +8,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
 
 /**
@@ -35,6 +38,20 @@ class CentralClient {
     this.link = link;
   }
 
+  /** Tyle zapytań naraz; reszta od razu dostaje odmowę, żeby nie zająć wszystkich wątków. */
+  private static final int MAX_QUERIES = 10;
+
+  private static final Duration SYNC_TIMEOUT = Duration.ofSeconds(20);
+
+  /** Tak długo zapytania z przeglądarki ufają ostatniemu sprawdzeniu centrali. */
+  private static final Duration VERIFIED_FOR = Duration.ofMinutes(5);
+
+  private final Semaphore queries = new Semaphore(MAX_QUERIES);
+  private volatile Long verifiedAt;
+
+  /** Limit czasu zapytań, na które ktoś czeka w przeglądarce; testy go skracają. */
+  Duration queryTimeout = Duration.ofSeconds(5);
+
   /** Sprawdzona odpowiedź centrali. */
   record Reply(int status, byte[] body) {}
 
@@ -43,9 +60,40 @@ class CentralClient {
    * więc fałszywa centrala niczego się nie dowie.
    */
   void verifyCentral() {
-    Reply reply = send("GET", "/hello", null, false);
+    verifyCentral(SYNC_TIMEOUT);
+  }
+
+  private void verifyCentral(Duration timeout) {
+    verifiedAt = null;
+    Reply reply = send("GET", "/hello", null, false, timeout);
     if (reply.status() != 200) {
       throw new CentralUnavailableException("Centrala odpowiedziała HTTP " + reply.status() + ".");
+    }
+    verifiedAt = System.nanoTime();
+  }
+
+  /**
+   * Pyta centralę w czasie wyświetlania strony: krótko i bez czekania w kolejce. Token wychodzi
+   * dopiero po niedawnym sprawdzeniu centrali.
+   *
+   * @throws CentralUnavailableException także wtedy, gdy odpowiedź nie pochodzi od oficjalnej
+   *     centrali
+   */
+  Reply query(String path) {
+    if (!queries.tryAcquire()) {
+      throw new CentralUnavailableException("Za dużo zapytań do centrali naraz.");
+    }
+    try {
+      Long verified = verifiedAt;
+      if (verified == null || System.nanoTime() - verified > VERIFIED_FOR.toNanos()) {
+        verifyCentral(queryTimeout);
+      }
+      return authenticated("GET", path, null, queryTimeout);
+    } catch (UntrustedCentralException e) {
+      verifiedAt = null;
+      throw new CentralUnavailableException(e.getMessage());
+    } finally {
+      queries.release();
     }
   }
 
@@ -56,7 +104,11 @@ class CentralClient {
    * @throws UntrustedCentralException gdy odpowiedzi nie podpisała oficjalna centrala
    */
   Reply send(String method, String path, byte[] body) {
-    Reply reply = send(method, path, body, true);
+    return authenticated(method, path, body, SYNC_TIMEOUT);
+  }
+
+  private Reply authenticated(String method, String path, byte[] body, Duration timeout) {
+    Reply reply = send(method, path, body, true, timeout);
     if (reply.status() == 401) {
       throw new CentralUnavailableException(
           "Centrala odrzuciła token. Sprawdź, czy jest aktualny, a informator aktywny.");
@@ -64,14 +116,15 @@ class CentralClient {
     return reply;
   }
 
-  private Reply send(String method, String path, byte[] body, boolean authenticated) {
+  private Reply send(
+      String method, String path, byte[] body, boolean authenticated, Duration timeout) {
     URI uri = URI.create(properties.centralUrl() + SignedExchange.BASE_PATH + path);
     byte[] random = new byte[24];
     RANDOM.nextBytes(random);
     String nonce = CentralKeys.encode(random);
     HttpRequest.Builder request =
         HttpRequest.newBuilder(uri)
-            .timeout(Duration.ofSeconds(20))
+            .timeout(timeout)
             .header("Accept", "application/json")
             .header(SignedExchange.NONCE, nonce)
             .method(
@@ -90,7 +143,16 @@ class CentralClient {
     try {
       response = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
       try (InputStream in = response.body()) {
-        content = in.readNBytes(SignedExchange.MAX_BODY + 1);
+        // Limit żądania obejmuje tylko nagłówki, a treść może przychodzić bez końca.
+        CompletableFuture<Void> limit =
+            CompletableFuture.runAsync(
+                () -> close(in),
+                CompletableFuture.delayedExecutor(timeout.toMillis(), TimeUnit.MILLISECONDS));
+        try {
+          content = in.readNBytes(SignedExchange.MAX_BODY + 1);
+        } finally {
+          limit.cancel(false);
+        }
       }
     } catch (IOException e) {
       throw new CentralUnavailableException("Centrala nie odpowiada.");
@@ -119,5 +181,13 @@ class CentralClient {
       link.remember(authorization);
     }
     return new Reply(response.statusCode(), content);
+  }
+
+  private static void close(InputStream in) {
+    try {
+      in.close();
+    } catch (IOException e) {
+      // Czytający dostanie własny błąd.
+    }
   }
 }

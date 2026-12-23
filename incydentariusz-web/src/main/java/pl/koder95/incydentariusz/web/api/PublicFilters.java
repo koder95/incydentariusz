@@ -18,7 +18,7 @@ import pl.koder95.incydentariusz.web.view.ViewMapper;
  * /incidents}. Niepoprawna wartość jest błędem, a nie jest pomijana jak na stronie: program nie
  * zauważyłby, że dostał niefiltrowaną listę.
  */
-record PublicFilters(
+public record PublicFilters(
     String q,
     String severity,
     String status,
@@ -32,6 +32,15 @@ record PublicFilters(
 
   /** Zapytanie w zakresie gościa: bez szkiców i bez dopasowań w ukrytych szczegółach. */
   IncidentQuery query(ViewMapper views) {
+    return builder(views).build();
+  }
+
+  /**
+   * Jak {@link #query}, do uzupełnienia o własne ograniczenia.
+   *
+   * @throws InvalidFilterException gdy filtr jest niepoprawny
+   */
+  public IncidentQuery.Builder builder(ViewMapper views) {
     // Slug grupy i projektu jest jednoznaczny tylko w organizacji.
     if (blank(org) == null && (blank(group) != null || blank(project) != null)) {
       throw new InvalidFilterException("Filtry group i project wymagają filtra org.");
@@ -55,8 +64,7 @@ record PublicFilters(
         .detectedBetween(
             first == null ? null : views.instant(first.atStartOfDay()),
             last == null ? null : views.instant(last.plusDays(1).atStartOfDay()))
-        .ioc(ioc, DetailsScope.PUBLIC)
-        .build();
+        .ioc(ioc, DetailsScope.PUBLIC);
   }
 
   /**

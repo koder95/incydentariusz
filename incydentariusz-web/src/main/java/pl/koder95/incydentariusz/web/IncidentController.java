@@ -35,6 +35,7 @@ import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.federation.AssignedOrganizations;
+import pl.koder95.incydentariusz.federation.CentralIncidents;
 import pl.koder95.incydentariusz.federation.IncidentReception;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
@@ -116,6 +117,7 @@ class IncidentController {
   private final TaskViews taskViews;
   private final AssignedOrganizations assigned;
   private final IncidentReception reception;
+  private final CentralIncidents centralIncidents;
 
   IncidentController(
       IncidentService incidents,
@@ -138,7 +140,9 @@ class IncidentController {
       ChecklistService checklists,
       TaskViews taskViews,
       AssignedOrganizations assigned,
-      IncidentReception reception) {
+      IncidentReception reception,
+      CentralIncidents centralIncidents) {
+    this.centralIncidents = centralIncidents;
     this.reception = reception;
     this.assigned = assigned;
     this.checklists = checklists;
@@ -265,12 +269,12 @@ class IncidentController {
     filters.put("to", toDate == null ? null : toDate.toString());
     model.addAttribute("pager", Pagers.of(found, "/incidents", filters));
     model.addAttribute("feedUrl", Pagers.link("/feeds/incidents.atom", filters));
+    model.addAttribute("tabs", CentralIncidentController.tabs(centralIncidents, false, filters));
     model.addAttribute("filtered", filters.values().stream().anyMatch(v -> blankToNull(v) != null));
     return "incidents/list";
   }
 
-  private static List<Option> categoryOptions(
-      List<CategoryNode> nodes, String indent, String selected) {
+  static List<Option> categoryOptions(List<CategoryNode> nodes, String indent, String selected) {
     List<Option> options = new ArrayList<>();
     for (CategoryNode n : nodes) {
       options.add(new Option(n.slug(), indent + n.name(), n.slug().equals(selected)));

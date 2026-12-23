@@ -26,7 +26,10 @@ public final class SignedExchange {
     return value != null && NONCE_FORMAT.matcher(value).matches();
   }
 
-  /** Dane do podpisania. Pola przed treścią nie zawierają znaku nowego wiersza. */
+  /**
+   * Dane do podpisania; {@code path} obejmuje parametry zapytania, w postaci z żądania. Pola przed
+   * treścią nie zawierają znaku nowego wiersza.
+   */
   public static byte[] data(String method, String path, String nonce, int status, byte[] body) {
     byte[] head =
         (method + "\n" + path + "\n" + nonce + "\n" + status + "\n")

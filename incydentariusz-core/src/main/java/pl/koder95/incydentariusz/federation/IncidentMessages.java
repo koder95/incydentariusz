@@ -49,7 +49,37 @@ class IncidentMessages {
       throw new IllegalStateException("Szkice nie opuszczają instancji.");
     }
     boolean open = access.canSeeDetails(null, i);
-    boolean details = open || properties.shareHiddenDetails();
+    return build(
+        i,
+        open || properties.shareHiddenDetails(),
+        !open && properties.shareHiddenDetails(),
+        // Niepotwierdzone wskazanie nie jest publiczne, więc nie opuszcza instancji.
+        i.getAffected().stream()
+            .filter(IncidentAffected::isConfirmed)
+            .map(IncidentMessages::affected)
+            .sorted(Comparator.comparing(IncidentMessage.Affected::reference))
+            .toList(),
+        properties.shareAttachments() ? attachments.hasAny(i) : null);
+  }
+
+  /**
+   * Treść, którą centrala pokazuje innym informatorom: dokładnie to, co widzi gość. Szczegóły
+   * udostępnione centrali jako ukryte nie wychodzą dalej niezależnie od ustawień (R-FED-7).
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  IncidentMessage forGuest(Incident i) {
+    if (!access.canView(null, i)) {
+      throw new IllegalStateException("Szkice nie opuszczają instancji.");
+    }
+    return build(i, access.canSeeDetails(null, i), false, List.of(), null);
+  }
+
+  private IncidentMessage build(
+      Incident i,
+      boolean details,
+      boolean hidden,
+      List<IncidentMessage.Affected> affected,
+      Boolean hasAttachments) {
     Diagnosis d = details ? diagnosis.of(i) : new Diagnosis(List.of(), List.of(), List.of());
     return new IncidentMessage(
         0,
@@ -68,7 +98,7 @@ class IncidentMessages {
         i.getResolvedAt(),
         i.getUpdatedAt(),
         i.getCategories().stream().map(Category::getSlug).sorted().toList(),
-        details && !open,
+        hidden,
         details ? i.getDescriptionMd() : null,
         details ? i.getImpact() : null,
         details ? i.getRootCause() : null,
@@ -82,14 +112,7 @@ class IncidentMessages {
         d.references().stream()
             .map(r -> new IncidentMessage.Reference(r.getLabel(), r.getUrl()))
             .toList(),
-        details
-            ? i.getAffected().stream()
-                // Niepotwierdzone wskazanie nie jest publiczne, więc nie opuszcza instancji.
-                .filter(IncidentAffected::isConfirmed)
-                .map(IncidentMessages::affected)
-                .sorted(Comparator.comparing(IncidentMessage.Affected::reference))
-                .toList()
-            : List.of(),
+        details ? affected : List.of(),
         details
             ? remediation
                 .report(i)
@@ -97,7 +120,7 @@ class IncidentMessages {
                 .map(IncidentMessages::report)
                 .orElse(null)
             : null,
-        properties.shareAttachments() ? attachments.hasAny(i) : null);
+        hasAttachments);
   }
 
   private static IncidentMessage.Affected affected(IncidentAffected a) {

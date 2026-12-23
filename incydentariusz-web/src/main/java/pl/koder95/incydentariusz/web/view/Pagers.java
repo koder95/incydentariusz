@@ -28,13 +28,18 @@ public final class Pagers {
    * @return odnośniki albo {@code null}, gdy wszystko mieści się na jednej stronie
    */
   public static Pager of(Page<?> page, String path, Map<String, String> filters) {
-    if (page.getTotalPages() <= 1) {
+    return of(page.getNumber(), page.getTotalPages(), path, filters);
+  }
+
+  /** Jak {@link #of(Page, String, Map)} dla listy pobranej z innej instancji. */
+  public static Pager of(int number, int total, String path, Map<String, String> filters) {
+    if (total <= 1) {
       return null;
     }
     return new Pager(
-        page.hasPrevious() ? url(path, filters, page.getNumber() - 1) : null,
-        page.hasNext() ? url(path, filters, page.getNumber() + 1) : null,
-        "Strona " + (page.getNumber() + 1) + " z " + page.getTotalPages());
+        number > 0 ? url(path, filters, number - 1) : null,
+        number + 1 < total ? url(path, filters, number + 1) : null,
+        "Strona " + (number + 1) + " z " + total);
   }
 
   /** Adres z niepustymi parametrami filtrów. */

@@ -144,7 +144,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Ukrycie szczegółów po wysłaniu usuwa je w centrali, także z historii zmian.
 - **Gotowe, gdy** ponowiona rewizja nic nie zmienia, starsza daje 409, a obcy slug i szkic są odrzucane. Test potwierdza, że żądanie z domyślnymi ustawieniami nie zawiera ukrytej treści ani informacji o jej pominięciu.
 
-### 8.4 Cudze incydenty na żywo, R-FED-6 (M)
+### 8.4 Cudze incydenty na żywo, R-FED-6 (M) ✅
 - Klient API centrali u informatora: lista, wyszukiwanie i szczegóły. Bez tabel, kursora i kopii w bazie.
 - Odpowiedzi są podpisane i sprawdzane według R-FED-5. Treść z centrali jest sanityzowana tak samo jak lokalna.
 - Krótki limit czasu i komunikat, gdy centrala nie odpowiada. Własne incydenty nie mogą na nią czekać.

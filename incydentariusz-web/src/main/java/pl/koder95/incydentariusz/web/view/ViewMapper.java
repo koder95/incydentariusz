@@ -12,6 +12,8 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.MarkdownRenderer;
+import pl.koder95.incydentariusz.federation.ForeignIncident;
+import pl.koder95.incydentariusz.federation.IncidentMessage;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.IncidentAffected;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
@@ -307,6 +309,72 @@ public class ViewMapper {
    */
   public Instant instant(LocalDateTime local) {
     return local == null ? null : local.atZone(properties.timeZone()).toInstant();
+  }
+
+  /**
+   * Cudzy incydent pobrany z centrali. Treść jest sanityzowana tak samo jak lokalna, a odnośniki
+   * inne niż https są pomijane.
+   */
+  public Views.CentralIncident central(ForeignIncident f, String url) {
+    IncidentMessage i = f.content();
+    IncidentMessage.Report report = i.report();
+    return new Views.CentralIncident(
+        f.id(),
+        url,
+        i.title(),
+        Chip.of(i.severity()),
+        Chip.of(i.status()),
+        f.organizationName(),
+        i.group().name(),
+        i.project() == null ? null : i.project().name(),
+        display(i.detectedAt()),
+        display(i.updatedAt()),
+        f.categories(),
+        f.affected(),
+        markdown.render(i.description() == null ? i.summary() : i.description()),
+        markdown.render(i.impact()),
+        markdown.render(i.rootCause()),
+        markdown.render(i.recommendations()),
+        i.timeline().stream()
+            .map(e ->
+                new Views.TimelineEntry(
+                    null,
+                    display(e.occurredAt()),
+                    Chip.of(e.type()),
+                    markdown.render(e.text()),
+                    ""))
+            .toList(),
+        i.iocs().stream()
+            .map(x ->
+                new Views.Ioc(
+                    null,
+                    DiagnosisForms.label(x.type()),
+                    x.value(),
+                    x.note() == null ? "" : x.note(),
+                    "/incidents/central?ioc="
+                        + URLEncoder.encode(x.value(), StandardCharsets.UTF_8)))
+            .toList(),
+        i.references().stream()
+            .filter(r -> r.url() != null && r.url().startsWith("https://"))
+            .map(r -> new Views.Reference(null, r.label(), r.url()))
+            .toList(),
+        report == null
+            ? null
+            : new Views.CentralReport(
+                display(report.publishedAt()),
+                markdown.render(report.summary()),
+                report.vulnerabilities().stream()
+                    .map(v ->
+                        new Views.VulnerabilityLink(
+                            v.id(),
+                            v.kind().name(),
+                            v.title(),
+                            RemediationViews.score(v.cvss()),
+                            Chip.of(v.status()),
+                            v.fixedVersion(),
+                            v.note(),
+                            null))
+                    .toList()));
   }
 
   private static String affected(IncidentAffected a) {

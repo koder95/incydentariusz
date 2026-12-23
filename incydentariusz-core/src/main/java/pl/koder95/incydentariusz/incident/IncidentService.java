@@ -341,6 +341,12 @@ public class IncidentService {
       if (!q.includeDrafts()) {
         where.add(cb.notEqual(root.get("status"), IncidentStatus.DRAFT));
       }
+      if (!q.excludedOrganizations().isEmpty()) {
+        where.add(cb.not(root.get("ownerOrganization").get("id").in(q.excludedOrganizations())));
+      }
+      if (!q.excludedIncidents().isEmpty()) {
+        where.add(cb.not(root.get("id").in(q.excludedIncidents())));
+      }
       if (q.severity() != null) {
         where.add(cb.equal(root.get("severity"), q.severity()));
       }

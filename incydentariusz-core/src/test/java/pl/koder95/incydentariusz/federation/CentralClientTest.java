@@ -11,9 +11,11 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,7 +32,10 @@ class CentralClientTest {
   KeyPair issuer = ROOT;
   boolean signed = true;
   String fixedNonce;
+  String signedPath;
+  boolean stalled;
   int status = 200;
+  final AtomicInteger checks = new AtomicInteger();
 
   @BeforeEach
   void start() throws Exception {
@@ -65,12 +70,25 @@ class CentralClientTest {
                             CentralTrust.MESSAGE,
                             SignedExchange.data(
                                 exchange.getRequestMethod(),
-                                exchange.getRequestURI().getPath(),
+                                signedPath != null
+                                    ? signedPath
+                                    : exchange.getRequestURI().toString(),
                                 nonce,
                                 status,
                                 body))));
           }
+          if (exchange.getRequestURI().getPath().endsWith("/hello")) {
+            checks.incrementAndGet();
+          }
           exchange.sendResponseHeaders(status, body.length);
+          if (stalled) {
+            exchange.getResponseBody().flush();
+            try {
+              Thread.sleep(3000);
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+          }
           exchange.getResponseBody().write(body);
           exchange.close();
         });
@@ -116,6 +134,39 @@ class CentralClientTest {
         .hasMessageContaining("token");
     server.stop(0);
     assertThatThrownBy(client::verifyCentral).isInstanceOf(CentralUnavailableException.class);
+  }
+
+  @Test
+  void queriesReuseRecentCheckAndSignatureCoversParameters() {
+    assertThat(client.query("/incidents?q=a%20b&page=1").status()).isEqualTo(200);
+    assertThat(client.query("/incidents?q=c").status()).isEqualTo(200);
+    assertThat(checks).hasValue(1);
+    // Odpowiedź na inne pytanie jest odrzucana, a kolejne pytanie zaczyna się od sprawdzenia.
+    signedPath = SignedExchange.BASE_PATH + "/incidents?q=c";
+    assertThatThrownBy(() -> client.query("/incidents?q=d"))
+        .isInstanceOf(CentralUnavailableException.class);
+    signedPath = null;
+    client.query("/incidents");
+    assertThat(checks).hasValue(2);
+  }
+
+  @Test
+  void queryDoesNotSendTokenToForeignServer() {
+    issuer = CentralKeys.generate();
+    assertThatThrownBy(() -> client.query("/incidents"))
+        .isInstanceOf(CentralUnavailableException.class);
+    assertThat(tokens).isEmpty();
+  }
+
+  @Test
+  void queryDoesNotWaitForEndlessBody() {
+    client.queryTimeout = Duration.ofMillis(300);
+    client.verifyCentral();
+    stalled = true;
+    long start = System.nanoTime();
+    assertThatThrownBy(() -> client.query("/incidents"))
+        .isInstanceOf(CentralUnavailableException.class);
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
   }
 
   @Test

@@ -310,7 +310,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Przypisać można tylko organizację bez incydentów w centrali, także szkiców; nie liczą się odebrane wcześniej od tego samego informatora. Inaczej numery nadane po obu stronach mogłyby się powtórzyć.
 - **R-FED-4** 🟡 Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
   - ✅ **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409). Rewizję nadaje informator, gdy wysyłana treść się zmieni; to inny numer niż w historii zmian (R-INC-9);
-  - **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);
+  - ✅ **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);
   - **odbiór żądań utworzenia incydentu:** po nagłówku w odpowiedzi centrali (R-FED-8);
   - ✅ szkice nigdy nie opuszczają instancji, w której powstały;
   - ✅ centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora, a informator nie wysyła pozostałych;
@@ -320,10 +320,15 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
   - klucz publiczny klucza głównego jest wbudowany w aplikację i żadne ustawienie go nie podmienia;
   - upoważnienie klucza roboczego ma termin ważności (najwyżej 398 dni), a nowsze unieważnia wszystkie starsze;
-  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem, a także odpowiedź na inne pytanie. Centralę sprawdza, zanim wyśle jej token i dane;
+  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem, a także odpowiedź na inne pytanie. Centralę sprawdza, zanim wyśle jej token i dane; przeglądanie cudzych incydentów korzysta ze sprawdzenia sprzed najwyżej 5 minut;
   - klucze tworzy narzędzie `central-keys`, uruchamiane przez właściciela bez sieci (README).
   - Centrala bez ważnego klucza roboczego nie startuje w trybie `CENTRAL`.
-- **R-FED-6** ⬜ **Informator nie zapisuje w swojej bazie informacji o cudzych incydentach.** Pobiera je z centrali w chwili wyświetlania, pokazuje tylko do odczytu i oznacza źródłem (`INF-NNNN`, z zachowaniem R-ROLE-6). Gdy centrala nie odpowiada, własne incydenty działają normalnie, a w miejscu cudzych jest komunikat.
+- **R-FED-6** ✅ **Informator nie zapisuje w swojej bazie informacji o cudzych incydentach.** Pobiera je z centrali w chwili wyświetlania, pokazuje tylko do odczytu i oznacza źródłem (`INF-NNNN`, z zachowaniem R-ROLE-6). Gdy centrala nie odpowiada, własne incydenty działają normalnie, a w miejscu cudzych jest komunikat.
+  - Cudze incydenty mają osobną zakładkę „Inne instancje” (`/incidents/central`) z filtrami i wyszukiwaniem, więc lista własnych nigdy nie czeka na centralę. Zakładka jest tylko u informatora połączonego z centralą.
+  - Centrala oddaje tylko to, co widzi jej gość. Pomija incydenty, które prowadzi pytający, a ukrytych szczegółów nie podaje, także gdy inny informator je jej udostępnił.
+  - Instancję prowadzącą i przyczynę braku połączenia widzi tylko administracja.
+  - Zapytanie trwa najwyżej kilka sekund i jest ich naraz ograniczona liczba. Wpisany tekst trafia do centrali, o czym informuje formularz.
+  - Obserwować cudzy incydent można tylko w centrali; powiadomienia u informatora dotyczą własnych.
 - **R-FED-7** ✅ **Informator wysyła centrali tylko dane publiczne.**
   - Z incydentu o ukrytych szczegółach (R-INC-8) wychodzi tylko to, co widać publicznie. Centrala nie żąda ukrytych danych i nie dostaje informacji, że je pominięto.
   - Nie wychodzą też: autorzy, zależności projektów, zadania, bieżący stan luk, pliki załączników ani powiązania, których wskazana organizacja nie potwierdziła.
@@ -399,7 +404,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
 | 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ⬜ |
-| 8 | Federacja: ✅ tryby, ✅ informatorzy, ✅ podpisy Ed25519, ✅ wysyłanie do centrali, zapytania i zgłaszanie w centrali | ⬜ |
+| 8 | Federacja: ✅ tryby, ✅ informatorzy, ✅ podpisy Ed25519, ✅ wysyłanie do centrali, ✅ cudze incydenty na żywo, zgłaszanie w centrali | ⬜ |
 
 ## 16. Kryteria akceptacji (scenariusze końcowe)
 

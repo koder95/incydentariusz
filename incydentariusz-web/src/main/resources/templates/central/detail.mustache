@@ -1,0 +1,104 @@
+{{> layout/header}}
+{{> partials/breadcrumbs}}
+{{#unavailable}}<h1 class="mb-6">{{pageTitle}}</h1>{{> partials/central-unavailable}}{{/unavailable}}
+{{#i}}
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+  <div class="min-w-0">
+    <div class="flex flex-wrap items-center gap-2">
+      {{#severity}}{{> partials/chip}}{{/severity}}
+      {{#status}}{{> partials/chip}}{{/status}}
+      {{#source}}<span class="chip-default">{{source}}</span>{{/source}}
+    </div>
+    <h1 class="mt-3 leading-tight break-words">{{title}}</h1>
+    <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm muted">
+      <span class="id-tag text-sm">{{publicId}}</span>
+      <span>{{orgName}} / {{groupName}}</span>
+      <span>Wykryto {{detectedAt}}</span>
+      <span>Aktualizacja {{updatedAt}}</span>
+    </p>
+  </div>
+  <a href="{{url}}" class="btn-flat shrink-0" rel="noopener noreferrer">Otwórz w centrali</a>
+</div>
+<div class="alert-primary mb-6" role="note"><span>Ten incydent prowadzi inna instancja. Treść pochodzi na bieżąco z centrali i nie jest tu zapisywana. Obserwować go można w centrali.</span></div>
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
+    <section class="card" aria-labelledby="desc-h">
+      <h2 id="desc-h" class="mb-3">Opis</h2>
+      {{#description}}<div class="prose-md">{{{description}}}</div>{{/description}}
+      {{^description}}<p class="text-sm muted">Brak opisu.</p>{{/description}}
+    </section>
+    {{#diagnosed}}
+    <section class="card" aria-labelledby="diag-h">
+      <h2 id="diag-h" class="mb-4">Diagnoza</h2>
+      <dl class="grid gap-4 sm:grid-cols-3">
+        {{#impact}}<div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Wpływ</dt><dd class="prose-md mt-1 text-sm">{{{impact}}}</dd></div>{{/impact}}
+        {{#rootCause}}<div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Przyczyna źródłowa</dt><dd class="prose-md mt-1 text-sm">{{{rootCause}}}</dd></div>{{/rootCause}}
+        {{#recommendations}}<div class="surface-muted p-4"><dt class="text-xs font-semibold uppercase muted">Rekomendacje</dt><dd class="prose-md mt-1 text-sm">{{{recommendations}}}</dd></div>{{/recommendations}}
+      </dl>
+    </section>
+    {{/diagnosed}}
+    {{#timeline.size}}
+    <section class="card" aria-labelledby="tl-h">
+      <h2 id="tl-h" class="mb-4">Oś czasu</h2>
+      <ol class="timeline grid gap-5">
+        {{#timeline}}
+        <li class="relative">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div class="flex flex-wrap items-center gap-2">{{#type}}{{> partials/chip}}{{/type}}<time class="text-xs muted">{{at}}</time></div>
+          <div class="prose-md mt-1">{{{text}}}</div>
+        </li>
+        {{/timeline}}
+      </ol>
+    </section>
+    {{/timeline.size}}
+    {{#iocs.size}}
+    <section class="card" aria-labelledby="ioc-h">
+      <div class="mb-4 flex items-center justify-between gap-2"><h2 id="ioc-h">Wskaźniki kompromitacji (IoC)</h2><span class="chip-default">{{iocs.size}}</span></div>
+      {{> partials/ioc-help}}
+      <ul class="grid gap-2">
+        {{#iocs}}
+        <li class="surface-muted flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:gap-3">
+          <span class="chip-default w-fit shrink-0">{{type}}</span>
+          <span class="mono min-w-0 break-all">{{value}}</span>
+          <span class="text-xs muted sm:ml-auto">{{note}}</span>
+          <a href="{{searchUrl}}" class="btn-light btn-sm w-fit shrink-0">Szukaj<span class="sr-only"> incydentów ze wskaźnikiem {{value}}</span></a>
+        </li>
+        {{/iocs}}
+      </ul>
+    </section>
+    {{/iocs.size}}
+    {{#report}}
+    <section class="card" aria-labelledby="rep-h">
+      <h2 id="rep-h">Raport naprawczy</h2>
+      <p class="mb-3 text-xs muted">Opublikowano {{publishedAt}}</p>
+      {{#summary}}<div class="prose-md text-sm">{{{summary}}}</div>{{/summary}}
+      <ul class="mt-4 grid gap-2">
+        {{#vulnerabilities}}
+        <li class="surface-muted p-3"><div class="flex flex-wrap items-center gap-2"><span class="mono font-medium">{{id}}</span>{{#status}}{{> partials/chip}}{{/status}}{{#cvss}}<span class="text-xs muted">CVSS {{cvss}}</span>{{/cvss}}{{#fixedVersion}}<span class="text-xs">naprawa w <span class="mono">{{fixedVersion}}</span></span>{{/fixedVersion}}</div><p class="mt-1 text-sm muted break-words">{{title}}</p>{{#note}}<p class="mt-1 text-sm break-words">{{note}}</p>{{/note}}</li>
+        {{/vulnerabilities}}
+      </ul>
+    </section>
+    {{/report}}
+  </div>
+  <aside class="flex flex-col gap-6">
+    <section class="card" aria-labelledby="meta-h">
+      <h2 id="meta-h" class="mb-3">Szczegóły</h2>
+      <dl class="dl-grid">
+        <dt>Identyfikator</dt><dd class="mono break-all">{{publicId}}</dd>
+        <dt>Organizacja</dt><dd>{{orgName}}</dd>
+        <dt>Grupa</dt><dd>{{groupName}}</dd>
+        {{#projectName}}<dt>Projekt</dt><dd>{{projectName}}</dd>{{/projectName}}
+        {{#categories.size}}<dt>Kategorie</dt><dd class="flex flex-wrap gap-1">{{#categories}}<span class="chip-default">{{.}}</span>{{/categories}}</dd>{{/categories.size}}
+        {{#affected.size}}<dt>Dotyczy też</dt><dd><ul>{{#affected}}<li>{{.}}</li>{{/affected}}</ul></dd>{{/affected.size}}
+      </dl>
+    </section>
+    {{#references.size}}
+    <section class="card" aria-labelledby="ref-h">
+      <h2 id="ref-h" class="mb-3">Źródła</h2>
+      <ul class="grid gap-2 text-sm">{{#references}}<li><a href="{{url}}" class="link break-words" rel="nofollow noopener noreferrer">{{label}}</a></li>{{/references}}</ul>
+    </section>
+    {{/references.size}}
+  </aside>
+</div>
+{{/i}}
+{{> layout/footer}}

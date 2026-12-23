@@ -2073,6 +2073,12 @@ class PagesIT {
   class Admin {
 
     @Test
+    void foreignIncidentsNeedConnection() {
+      assertThat(mvc.get().uri("/incidents/central")).hasStatus(404);
+      assertThat(mvc.get().uri("/incidents")).bodyText().doesNotContain("Inne instancje");
+    }
+
+    @Test
     void onlyAdministratorStartsSync() {
       assertThat(
               mvc.post()

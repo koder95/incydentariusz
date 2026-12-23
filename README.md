@@ -127,6 +127,7 @@ W instancji informatora ustaw `INCYDENTARIUSZ_CENTRAL_URL` i `INCYDENTARIUSZ_INF
 - Slugi organizacji muszą być takie same w obu instancjach. Grupy i projekty centrala zakłada sama.
 - Do centrali trafia tylko to, co widać publicznie. `INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS=true` wysyła też ukryte szczegóły; **odradzamy to**, bo zobaczą je administratorzy centrali i członkowie organizacji w centrali.
 - Połączenie zawsze rozpoczyna informator, więc nie musi być dostępny z internetu.
+- Incydenty innych instancji są w zakładce „Incydenty” → „Inne instancje”. Pochodzą na bieżąco z centrali i nie są zapisywane w bazie.
 
 ## Klucze centrali
 

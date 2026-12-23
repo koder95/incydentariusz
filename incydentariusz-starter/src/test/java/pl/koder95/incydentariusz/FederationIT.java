@@ -32,6 +32,7 @@ import pl.koder95.incydentariusz.federation.CentralLink;
 import pl.koder95.incydentariusz.federation.CentralOutbox;
 import pl.koder95.incydentariusz.federation.CentralRootKey;
 import pl.koder95.incydentariusz.federation.CentralSync;
+import pl.koder95.incydentariusz.federation.IncidentMessage;
 import pl.koder95.incydentariusz.federation.IncidentReception;
 import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.incident.AffectedDecision;
@@ -222,6 +223,144 @@ class FederationIT {
                     HttpResponse.BodyHandlers.ofString())
                 .statusCode())
         .isEqualTo(404);
+  }
+
+  @Test
+  void foreignIncidentsAreShownLiveAndNeverStored() throws Exception {
+    organizations.createGroup("obca", "web", "Portal obcej", null);
+    IncidentId open = local("Zeppelin jawny", "Opis **ważny** <script>alert(1)</script>", false);
+    IncidentId hidden = local("Zeppelin drugi", "TAJNE-LOKALNE", true);
+    IncidentId draft =
+        incidents
+            .create("obca", "web", foreignDetails("Zeppelin szkic", "SZKIC"), false, central)
+            .getIncidentId();
+    diagnosis.addIoc(open, IocType.DOMAIN, "obcy.example", null);
+    diagnosis.addIoc(hidden, IocType.DOMAIN, "tajny.example", null);
+    // Drugi informator udostępnił centrali ukryte szczegóły; dalej nie mogą wyjść.
+    organizations.create("trzecia", "Trzecia", central);
+    String other =
+        informants
+            .register(organizations.get("oper"), "Drugi", "https://drugi.example", null)
+            .informant()
+            .getCode();
+    informants.activate(other);
+    informants.assign(other, "trzecia");
+    IncidentId shared = new IncidentId("trzecia", "web", 2026, 1);
+    Instant now = Instant.now();
+    reception.receive(
+        informants.get(other),
+        shared,
+        new IncidentMessage(
+            1,
+            "trzecia",
+            new IncidentMessage.Named("web", "Strony"),
+            null,
+            "Zeppelin udostępniony",
+            "Podsumowanie",
+            Severity.HIGH,
+            IncidentStatus.PUBLISHED,
+            now,
+            null,
+            now,
+            null,
+            now,
+            List.of(),
+            true,
+            "TAJNE-UDOSTĘPNIONE",
+            null,
+            null,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            true));
+    IncidentId own = published("gmina", "Zeppelin własny", false, Set.of());
+    sync();
+
+    List<String> before = rows();
+    String list = there("/incidents/central?q=zeppelin").body();
+    assertThat(list)
+        .contains(open.format(), hidden.format(), shared.format(), "Znaleziono: 3")
+        .doesNotContain(draft.format(), own.format(), "INF-", "prowadzi centrala");
+    assertThat(there("/incidents/central?q=TAJNE").body()).contains("Znaleziono: 0");
+    assertThat(there("/incidents/central?ioc=tajny.example").body()).contains("Znaleziono: 0");
+    assertThat(there("/incidents/central?ioc=obcy[.]example").body()).contains("Znaleziono: 1");
+    assertThat(there("/incidents/central?ioc=obcy.example&org=obca").body())
+        .contains(open.format(), "Znaleziono: 1");
+    assertThat(there("/incidents/central?severity=ZLA").body())
+        .contains("Filtr severity przyjmuje")
+        .doesNotContain("Centrala nie odpowiada");
+
+    HttpResponse<String> detail = there("/incidents/central/" + open.format());
+    assertThat(detail.statusCode()).isEqualTo(200);
+    assertThat(detail.body())
+        .contains("<strong>ważny</strong>", "obcy.example", "/incidents/" + open.format())
+        .doesNotContain("<script>alert", "INF-");
+    for (IncidentId id : List.of(hidden, shared)) {
+      assertThat(there("/incidents/central/" + id.format()).body())
+          .contains("Podsumowanie")
+          .doesNotContain("TAJNE", "tajny.example", "ukryt", "Załącznik", other);
+    }
+    for (IncidentId id : List.of(draft, own, new IncidentId("obca", "web", 2020, 9))) {
+      assertThat(there("/incidents/central/" + id.format()).statusCode()).isEqualTo(404);
+    }
+    assertThat(rows()).isEqualTo(before);
+
+    // Bez centrali własne incydenty działają, a w miejscu cudzych jest komunikat.
+    informants.suspend(code);
+    try {
+      HttpResponse<String> down = there("/incidents/central");
+      assertThat(down.statusCode()).isEqualTo(200);
+      assertThat(down.body()).contains("Centrala nie odpowiada").doesNotContain("token");
+      assertThat(there("/incidents/central/" + open.format()).statusCode()).isEqualTo(503);
+      assertThat(there("/incidents").body()).contains(own.format(), "Inne instancje");
+    } finally {
+      informants.activate(code);
+    }
+  }
+
+  private IncidentId local(String title, String description, boolean hidden) {
+    IncidentId id =
+        incidents
+            .create("obca", "web", foreignDetails(title, description), hidden, central)
+            .getIncidentId();
+    incidents.changeStatus(id, IncidentStatus.PUBLISHED, central);
+    return id;
+  }
+
+  private static IncidentDetails foreignDetails(String title, String description) {
+    return new IncidentDetails(
+        title, "Podsumowanie", description, Severity.LOW, null, Instant.now(), null, Set.of());
+  }
+
+  /** Liczba wierszy każdej tabeli informatora. */
+  private List<String> rows() {
+    return remote
+        .getBean(JdbcClient.class)
+        .sql(
+            """
+            select table_name || '=' || (xpath('/row/c/text()', query_to_xml(
+              format('select count(*) as c from %I', table_name), false, true, '')))[1]::text
+            from information_schema.tables
+            where table_schema = 'public' and table_type = 'BASE TABLE' order by 1
+            """)
+        .query(String.class)
+        .list();
+  }
+
+  private HttpResponse<String> there(String path) throws Exception {
+    int remotePort =
+        remote.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+    return http.send(
+        HttpRequest.newBuilder(
+                URI.create(
+                    "http://localhost:"
+                        + remotePort
+                        + path.replace("[", "%5B").replace("]", "%5D")))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
   }
 
   private final HttpClient http = HttpClient.newHttpClient();

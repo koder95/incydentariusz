@@ -32,12 +32,18 @@ class SignedResponses {
         signer.sign(
             SignedExchange.data(
                 request.getMethod(),
-                request.getRequestURI().substring(request.getContextPath().length()),
+                path(request),
                 request.getHeader(SignedExchange.NONCE),
                 status,
                 body)));
     response.setContentLength(body.length);
     response.getOutputStream().write(body);
+  }
+
+  /** Ścieżka z parametrami w postaci z żądania; podpis obejmuje także pytanie. */
+  private static String path(HttpServletRequest request) {
+    String path = request.getRequestURI().substring(request.getContextPath().length());
+    return request.getQueryString() == null ? path : path + "?" + request.getQueryString();
   }
 
   void problem(HttpServletRequest request, HttpServletResponse response, int status, String detail)

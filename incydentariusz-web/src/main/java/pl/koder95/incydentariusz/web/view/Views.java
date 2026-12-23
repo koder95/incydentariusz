@@ -397,4 +397,57 @@ public final class Views {
 
   /** Incydent odebrany od informatora. */
   public record ReceivedIncident(String publicId, String title, int revision, String at) {}
+
+  /**
+   * Cudzy incydent na liście.
+   *
+   * @param source instancja prowadząca; {@code null} dla osób spoza administracji
+   */
+  public record CentralRow(
+      String publicId,
+      String title,
+      Chip severity,
+      Chip status,
+      String orgName,
+      String groupName,
+      String detectedAt,
+      String source) {}
+
+  /**
+   * Cudzy incydent pobrany z centrali; pola tekstowe od {@code description} do {@code
+   * recommendations} to bezpieczny HTML.
+   *
+   * @param url strona incydentu w centrali
+   */
+  public record CentralIncident(
+      String publicId,
+      String url,
+      String title,
+      Chip severity,
+      Chip status,
+      String orgName,
+      String groupName,
+      String projectName,
+      String detectedAt,
+      String updatedAt,
+      List<String> categories,
+      List<String> affected,
+      String description,
+      String impact,
+      String rootCause,
+      String recommendations,
+      List<TimelineEntry> timeline,
+      List<Ioc> iocs,
+      List<Reference> references,
+      CentralReport report) {
+
+    /** Czy jest co pokazać w sekcji diagnozy. */
+    public boolean diagnosed() {
+      return !(impact.isEmpty() && rootCause.isEmpty() && recommendations.isEmpty());
+    }
+  }
+
+  /** Opublikowany raport naprawczy cudzego incydentu. */
+  public record CentralReport(
+      String publishedAt, String summary, List<VulnerabilityLink> vulnerabilities) {}
 }
