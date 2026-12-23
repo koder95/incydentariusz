@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -535,6 +536,53 @@ class PagesIT {
           .bodyText()
           .contains("Szkic", "Usuń szkic", "<option value=\"PUBLISHED\">Opublikowany</option>");
       assertThat(mvc.get().uri("/orgs/acme")).bodyText().contains("Szkice", DRAFT);
+    }
+
+    @Test
+    void leakedDataIsShownAndHiddenWithDetails() {
+      Map<String, String> fields =
+          new HashMap<>(
+              Map.of(
+                  "target", "acme/infra",
+                  "title", "Wyciek z kopii zapasowej",
+                  "severity", "HIGH",
+                  "detectedAt", YEAR + "-12-07T08:15",
+                  "categories", "phishing",
+                  "leakedData", "HEALTH",
+                  "leakedDataNote", "około <i>200</i> osób"));
+      assertThat(mvc.post().uri("/incidents").with(csrf()).params(form(fields)))
+          .bodyText()
+          .contains("tylko przy kategorii dotyczącej wycieku danych");
+      fields.put("categories", "data-leak");
+      String location =
+          mvc.post()
+              .uri("/incidents")
+              .with(csrf())
+              .params(form(fields))
+              .exchange()
+              .getResponse()
+              .getRedirectedUrl();
+      String id = location.substring(location.lastIndexOf('/') + 1);
+      incidentService.changeStatus(IncidentId.parse(id), IncidentStatus.PUBLISHED);
+      String[] secret = {"Rodzaj danych", "Dane o zdrowiu", "około &lt;i&gt;200&lt;/i&gt; osób"};
+      assertThat(mvc.get().uri(location)).bodyText().contains(secret);
+      assertThat(mvc.get().uri(location).with(anonymous())).bodyText().contains(secret);
+      assertThat(mvc.get().uri("/api/v1/incidents/" + id)).bodyText().contains("HEALTH", "200");
+      assertThat(mvc.get().uri(location + "/edit"))
+          .bodyText()
+          .contains("name=\"leakedData\" value=\"HEALTH\" checked");
+
+      incidentService.hideDetails(IncidentId.parse(id), true);
+      assertThat(mvc.get().uri(location)).bodyText().contains(secret);
+      assertThat(mvc.get().uri(location).with(anonymous()))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Wyciek danych")
+          .doesNotContain("Rodzaj danych", "Dane o zdrowiu", "około &lt;i&gt;");
+      assertThat(mvc.get().uri("/api/v1/incidents/" + id))
+          .bodyText()
+          .contains("data-leak")
+          .doesNotContain("HEALTH", "osób");
     }
 
     @Test
@@ -1450,11 +1498,19 @@ class PagesIT {
           List.of(
               "/admin/reserved-slugs?slug=bank",
               "/admin/reserved-slugs/bank/release",
+              "/admin/categories?slug=nowa&name=Nowa",
+              "/admin/categories/rce?name=Zmiana",
+              "/admin/categories/recon/delete",
               "/admin/users/1/enabled?enabled=false",
               "/orgs/acme/verified?verified=false")) {
         assertThat(mvc.post().uri(url).with(csrf())).hasStatus(403);
       }
       assertThat(mvc.get().uri("/admin")).hasStatus(403);
+      assertThat(mvc.get().uri("/admin/categories")).hasStatus(403);
+      assertThat(mvc.get().uri("/taxonomy"))
+          .bodyText()
+          .contains("Wyciek danych", "Ransomware")
+          .doesNotContain("Edytuj kategorie");
     }
 
     @ParameterizedTest
@@ -2120,6 +2176,34 @@ class PagesIT {
       assertThat(mvc.get().uri("/admin/reserved-slugs"))
           .bodyText()
           .contains("ACME", "KDR", "Właściciel serwisu");
+    }
+
+    @Test
+    void editsCategories() {
+      RequestPostProcessor self = user(ADMIN).roles("ADMIN");
+      Map<String, String> fields =
+          Map.of("slug", "drony", "name", "Drony <b>", "parent", "physical", "dataLeak", "true");
+      assertThat(post("/admin/categories", self, fields)).flash().containsKey("flash");
+      assertThat(post("/admin/categories", self, fields)).flash().containsKey("flashError");
+      assertThat(mvc.get().uri("/admin/categories"))
+          .bodyText()
+          .contains(
+              "Drony &lt;b&gt;",
+              "/admin/categories/drony/delete",
+              "<option value=\"physical\" selected>")
+          .doesNotContain("Drony <b>", "/admin/categories/access/delete");
+      post("/admin/categories/drony", self, Map.of("name", "Bezzałogowce"));
+      assertThat(mvc.get().uri("/taxonomy"))
+          .bodyText()
+          .contains("Bezzałogowce", "Edytuj kategorie")
+          .doesNotContain("Drony");
+      assertThat(post("/admin/categories/access/delete", self, Map.of()))
+          .flash()
+          .containsKey("flashError");
+      assertThat(post("/admin/categories/drony/delete", self, Map.of()))
+          .flash()
+          .containsKey("flash");
+      assertThat(mvc.get().uri("/taxonomy")).bodyText().doesNotContain("Bezzałogowce");
     }
 
     @Test

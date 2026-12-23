@@ -36,6 +36,11 @@ public class AccessPolicy {
     return user != null && user.isEnabled() && user.getRole() == Role.ADMIN;
   }
 
+  /** Słownik kategorii jest wspólny dla wszystkich organizacji, więc zmienia go administrator. */
+  public boolean canEditCategories(AppUser user) {
+    return isAdmin(user);
+  }
+
   /** Czy konto należy do organizacji (dowolna rola) albo jest administratorem. */
   public boolean isMember(AppUser user, Organization organization) {
     return has(user, organization, MemberRole.REPORTER);

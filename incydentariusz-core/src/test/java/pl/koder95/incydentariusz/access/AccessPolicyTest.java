@@ -49,6 +49,13 @@ class AccessPolicyTest {
   }
 
   @Test
+  void onlyAdministratorEditsCategories() {
+    assertThat(policy.canEditCategories(admin)).isTrue();
+    assertThat(policy.canEditCategories(manager)).isFalse();
+    assertThat(policy.canEditCategories(null)).isFalse();
+  }
+
+  @Test
   void onlyAnalystsManageVulnerabilities() {
     Incident published = incident(IncidentStatus.PUBLISHED, reporter);
     assertThat(policy.canManageVulnerabilities(analyst, published)).isTrue();

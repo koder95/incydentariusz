@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Severity;
 
 /** Dane formularza zgłoszenia i edycji incydentu, w postaci przesyłanej przez przeglądarkę. */
@@ -31,6 +32,11 @@ public class IncidentForm {
   private LocalDateTime occurredAt;
 
   private List<String> categories = new ArrayList<>();
+
+  /** Rodzaje danych, których dotyczy wyciek. */
+  private List<LeakedData> leakedData = new ArrayList<>();
+
+  private String leakedDataNote;
 
   /** Dodatkowe podmioty: {@code organizacja} albo {@code organizacja/projekt} (slugi). */
   private List<String> affected = new ArrayList<>();
@@ -146,6 +152,22 @@ public class IncidentForm {
 
   public void setCategories(List<String> categories) {
     this.categories = categories == null ? new ArrayList<>() : categories;
+  }
+
+  public List<LeakedData> getLeakedData() {
+    return leakedData;
+  }
+
+  public void setLeakedData(List<LeakedData> leakedData) {
+    this.leakedData = leakedData == null ? new ArrayList<>() : leakedData;
+  }
+
+  public String getLeakedDataNote() {
+    return leakedDataNote;
+  }
+
+  public void setLeakedDataNote(String leakedDataNote) {
+    this.leakedDataNote = leakedDataNote;
   }
 
   public List<String> getAffected() {

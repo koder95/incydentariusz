@@ -2,12 +2,15 @@ package pl.koder95.incydentariusz.taxonomy;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-/** Dostęp do słownika kategorii (na razie tylko do odczytu; wpisy pochodzą z Liquibase). */
+/** Dostęp do słownika kategorii. */
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
   List<Category> findBySlugIn(Collection<String> slugs);
 
-  List<Category> findAllByOrderByNameAsc();
+  Optional<Category> findBySlug(String slug);
+
+  boolean existsByParent(Category parent);
 }

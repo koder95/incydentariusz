@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -46,6 +47,7 @@ import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.RelatedIncidents;
 import pl.koder95.incydentariusz.incident.RevisionService;
 import pl.koder95.incydentariusz.incident.Severity;
@@ -543,6 +545,8 @@ class IncidentController {
     form.setDetectedAt(local(incident.getDetectedAt()));
     form.setOccurredAt(local(incident.getOccurredAt()));
     form.setCategories(incident.getCategories().stream().map(Category::getSlug).toList());
+    form.setLeakedData(incident.getLeakedData().stream().toList());
+    form.setLeakedDataNote(incident.getLeakedDataNote());
     form.setAffected(incident.getAffected().stream().map(IncidentAffected::getReference).toList());
     form.setHideDetails(incident.isDetailsHidden());
     return form(model, form, incident, null);
@@ -692,6 +696,13 @@ class IncidentController {
     model.addAttribute("affectedOpen", !form.getAffected().isEmpty());
     model.addAttribute("categories", choices(categories.tree(), form.getCategories()));
     model.addAttribute(
+        "leakedDataChoices",
+        Arrays.stream(LeakedData.values())
+            .map(d ->
+                new LeakedDataChoice(
+                    d.name(), d.label(), d.hint(), form.getLeakedData().contains(d)))
+            .toList());
+    model.addAttribute(
         "breadcrumbs",
         isEditing
             ? List.of(
@@ -730,7 +741,11 @@ class IncidentController {
     return nodes.stream()
         .map(n ->
             new CategoryChoice(
-                n.slug(), n.name(), checked.contains(n.slug()), choices(n.children(), checked)))
+                n.slug(),
+                n.name(),
+                n.dataLeak(),
+                checked.contains(n.slug()),
+                choices(n.children(), checked)))
         .toList();
   }
 
@@ -747,7 +762,9 @@ class IncidentController {
         views.instant(form.getDetectedAt()),
         views.instant(form.getOccurredAt()),
         Set.copyOf(form.getCategories()),
-        Set.copyOf(form.getAffected()));
+        Set.copyOf(form.getAffected()),
+        form.getLeakedData().stream().filter(Objects::nonNull).collect(Collectors.toSet()),
+        form.getLeakedDataNote());
   }
 
   private LocalDateTime local(Instant instant) {
@@ -978,7 +995,16 @@ class IncidentController {
   record ProjectGroup(String orgSlug, String orgName, List<Option> projects) {}
 
   /** Kategoria z zaznaczeniem w formularzu. */
-  record CategoryChoice(String code, String name, boolean checked, List<CategoryChoice> children) {}
+  record CategoryChoice(
+      String code, String name, boolean dataLeak, boolean checked, List<CategoryChoice> children) {
+
+    /** Grupa z zaznaczoną kategorią jest od razu rozwinięta. */
+    public boolean open() {
+      return checked || children.stream().anyMatch(CategoryChoice::checked);
+    }
+  }
+
+  record LeakedDataChoice(String value, String label, String hint, boolean checked) {}
 
   /**
    * Podmioty jednej organizacji do zaznaczenia w formularzu.

@@ -106,15 +106,27 @@
         {{#categories}}
         <li>
           {{#children.size}}
-          <p class="text-xs font-semibold uppercase muted">{{name}}</p>
-          <ul class="mt-1 grid gap-1">
-            {{#children}}<li><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}"{{#checked}} checked{{/checked}}>{{name}}</label></li>{{/children}}
-          </ul>
+          <details{{#open}} open{{/open}}>
+            <summary class="cursor-pointer text-sm font-medium">{{name}}</summary>
+            <ul class="mt-2 grid gap-1 pl-4">
+              <li><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}"{{#dataLeak}} data-leak-category{{/dataLeak}}{{#checked}} checked{{/checked}}>Ogólnie: {{name}}</label></li>
+              {{#children}}<li><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}"{{#dataLeak}} data-leak-category{{/dataLeak}}{{#checked}} checked{{/checked}}>{{name}}</label></li>{{/children}}
+            </ul>
+          </details>
           {{/children.size}}
-          {{^children.size}}<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}"{{#checked}} checked{{/checked}}>{{name}}</label>{{/children.size}}
+          {{^children.size}}<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="categories" value="{{code}}"{{#dataLeak}} data-leak-category{{/dataLeak}}{{#checked}} checked{{/checked}}>{{name}}</label>{{/children.size}}
         </li>
         {{/categories}}
       </ul>
+    </fieldset>
+    <fieldset class="card" data-leaked-data>
+      <legend class="sr-only">Rodzaj danych</legend>
+      <h2 class="mb-1">Rodzaj danych</h2>
+      <p class="hint mb-3">Zaznacz, jakie dane wyciekły albo mogły wyciec. Dotyczy tylko kategorii związanych z wyciekiem danych.</p>
+      <ul class="grid max-h-80 gap-2 overflow-y-auto">
+        {{#leakedDataChoices}}<li><label class="flex items-start gap-2 text-sm"><input type="checkbox" class="checkbox mt-0.5" name="leakedData" value="{{value}}"{{#checked}} checked{{/checked}}><span>{{label}}<span class="hint block">{{hint}}</span></span></label></li>{{/leakedDataChoices}}
+      </ul>
+      <div class="field mt-3"><label for="leakedDataNote" class="label">Uściślenie <span class="muted">(opcjonalnie)</span></label><input id="leakedDataNote" name="leakedDataNote" class="input" maxlength="300" value="{{form.leakedDataNote}}" placeholder="np. około 200 osób, dane z 2024 roku"><p class="hint">Opisz rodzaj i skalę. Nie wpisuj samych danych.</p></div>
     </fieldset>
     {{#affectedChoices.size}}
     <fieldset class="card">
@@ -143,7 +155,7 @@
       <label class="flex items-start gap-2 text-sm">
         <input type="checkbox" class="checkbox mt-0.5" name="hideDetails" value="true"{{#form.hideDetails}} checked{{/form.hideDetails}}>
         <span>Ukryj szczegóły przed osobami spoza organizacji
-          <span class="hint block">Publiczne zostaną identyfikator, tytuł, ważność, status, kategorie i podsumowanie. Opis, diagnozę, oś czasu, IoC, CVE/CWE, dodatkowe podmioty, historię zmian i raport naprawczy zobaczy tylko zespół.</span></span>
+          <span class="hint block">Publiczne zostaną identyfikator, tytuł, ważność, status, kategorie i podsumowanie. Opis, rodzaj danych, diagnozę, oś czasu, IoC, CVE/CWE, dodatkowe podmioty, historię zmian i raport naprawczy zobaczy tylko zespół.</span></span>
       </label>
     </fieldset>
     <div class="card sticky top-20 grid gap-2">

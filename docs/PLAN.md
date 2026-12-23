@@ -46,6 +46,7 @@ Podjęte:
 | D17 | Do informatora można przypisać tylko organizację bez incydentów w centrali, żeby numery się nie powtórzyły. Przyjęte dla bezpieczeństwa numeracji. | R-FED-11 | 8.2 |
 | D18 | Do centrali nie trafiają powiązania, których wskazana organizacja nie potwierdziła, bo nie są publiczne. Przyjęte zgodnie z D8. | R-FED-7, R-FED-10 | 8.3 |
 | D19 | Incydent odebrany od informatora jest w centrali tylko do odczytu, także dla administratora. Przyjęte, żeby kolejna rewizja nie nadpisała zmian z centrali. | R-FED-4 | 8.3 |
+| D20 | Rodzaj danych, które wyciekły, należy do szczegółów incydentu, więc znika razem z nimi, gdy zespół je ukryje. Nie jest obowiązkowy. Słownik kategorii edytuje tylko administrator. | R-INC-13, R-INC-14 | poza etapami |
 
 Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 

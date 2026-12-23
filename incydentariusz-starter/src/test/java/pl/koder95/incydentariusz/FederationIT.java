@@ -44,6 +44,7 @@ import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.IocType;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
@@ -270,6 +271,8 @@ class FederationIT {
             null,
             null,
             null,
+            List.of(LeakedData.HEALTH),
+            "TAJNE-DANE",
             List.of(),
             List.of(),
             List.of(),

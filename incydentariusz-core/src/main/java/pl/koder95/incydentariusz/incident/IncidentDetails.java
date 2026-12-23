@@ -23,6 +23,8 @@ import java.util.Set;
  * @param occurredAt chwila wystąpienia, jeśli znana; nie później niż wykrycie
  * @param categorySlugs slugi kategorii ze słownika
  * @param affected dodatkowe podmioty: {@code organizacja} albo {@code organizacja/projekt} (slugi)
+ * @param leakedData rodzaje danych, których dotyczy wyciek
+ * @param leakedDataNote uściślenie rodzaju danych, do 300 znaków; bez samych danych
  */
 public record IncidentDetails(
     @NotBlank @Size(max = 300) String title,
@@ -36,7 +38,9 @@ public record IncidentDetails(
     @NotNull Instant detectedAt,
     Instant occurredAt,
     Set<String> categorySlugs,
-    Set<String> affected) {
+    Set<String> affected,
+    Set<LeakedData> leakedData,
+    @Size(max = 300) String leakedDataNote) {
 
   public IncidentDetails {
     summary = blankToNull(summary);
@@ -47,6 +51,39 @@ public record IncidentDetails(
     projectSlug = blankToNull(projectSlug);
     categorySlugs = categorySlugs == null ? Set.of() : Set.copyOf(categorySlugs);
     affected = affected == null ? Set.of() : Set.copyOf(affected);
+    leakedData = leakedData == null ? Set.of() : Set.copyOf(leakedData);
+    leakedDataNote = blankToNull(leakedDataNote);
+  }
+
+  /** Treść incydentu, który nie dotyczy wycieku danych. */
+  public IncidentDetails(
+      String title,
+      String summary,
+      String descriptionMd,
+      String impact,
+      String rootCause,
+      String recommendations,
+      Severity severity,
+      String projectSlug,
+      Instant detectedAt,
+      Instant occurredAt,
+      Set<String> categorySlugs,
+      Set<String> affected) {
+    this(
+        title,
+        summary,
+        descriptionMd,
+        impact,
+        rootCause,
+        recommendations,
+        severity,
+        projectSlug,
+        detectedAt,
+        occurredAt,
+        categorySlugs,
+        affected,
+        Set.of(),
+        null);
   }
 
   /** Treść bez dodatkowych podmiotów. */

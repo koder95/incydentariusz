@@ -180,7 +180,8 @@ public final class Views {
       List<VulnerabilityLink> vulnerabilities,
       List<RelatedIncident> related,
       List<Revision> revisions,
-      RemediationReport remediation) {
+      RemediationReport remediation,
+      LeakedDataView leakedData) {
 
     /**
      * Najwyższa ocena CVSS spośród podpiętych CVE. CWE opisują słabości, a nie konkretne luki, więc
@@ -347,7 +348,11 @@ public final class Views {
       List<Option> severities,
       List<Option> channels) {}
 
-  public record Category(String code, String name, String description, List<Category> children) {}
+  public record Category(
+      String code, String name, String description, boolean dataLeak, List<Category> children) {}
+
+  /** Rodzaje danych, których dotyczy wyciek; {@code note} może być {@code null}. */
+  public record LeakedDataView(List<String> kinds, String note) {}
 
   /** Zastrzeżony slug; {@code releasable}: czy administrator może go zwolnić. */
   public record ReservedSlug(
@@ -439,7 +444,8 @@ public final class Views {
       List<TimelineEntry> timeline,
       List<Ioc> iocs,
       List<Reference> references,
-      CentralReport report) {
+      CentralReport report,
+      LeakedDataView leakedData) {
 
     /** Czy jest co pokazać w sekcji diagnozy. */
     public boolean diagnosed() {

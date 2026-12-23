@@ -90,12 +90,15 @@ class PublicIncidents {
    * Szczegóły incydentu. Pola {@code description}, {@code impact}, {@code rootCause} i {@code
    * recommendations} to bezpieczny HTML albo {@code null}.
    *
+   * @param leakedData rodzaje danych, których dotyczy wyciek; {@code slug} to stała nazwa
    * @param affected dodatkowe organizacje i projekty, które potwierdziły powiązanie
    * @param remediationReport opublikowany raport naprawczy albo {@code null}
    */
   record Detail(
       Summary incident,
       List<Named> categories,
+      List<Named> leakedData,
+      String leakedDataNote,
       String description,
       String impact,
       String rootCause,
@@ -161,6 +164,8 @@ class PublicIncidents {
     return new Detail(
         summary(i),
         categories(i),
+        List.of(),
+        null,
         null,
         null,
         null,
@@ -178,6 +183,8 @@ class PublicIncidents {
     return new Detail(
         summary(i),
         categories(i),
+        i.getLeakedData().stream().sorted().map(k -> new Named(k.name(), k.label())).toList(),
+        i.getLeakedDataNote(),
         html(i.getDescriptionMd()),
         html(i.getImpact()),
         html(i.getRootCause()),

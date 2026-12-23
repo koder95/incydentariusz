@@ -126,6 +126,7 @@ public class IncidentService {
     IncidentId id = idGenerator.next(group, Year.now(clock).getValue());
     Incident incident = new Incident(id, group, author, now);
     apply(incident, details);
+    checkLeakedData(incident);
     incident.hideDetails(detailsHidden);
     incidents.save(incident);
     revisions.created(incident, author);
@@ -147,6 +148,7 @@ public class IncidentService {
       IncidentId id, @Valid IncidentDetails details, boolean detailsHidden, AppUser actor) {
     Incident incident = lock(id);
     apply(incident, details);
+    checkLeakedData(incident);
     incident.hideDetails(detailsHidden);
     recordChange(incident, actor);
     return incident;
@@ -378,6 +380,24 @@ public class IncidentService {
       }
       return cb.and(where.toArray(Predicate[]::new));
     };
+  }
+
+  /** Nie dotyczy incydentów odebranych od informatora: jego słownik kategorii może być inny. */
+  private static void checkLeakedData(Incident incident) {
+    Set<LeakedData> kinds = incident.getLeakedData();
+    if (kinds.isEmpty()) {
+      if (incident.getLeakedDataNote() != null) {
+        throw new RuleViolationException("Zaznacz rodzaj danych, których dotyczy uściślenie.");
+      }
+      return;
+    }
+    if (incident.getCategories().stream().noneMatch(Category::isDataLeak)) {
+      throw new RuleViolationException(
+          "Rodzaj danych można wskazać tylko przy kategorii dotyczącej wycieku danych.");
+    }
+    if (kinds.contains(LeakedData.OTHER) && incident.getLeakedDataNote() == null) {
+      throw new RuleViolationException("Opisz, jakie są „inne dane”.");
+    }
   }
 
   void apply(Incident incident, IncidentDetails details) {

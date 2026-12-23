@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.IocType;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
@@ -21,6 +22,7 @@ import pl.koder95.incydentariusz.vulnerability.VulnerabilityKind;
  * @param revision numer rewizji nadany przez informatora; rośnie z każdą zmianą treści
  * @param organization slug organizacji-właściciela
  * @param project główny projekt albo {@code null}
+ * @param leakedData rodzaje danych, których dotyczy wyciek; pomijane, gdy puste
  * @param detailsHidden {@code true} tylko wtedy, gdy informator udostępnia ukryte szczegóły
  * @param report opublikowany raport naprawczy albo {@code null}
  * @param attachments czy jest co najmniej jeden załącznik; {@code null}, gdy informator tego nie
@@ -47,6 +49,8 @@ public record IncidentMessage(
     String impact,
     String rootCause,
     String recommendations,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LeakedData> leakedData,
+    String leakedDataNote,
     List<Event> timeline,
     List<Ioc> iocs,
     List<Reference> references,
@@ -56,6 +60,7 @@ public record IncidentMessage(
 
   public IncidentMessage {
     categories = copy(categories);
+    leakedData = copy(leakedData);
     timeline = copy(timeline);
     iocs = copy(iocs);
     references = copy(references);
@@ -124,6 +129,8 @@ public record IncidentMessage(
         impact,
         rootCause,
         recommendations,
+        leakedData,
+        leakedDataNote,
         timeline,
         iocs,
         references,

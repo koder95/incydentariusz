@@ -168,6 +168,7 @@ public class IncidentReceiver {
         || i.getImpact() != null
         || i.getRootCause() != null
         || i.getRecommendations() != null
+        || !i.getLeakedData().isEmpty()
         || !i.getAffected().isEmpty()
         || !d.timeline().isEmpty()
         || !d.iocs().isEmpty()
@@ -198,7 +199,9 @@ public class IncidentReceiver {
             .filter(Predicate.not(severed::contains))
             // Organizacja znana tylko u informatora nie ma w centrali odpowiednika.
             .filter(this::exists)
-            .collect(Collectors.toSet()));
+            .collect(Collectors.toSet()),
+        new HashSet<>(m.leakedData()),
+        m.leakedDataNote());
   }
 
   /** Zerwane powiązania, które informator nadal przysyła; o pozostałych już wie. */

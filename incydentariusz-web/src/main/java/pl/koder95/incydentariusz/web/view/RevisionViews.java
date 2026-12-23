@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentSnapshot;
 import pl.koder95.incydentariusz.incident.IncidentSnapshot.Named;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Revision;
 import pl.koder95.incydentariusz.incident.RevisionEntry;
 import pl.koder95.incydentariusz.incident.RevisionField;
@@ -124,6 +125,7 @@ public class RevisionViews {
       case PROJECT -> "Projekt";
       case AFFECTED -> "Dodatkowe podmioty";
       case CATEGORIES -> "Kategorie";
+      case LEAKED_DATA -> "Rodzaj danych";
       case DETECTED_AT -> "Wykrycie";
       case OCCURRED_AT -> "Wystąpienie";
       case DESCRIPTION -> "Opis";
@@ -144,6 +146,9 @@ public class RevisionViews {
           case PROJECT -> s.project() == null ? null : s.project().name();
           case AFFECTED -> names(s.affected());
           case CATEGORIES -> names(s.categories());
+          case LEAKED_DATA ->
+              s.leakedData().stream().map(LeakedData::label).collect(Collectors.joining(", "))
+                  + (s.leakedDataNote() == null ? "" : " (" + s.leakedDataNote() + ")");
           case DETECTED_AT -> views.display(s.detectedAt());
           case OCCURRED_AT -> views.display(s.occurredAt());
           case DESCRIPTION -> s.description();

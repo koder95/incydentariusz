@@ -2,6 +2,7 @@ package pl.koder95.incydentariusz.incident;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -27,7 +28,14 @@ public record IncidentSnapshot(
     List<Named> affected,
     Instant detectedAt,
     Instant occurredAt,
-    boolean detailsHidden) {
+    boolean detailsHidden,
+    List<LeakedData> leakedData,
+    String leakedDataNote) {
+
+  public IncidentSnapshot {
+    // Rewizje sprzed R-INC-13 nie mają tego pola.
+    leakedData = leakedData == null ? List.of() : List.copyOf(leakedData);
+  }
 
   /**
    * Nazwany element treści.
@@ -60,7 +68,9 @@ public record IncidentSnapshot(
             .toList(),
         minutes(i.getDetectedAt()),
         minutes(i.getOccurredAt()),
-        i.isDetailsHidden());
+        i.isDetailsHidden(),
+        i.getLeakedData().stream().sorted().toList(),
+        lines(i.getLeakedDataNote()));
   }
 
   /** Pola różniące się od wcześniejszej treści. */
@@ -87,6 +97,7 @@ public record IncidentSnapshot(
       case STATUS -> IncidentSnapshot::status;
       case PROJECT -> s -> s.project() == null ? null : s.project().key();
       case CATEGORIES -> s -> keys(s.categories());
+      case LEAKED_DATA -> s -> Arrays.asList(s.leakedData(), s.leakedDataNote());
       case AFFECTED -> s -> keys(s.affected());
       case DETECTED_AT -> IncidentSnapshot::detectedAt;
       case OCCURRED_AT -> IncidentSnapshot::occurredAt;

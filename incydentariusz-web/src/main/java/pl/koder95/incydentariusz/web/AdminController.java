@@ -340,7 +340,8 @@ class AdminController {
                     "Zastrzeżone slugi",
                     "/admin/reserved-slugs",
                     "slugs".equals(active),
-                    slugs().size()))
+                    slugs().size()),
+                new Tab("Kategorie", "/admin/categories", false, null))
             .filter(Objects::nonNull)
             .toList());
   }

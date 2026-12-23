@@ -97,6 +97,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
 | Potwierdzanie wskazań organizacji w cudzych incydentach (R-INC-10) | — | — | — | — | ✓ | ✓ |
 | Rozstrzyganie o powiązaniach w centrali (R-INC-12) | — | — | — | — | — | ✓ |
+| Edycja słownika kategorii (R-INC-14) | — | — | — | — | — | ✓ |
 | Podgląd zadań i checklist incydentu (R-TASK-4) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Odhaczanie checklisty (R-TASK-2) | — | — | przypisane | przypisane | przypisane | ✓ |
 | Tworzenie zadań i przypisywanie osób (R-TASK-1) | — | — | — | — | ✓ | ✓ |
@@ -131,7 +132,8 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - ważność;
   - projekt;
   - chwila wykrycia (wymagana) i wystąpienia (nie później niż wykrycie);
-  - kategorie;
+  - kategorie (R-INC-14);
+  - rodzaj danych przy wycieku (R-INC-13);
   - załączniki (R-INC-11);
   - autor.
 - **R-INC-2** ✅ Ważność: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFORMATIONAL`.
@@ -158,7 +160,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-INC-7** ✅ Zapisywany jest autor incydentu (pokazywany jako „Zgłosił”).
 - **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
   - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
-  - **Ukryte są:** opis, diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła, dodatkowe podmioty, powiązane incydenty, historia zmian i raport naprawczy.
+  - **Ukryte są:** opis, rodzaj danych (R-INC-13), diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła, dodatkowe podmioty, powiązane incydenty, historia zmian i raport naprawczy.
   - Ukryta treść **nie może trafić do odpowiedzi HTTP** (jest usuwana z modelu widoku w kontrolerze, nie tylko w szablonie). Dotyczy to także API i kanału Atom (R-UI-6).
   - Wyszukiwarka dopasowuje ukryte incydenty tylko po tytule i podsumowaniu.
   - Przy edycji ukrycie i nowa treść zapisują się razem, w jednej transakcji.
@@ -178,6 +180,15 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - **zrywa** je, czyli usuwa. Zespół widzi to w historii zmian, a ponowne wskazanie wymaga nowego potwierdzenia.
   - Potwierdzonego powiązania organizacja nie może odrzucić, niezależnie od tego, kto je potwierdził. Może natomiast wnioskować o jego ukrycie, z opcjonalnym uzasadnieniem. Sam wniosek niczego nie ukrywa, a po odmowie można złożyć nowy.
   - U informatora panel i wnioski nie są dostępne. Wyjątkiem jest wniosek o ukrycie powiązania, które centrala już zna (R-FED-10).
+- **R-INC-13** ✅ **Rodzaj danych przy wycieku.** Gdy incydent ma kategorię oznaczoną jako „dotyczy wycieku danych”, można wskazać, jakie dane wyciekły albo mogły wyciec.
+  - Wybiera się dowolnie wiele pozycji ze stałej listy (np. dane identyfikacyjne, PESEL i dokumenty, loginy i hasła, karty płatnicze, dane o zdrowiu, dane dzieci, kod źródłowy) i można dodać uściślenie do 300 znaków. „Inne dane” wymagają uściślenia.
+  - Wskazanie nie jest obowiązkowe, bo na początku rodzaj danych bywa nieznany. Bez kategorii wycieku nie da się go zapisać.
+  - Należy do szczegółów (R-INC-8), trafia do historii zmian, API i centrali.
+- **R-INC-14** ✅ **Słownik kategorii** ma dwa poziomy i jest wspólny dla wszystkich organizacji. Administrator dodaje kategorie, zmienia ich nazwę, opis, kategorię nadrzędną i oznaczenie wycieku danych oraz usuwa nieużywane (`/admin/categories`).
+  - Slug jest stały, bo rozpoznają po nim kategorię filtry, API i centrala.
+  - Zmiana nazwy od razu działa we wszystkich incydentach i nie jest zmianą incydentu; dawne rewizje zachowują dawną nazwę.
+  - Nie można usunąć kategorii używanej przez incydent ani mającej podkategorie. Nie można zdjąć oznaczenia wycieku, gdy przy incydentach z tą kategorią wskazano już rodzaj danych.
+  - Każda instancja ma własny słownik. Centrala pomija kategorie, których slugu nie zna.
 - **R-INC-11** ✅ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
   - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.

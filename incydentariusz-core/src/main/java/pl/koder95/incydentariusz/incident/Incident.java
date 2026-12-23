@@ -2,6 +2,7 @@ package pl.koder95.incydentariusz.incident;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -93,6 +94,13 @@ public class Incident {
   @Column(name = "published_at")
   private Instant publishedAt;
 
+  @Convert(converter = LeakedDataConverter.class)
+  @Column(name = "leaked_data", nullable = false, length = 500)
+  private Set<LeakedData> leakedData = Set.of();
+
+  @Column(name = "leaked_data_note", length = 300)
+  private String leakedDataNote;
+
   @Column(name = "details_hidden", nullable = false)
   private boolean detailsHidden;
 
@@ -152,6 +160,8 @@ public class Incident {
     this.severity = details.severity();
     this.detectedAt = details.detectedAt();
     this.occurredAt = details.occurredAt();
+    this.leakedData = details.leakedData();
+    this.leakedDataNote = details.leakedDataNote();
     this.project = project;
     this.categories.clear();
     this.categories.addAll(categories);
@@ -311,6 +321,15 @@ public class Incident {
   /** Podmioty dotknięte incydentem poza organizacją i projektem, których dotyczy zgłoszenie. */
   public Set<IncidentAffected> getAffected() {
     return Collections.unmodifiableSet(affected);
+  }
+
+  /** Rodzaje danych, których dotyczy wyciek; należą do szczegółów (R-INC-8). */
+  public Set<LeakedData> getLeakedData() {
+    return leakedData;
+  }
+
+  public String getLeakedDataNote() {
+    return leakedDataNote;
   }
 
   public Set<Category> getCategories() {

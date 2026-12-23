@@ -31,6 +31,7 @@ import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.IocType;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.RevisionService;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.organization.Organization;
@@ -90,6 +91,24 @@ class IncidentReceptionIT {
     assertThat(reception.latest(informant, 5))
         .extracting(IncidentReception.Received::revision)
         .containsExactly(3);
+  }
+
+  /** Centrala nie zna kategorii wycieku od informatora, ale rodzaj danych zostaje. */
+  @Test
+  void leakedDataIsReceivedAndDisappearsWithHistory() {
+    receive(new Msg().leaked(LeakedData.HEALTH, LeakedData.CONTACT).build());
+    assertThat(incidents.get(id).getLeakedData())
+        .containsExactlyInAnyOrder(LeakedData.CONTACT, LeakedData.HEALTH);
+    receive(message(2));
+    assertThat(incidents.get(id).getLeakedData()).isEmpty();
+    assertThat(
+            jdbc.sql(
+                    "select count(*) from incident_revision r join incident i on i.id ="
+                        + " r.incident_id where i.public_id = ? and r.snapshot like '%HEALTH%'")
+                .param(id.format())
+                .query(Integer.class)
+                .single())
+        .isZero();
   }
 
   @Test
@@ -282,6 +301,13 @@ class IncidentReceptionIT {
       return this;
     }
 
+    List<LeakedData> leaked = List.of();
+
+    Msg leaked(LeakedData... kinds) {
+      leaked = List.of(kinds);
+      return this;
+    }
+
     Msg ioc(String domain) {
       iocs = List.of(new IncidentMessage.Ioc(IocType.DOMAIN, domain, null));
       return this;
@@ -335,6 +361,8 @@ class IncidentReceptionIT {
           description,
           null,
           null,
+          null,
+          leaked,
           null,
           List.of(),
           iocs,

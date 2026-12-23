@@ -72,6 +72,7 @@
         <dt>Grupa</dt><dd><a href="/orgs/{{orgSlug}}/groups/{{groupSlug}}" class="link">{{groupName}}</a></dd>
         {{#cvss}}<dt>CVSS</dt><dd><span class="font-semibold">{{score}}</span> <span class="muted text-xs">najwyższy z <a href="{{url}}" class="link mono">{{source}}</a></span></dd>{{/cvss}}
         <dt>Kategorie</dt><dd class="flex flex-wrap gap-1">{{#categories}}<span class="chip-default">{{.}}</span>{{/categories}}</dd>
+        {{#leakedData}}<dt>Rodzaj danych</dt><dd><ul class="flex flex-wrap gap-1">{{#kinds}}<li class="chip-warning">{{.}}</li>{{/kinds}}</ul>{{#note}}<p class="mt-1 text-xs muted break-words">{{note}}</p>{{/note}}</dd>{{/leakedData}}
         <dt>Dotyczy</dt><dd><ul>{{#affected}}<li>{{.}}</li>{{/affected}}</ul></dd>
         {{#authorName}}<dt>Zgłosił</dt><dd>{{.}}</dd>{{/authorName}}
       </dl>

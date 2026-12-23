@@ -89,6 +89,7 @@
         <dt>Grupa</dt><dd>{{groupName}}</dd>
         {{#projectName}}<dt>Projekt</dt><dd>{{projectName}}</dd>{{/projectName}}
         {{#categories.size}}<dt>Kategorie</dt><dd class="flex flex-wrap gap-1">{{#categories}}<span class="chip-default">{{.}}</span>{{/categories}}</dd>{{/categories.size}}
+        {{#leakedData}}<dt>Rodzaj danych</dt><dd><ul class="flex flex-wrap gap-1">{{#kinds}}<li class="chip-warning">{{.}}</li>{{/kinds}}</ul>{{#note}}<p class="mt-1 text-xs muted break-words">{{note}}</p>{{/note}}</dd>{{/leakedData}}
         {{#affected.size}}<dt>Dotyczy też</dt><dd><ul>{{#affected}}<li>{{.}}</li>{{/affected}}</ul></dd>{{/affected.size}}
       </dl>
     </section>

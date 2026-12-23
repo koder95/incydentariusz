@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -17,6 +18,7 @@ import pl.koder95.incydentariusz.federation.IncidentMessage;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.IncidentAffected;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.RelatedIncidents.Related;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
@@ -126,7 +128,8 @@ public class ViewMapper {
             List.of(),
             false,
             false,
-            "Szczegóły są ukryte."));
+            "Szczegóły są ukryte."),
+        null);
   }
 
   /**
@@ -193,7 +196,8 @@ public class ViewMapper {
             .map(r -> new Views.RelatedIncident(r.publicId(), r.title(), reason(r)))
             .toList(),
         revisions,
-        remediation);
+        remediation,
+        leakedData(incident.getLeakedData(), incident.getLeakedDataNote()));
   }
 
   /**
@@ -267,7 +271,9 @@ public class ViewMapper {
    */
   public List<Views.Category> categories(List<CategoryNode> nodes) {
     return nodes.stream()
-        .map(n -> new Views.Category(n.slug(), n.name(), n.description(), categories(n.children())))
+        .map(n ->
+            new Views.Category(
+                n.slug(), n.name(), n.description(), n.dataLeak(), categories(n.children())))
         .toList();
   }
 
@@ -374,7 +380,14 @@ public class ViewMapper {
                             v.fixedVersion(),
                             v.note(),
                             null))
-                    .toList()));
+                    .toList()),
+        leakedData(i.leakedData(), i.leakedDataNote()));
+  }
+
+  private static Views.LeakedDataView leakedData(Collection<LeakedData> kinds, String note) {
+    return kinds.isEmpty()
+        ? null
+        : new Views.LeakedDataView(kinds.stream().sorted().map(LeakedData::label).toList(), note);
   }
 
   private static String affected(IncidentAffected a) {

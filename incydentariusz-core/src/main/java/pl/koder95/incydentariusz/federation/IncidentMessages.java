@@ -103,6 +103,8 @@ class IncidentMessages {
         details ? i.getImpact() : null,
         details ? i.getRootCause() : null,
         details ? i.getRecommendations() : null,
+        details ? i.getLeakedData().stream().sorted().toList() : List.of(),
+        details ? i.getLeakedDataNote() : null,
         d.timeline().stream()
             .map(e -> new IncidentMessage.Event(e.getType(), e.getOccurredAt(), e.getTextMd()))
             .toList(),

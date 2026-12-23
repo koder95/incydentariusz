@@ -28,6 +28,7 @@ import pl.koder95.incydentariusz.incident.IncidentRepository;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.IocType;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
@@ -412,7 +413,9 @@ class DemoDataInitializer implements ApplicationRunner {
             Severity.MEDIUM,
             null,
             at(2026, 10, 22, 13, 47),
-            Set.of("cred-leak")),
+            Set.of("cred-leak"),
+            Set.of(LeakedData.KEYS),
+            null),
         IncidentStatus.RESOLVED,
         "CWE-532",
         owner);
@@ -426,7 +429,9 @@ class DemoDataInitializer implements ApplicationRunner {
             Severity.MEDIUM,
             "portal",
             at(2026, 12, 3, 10, 21),
-            Set.of("phishing", "cred-leak")),
+            Set.of("phishing", "cred-leak"),
+            Set.of(LeakedData.CREDENTIALS, LeakedData.CONTACT),
+            "2 konta członkowskie"),
         IncidentStatus.PUBLISHED,
         null,
         owner);
@@ -703,6 +708,32 @@ class DemoDataInitializer implements ApplicationRunner {
       Set<String> categories) {
     return new IncidentDetails(
         title, summary, summary, severity, project, detectedAt, null, categories);
+  }
+
+  private static IncidentDetails details(
+      String title,
+      String summary,
+      Severity severity,
+      String project,
+      Instant detectedAt,
+      Set<String> categories,
+      Set<LeakedData> leakedData,
+      String leakedDataNote) {
+    return new IncidentDetails(
+        title,
+        summary,
+        summary,
+        null,
+        null,
+        null,
+        severity,
+        project,
+        detectedAt,
+        null,
+        categories,
+        Set.of(),
+        leakedData,
+        leakedDataNote);
   }
 
   private Instant at(int year, int month, int day, int hour, int minute) {

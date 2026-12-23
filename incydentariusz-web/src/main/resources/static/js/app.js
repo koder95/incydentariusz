@@ -4,7 +4,8 @@
 //  - <dialog data-dialog-auto> otwiera się po wczytaniu strony (odrzucony formularz)
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
 //  - form[data-mock]          makieta: blokuje wysłanie i pokazuje komunikat
-//  - form[data-incident-form] podgląd identyfikatora i filtr projektów wybranej organizacji
+//  - form[data-incident-form] podgląd identyfikatora, filtr projektów wybranej organizacji i
+//                             rodzaj danych przy kategorii wycieku
 //  - [data-row-add="id"]     dodaje wiersz z <template id="id-template">; przyciski wiersza
 //                             przesuwają go i usuwają
 //  - input[data-max-bytes]   za duży plik jest zgłaszany przed wysłaniem
@@ -70,10 +71,21 @@
     if (chosen && chosen.parentElement.disabled) projects.value = "";
   }
 
+  // Rodzaj danych tylko przy kategorii wycieku; wyłączony zestaw pól nie jest wysyłany.
+  function syncLeakedData(form) {
+    var section = form.querySelector("[data-leaked-data]");
+    if (!section) return;
+    var leak = form.querySelector("input[data-leak-category]:checked") !== null;
+    section.disabled = !leak;
+    section.classList.toggle("hidden", !leak);
+  }
+
   document.querySelectorAll("form[data-incident-form]").forEach(function (form) {
     syncIncidentForm(form);
+    syncLeakedData(form);
     form.addEventListener("change", function (event) {
       if (event.target.matches("[data-id-target]")) syncIncidentForm(form);
+      if (event.target.name === "categories") syncLeakedData(form);
     });
   });
 
