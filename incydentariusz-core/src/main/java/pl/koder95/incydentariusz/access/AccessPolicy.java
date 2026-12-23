@@ -51,6 +51,17 @@ public class AccessPolicy {
     return has(user, organization, MemberRole.REPORTER);
   }
 
+  /** Zgłoszenia do instancji prowadzącej organizację (R-FED-8): widzi je zespół, tak jak szkice. */
+  public boolean canSeeRequests(AppUser user, Organization organization) {
+    return isMember(user, organization);
+  }
+
+  /** Wycofanie i poprawienie zgłoszenia: autor, dopóki jest w zespole, albo analityk. */
+  public boolean canChangeRequest(AppUser user, Organization organization, long authorId) {
+    return has(user, organization, MemberRole.ANALYST)
+        || user != null && user.getId() == authorId && isMember(user, organization);
+  }
+
   /** Zakładanie organizacji: każde włączone konto z potwierdzonym adresem (R-ORG-5). */
   public boolean canCreateOrganization(AppUser user) {
     return isAdmin(user) || user != null && user.isEnabled() && user.isEmailVerified();

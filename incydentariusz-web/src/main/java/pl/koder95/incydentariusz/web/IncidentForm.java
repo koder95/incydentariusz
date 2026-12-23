@@ -3,6 +3,7 @@ package pl.koder95.incydentariusz.web;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Severity;
@@ -15,6 +16,9 @@ public class IncidentForm {
 
   /** Organizacja i grupa jako {@code org/grupa}; tylko przy zgłoszeniu. */
   private String target;
+
+  /** Numer odrzuconego zgłoszenia do innej instancji, które ten formularz poprawia. */
+  private UUID request;
 
   private String title;
   private String summary;
@@ -56,6 +60,14 @@ public class IncidentForm {
     return target == null || !target.contains("/")
         ? null
         : target.substring(target.indexOf('/') + 1);
+  }
+
+  public UUID getRequest() {
+    return request;
+  }
+
+  public void setRequest(UUID request) {
+    this.request = request;
   }
 
   public String getTarget() {

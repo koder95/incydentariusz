@@ -15,6 +15,13 @@ public final class SignedExchange {
   public static final String AUTHORIZATION = "Incydentariusz-Authorization";
   public static final String SIGNATURE = "Incydentariusz-Signature";
 
+  /**
+   * Nagłówek odpowiedzi na zgłoszenie się informatora: ile żądań utworzenia incydentu na niego
+   * czeka (R-FED-8). Podpis go nie obejmuje, bo podrobiony najwyżej opóźni pobranie albo wywoła
+   * zbędne; same żądania są podpisane.
+   */
+  public static final String PENDING_REQUESTS = "Incydentariusz-Pending-Requests";
+
   /** Największa treść żądania i odpowiedzi. */
   public static final int MAX_BODY = 10 * 1024 * 1024;
 

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -241,10 +242,24 @@ public class InformantService {
   public Organization unassign(String code, String organizationSlug) {
     Informant informant = get(code);
     Organization organization = organizations.get(organizationSlug);
+    jdbc.sql("select id from organization where id = :id for update")
+        .param("id", organization.getId())
+        .query(Long.class)
+        .single();
     if (!informant.unassign(organization)) {
       throw new ResourceNotFoundException(
           "%s nie prowadzi organizacji %s.".formatted(informant.getCode(), organization.getCode()));
     }
+    // Pobranych żądań to nie dotyczy: informator mógł już utworzyć z nich szkice.
+    jdbc.sql(
+            """
+            update incident_request set state = 'REFUSED', decided_at = :now, note = :note
+            where organization_id = :id and state = 'WAITING' and fetched_at is null
+            """)
+        .param("now", Timestamp.from(clock.instant()))
+        .param("note", "Incydenty tej organizacji prowadzi znów ta instancja. Wyślij ponownie.")
+        .param("id", organization.getId())
+        .update();
     return organization;
   }
 

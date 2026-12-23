@@ -18,6 +18,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mock.web.MockMultipartFile;
@@ -96,6 +99,7 @@ class PagesIT {
   static final String ADMIN = "informator@example.test";
   static final String DEMO_PASSWORD = "demo-haslo-dev";
 
+  @Autowired JdbcTemplate jdbcTemplate;
   @Autowired MockMvcTester mvc;
 
   @MockitoBean JavaMailSender mailSender;
@@ -2012,10 +2016,48 @@ class PagesIT {
     assertThat(page("/informants", admin)).contains(code, "GMINA");
     assertThat(page("/orgs/gmina", admin)).contains("prowadzona przez " + code);
     assertThat(page("/orgs/operat", admin)).contains(informant);
-    // Zespół dowiaduje się, że tu nie zgłosi incydentu, ale nie, kto go prowadzi.
+    // Zespół może zgłosić incydent instancji, która go prowadzi, ale nie wie której (R-FED-8).
     assertThat(page("/incidents/new", manager))
-        .contains("nie można ich tu zgłosić: Gmina")
-        .doesNotContain("INC-GMINA-WEB-", code);
+        .contains("prowadzi inna instancja serwisu: Gmina", "(inna instancja)")
+        .doesNotContain(code);
+    String requests = "/incidents/requests";
+    assertThat(page("/incidents", manager)).doesNotContain(requests);
+    Map<String, String> incident =
+        Map.of(
+            "target", "gmina/web",
+            "title", "Zgłoszenie <b>zdalne</b>",
+            "severity", "LOW",
+            "detectedAt", YEAR + "-12-07T08:15",
+            "description", "Tajny opis zgłoszenia");
+    assertThat(post("/incidents", manager, incident)).hasRedirectedUrl(requests);
+    assertThat(page("/incidents", manager)).contains(requests);
+    String waiting = page(requests, manager);
+    assertThat(waiting)
+        .contains("Oczekuje", "Zgłoszenie &lt;b&gt;zdalne&lt;/b&gt;", "Wycofaj")
+        .doesNotContain("Zgłoszenie <b>", code);
+    Matcher link = Pattern.compile(requests + "/([0-9a-f-]{36})/remove").matcher(waiting);
+    assertThat(link.find()).isTrue();
+    String request = link.group(1);
+    // Obca osoba nie widzi zgłoszenia ani go nie wycofa, a gość musi się zalogować.
+    RequestPostProcessor alien = user(ANALYST);
+    assertThat(page(requests, alien)).doesNotContain("zdalne");
+    assertThat(post("/incidents", alien, incident)).hasStatus(403);
+    assertThat(post(requests + "/" + request + "/remove", alien, Map.of())).hasStatus(404);
+    assertThat(mvc.get().uri(requests).with(anonymous())).hasStatus3xxRedirection();
+    assertThat(mvc.get().uri("/incidents/new?request=" + request).with(manager)).hasStatus(404);
+    jdbcTemplate.update(
+        "update incident_request set state = 'REFUSED', note = 'Zła <grupa>' where id = ?::uuid",
+        request);
+    assertThat(page(requests, manager)).contains("Odrzucone", "Zła &lt;grupa&gt;", "Popraw");
+    assertThat(mvc.get().uri("/incidents/new?request=" + request).with(alien)).hasStatus(404);
+    assertThat(page("/incidents/new?request=" + request, manager))
+        .contains("Tajny opis zgłoszenia", "name=\"request\" value=\"" + request + "\"");
+    Map<String, String> corrected = new HashMap<>(incident);
+    corrected.put("request", request);
+    corrected.put("title", "Poprawione");
+    assertThat(post("/incidents", alien, corrected)).hasStatus(403);
+    assertThat(post("/incidents", manager, corrected)).hasRedirectedUrl(requests);
+    assertThat(page(requests, manager)).contains("Poprawione").doesNotContain("Zła", request);
     for (RequestPostProcessor as : List.of(manager, anonymous())) {
       for (String url : List.of("/", "/orgs", "/orgs/gmina", "/orgs/operat")) {
         assertThat(page(url, as)).doesNotContain(code, "prowadzona przez", "/informants");

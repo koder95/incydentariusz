@@ -47,12 +47,10 @@ Podjęte:
 | D18 | Do centrali nie trafiają powiązania, których wskazana organizacja nie potwierdziła, bo nie są publiczne. Przyjęte zgodnie z D8. | R-FED-7, R-FED-10 | 8.3 |
 | D19 | Incydent odebrany od informatora jest w centrali tylko do odczytu, także dla administratora. Przyjęte, żeby kolejna rewizja nie nadpisała zmian z centrali. | R-FED-4 | 8.3 |
 | D20 | Rodzaj danych, które wyciekły, należy do szczegółów incydentu, więc znika razem z nimi, gdy zespół je ukryje. Nie jest obowiązkowy. Słownik kategorii edytuje tylko administrator. | R-INC-13, R-INC-14 | poza etapami |
+| D10 | Ze zgłoszenia złożonego w centrali powstaje u informatora szkic. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan. Przyjęte zgodnie z rekomendacją. | R-FED-8 | 8.5 |
+| D21 | Żądania pobranego przez informatora nie można wycofać, bo szkic mógł już powstać. Centrala nie podaje informatorowi, kto je złożył. | R-FED-8 | 8.5 |
 
-Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
-
-| # | Pytanie | Rekomendacja | Blokuje |
-|---|---|---|---|
-| D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
+Otwartych pytań nie ma.
 
 **Klucz główny Ed25519** jest już wygenerowany przez właściciela, a jego część publiczna wbudowana w aplikację. Testy używają osobnych kluczy testowych.
 
@@ -153,8 +151,8 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Skutek uboczny: subskrypcje i powiadomienia u informatora obejmują tylko własne incydenty. Cudze obserwuje się w centrali.
 - **Gotowe, gdy** test potwierdza, że przeglądanie cudzych incydentów nic nie zapisuje w bazie, a szczegóły udostępnione centrali jako ukryte nie trafiają do innych informatorów.
 
-### 8.5 Zgłaszanie w centrali, R-FED-8 (M)
-- Tabela żądań w centrali ze stanami: oczekuje, przyjęte (z numerem), odrzucone (z przyczyną). Zgłaszająca osoba widzi stan i może wycofać żądanie, dopóki nie zostało przyjęte.
+### 8.5 Zgłaszanie w centrali, R-FED-8 (M) ✅
+- Tabela żądań w centrali ze stanami: oczekuje, przyjęte (z numerem), odrzucone (z przyczyną). Zgłaszająca osoba widzi stan i może wycofać żądanie, dopóki informator go nie pobrał (D21).
 - Nagłówek `Incydentariusz-Pending-Requests` z liczbą żądań w odpowiedziach dla informatora, punkt końcowy do ich pobrania i drugi do odesłania wyniku.
 - Informator zapisuje numer żądania razem z incydentem w jednej transakcji, więc zgubiona odpowiedź nie tworzy duplikatu.
 - Zgłaszać może osoba z rolą co najmniej zgłaszającej w tej organizacji w centrali.
@@ -163,7 +161,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 ### 8.6 Panel synchronizacji i test całości (M)
 - ✅ (zrobione w 8.3) Prawdziwy stan i kolejka w `/admin/sync`, „Synchronizuj teraz”.
 - Usunięcie obsługi `data-mock` (`MockData` usunięto w 8.3).
-- Test dwóch instancji z osobnymi bazami: jest `FederationIT` z 8.3, dochodzą kroki 8.4 i 8.5.
+- Test dwóch instancji z osobnymi bazami: jest `FederationIT` z 8.3, razem z krokami 8.4 i 8.5.
 - **Gotowe, gdy** przechodzi scenariusz 7.
 
 **Kolejność:** 8.1 i 8.2 równolegle, potem 8.3 → 8.4 → 8.5 → 8.6. PR 8.3 wymaga rewizji z 7.4 i publicznej postaci danych z 7.6.

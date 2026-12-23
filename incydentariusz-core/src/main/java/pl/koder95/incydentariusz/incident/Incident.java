@@ -147,10 +147,14 @@ public class Incident {
     this.updatedAt = now;
   }
 
-  void applyDetails(IncidentDetails details, Project project, Collection<Category> categories) {
+  static void checkDates(IncidentDetails details) {
     if (details.occurredAt() != null && details.occurredAt().isAfter(details.detectedAt())) {
       throw new RuleViolationException("Incydent nie mógł wystąpić później, niż go wykryto.");
     }
+  }
+
+  void applyDetails(IncidentDetails details, Project project, Collection<Category> categories) {
+    checkDates(details);
     this.title = details.title().strip();
     this.summary = details.summary();
     this.descriptionMd = details.descriptionMd();

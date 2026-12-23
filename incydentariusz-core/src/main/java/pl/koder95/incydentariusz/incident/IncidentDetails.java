@@ -7,7 +7,8 @@ import java.time.Instant;
 import java.util.Set;
 
 /**
- * Treść incydentu podawana przy tworzeniu i edycji.
+ * Treść incydentu podawana przy tworzeniu i edycji. Żądania utworzenia incydentu (R-FED-8)
+ * przesyłają ją jako JSON, więc nazw składowych nie wolno zmieniać.
  *
  * <p>Oceny CVSS się tu nie podaje: incydent pokazuje najwyższą ocenę spośród podpiętych CVE.
  *

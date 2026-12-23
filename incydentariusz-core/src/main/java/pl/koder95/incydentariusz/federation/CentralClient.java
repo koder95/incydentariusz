@@ -52,8 +52,12 @@ class CentralClient {
   /** Limit czasu zapytań, na które ktoś czeka w przeglądarce; testy go skracają. */
   Duration queryTimeout = Duration.ofSeconds(5);
 
-  /** Sprawdzona odpowiedź centrali. */
-  record Reply(int status, byte[] body) {}
+  /**
+   * Sprawdzona odpowiedź centrali.
+   *
+   * @param requests czy centrala ma żądania utworzenia incydentu
+   */
+  record Reply(int status, byte[] body, boolean requests) {}
 
   /**
    * Sprawdza, czy pod adresem odpowiada oficjalna centrala. Żądanie nie zawiera tokenu ani danych,
@@ -180,7 +184,13 @@ class CentralClient {
     if (known == null || !known.encoded().equals(authorization.encoded())) {
       link.remember(authorization);
     }
-    return new Reply(response.statusCode(), content);
+    boolean requests =
+        response
+            .headers()
+            .firstValue(SignedExchange.PENDING_REQUESTS)
+            .filter(count -> !count.equals("0"))
+            .isPresent();
+    return new Reply(response.statusCode(), content, requests);
   }
 
   private static void close(InputStream in) {

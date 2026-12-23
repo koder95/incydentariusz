@@ -1,6 +1,7 @@
 package pl.koder95.incydentariusz.web.view;
 
 import pl.koder95.incydentariusz.federation.InformantStatus;
+import pl.koder95.incydentariusz.federation.RequestState;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.incident.TimelineEntryType;
@@ -67,6 +68,14 @@ public record Chip(String label, String css) {
       case ERADICATION -> new Chip("Usunięcie", SECONDARY);
       case RECOVERY -> new Chip("Przywrócenie", SUCCESS);
       case NOTE -> new Chip("Notatka", DEFAULT);
+    };
+  }
+
+  public static Chip of(RequestState state) {
+    return switch (state) {
+      case WAITING -> new Chip("Oczekuje", WARNING);
+      case ACCEPTED -> new Chip("Przyjęte", SUCCESS);
+      case REFUSED -> new Chip("Odrzucone", DANGER);
     };
   }
 

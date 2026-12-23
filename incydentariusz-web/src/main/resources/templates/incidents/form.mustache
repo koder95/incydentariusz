@@ -5,11 +5,9 @@
   <p class="mt-1 muted">{{#editing}}Identyfikator, organizacja i grupa są niezmienne.{{/editing}}{{^editing}}Zgłoszenie zapisuje się jako szkic; analityk organizacji publikuje je po weryfikacji.{{/editing}}</p>
 </div>
 {{#formError}}<div class="alert-danger mb-6" role="alert">{{.}}</div>{{/formError}}
-{{#externalOrgs}}<div class="alert-primary mb-6">Incydenty tych organizacji prowadzi inna instancja serwisu i nie można ich tu zgłosić: {{externalOrgs}}.</div>{{/externalOrgs}}
+{{#externalOrgs}}<div class="alert-primary mb-6"><span>Incydenty tych organizacji prowadzi inna instancja serwisu: {{externalOrgs}}. Zgłoszenie zostanie jej przekazane razem z całą treścią, a ona utworzy szkic i nada numer. Stan zobaczysz w <a href="/incidents/requests" class="link">przekazanych zgłoszeniach</a>.</span></div>{{/externalOrgs}}
 {{#noTargets}}
 <div class="card py-10 text-center">
-  {{#externalOrgs}}<p class="font-medium">Nie masz tu organizacji, w której można zgłosić incydent.</p>{{/externalOrgs}}
-  {{^externalOrgs}}
   {{#noOrganization}}
   <p class="font-medium">Nie należysz do zespołu żadnej organizacji.</p>
   <p class="mt-1 text-sm muted">Incydenty zgłaszają członkowie organizacji. Poproś zarządcę o dodanie do zespołu albo <a href="/orgs" class="link">załóż własną organizację</a>.</p>
@@ -18,7 +16,6 @@
   <p class="font-medium">Twoja organizacja nie ma jeszcze grupy incydentów.</p>
   <p class="mt-1 text-sm muted">Grupa wchodzi do identyfikatora incydentu. Dodaje ją zarządca organizacji.</p>
   {{/noOrganization}}
-  {{/externalOrgs}}
 </div>
 {{/noTargets}}
 {{^noTargets}}
@@ -47,6 +44,7 @@
         <span class="mono font-semibold" data-id-preview>{{idPreview}}</span>
       </div>
       {{#form}}
+      {{#request}}<input type="hidden" name="request" value="{{.}}">{{/request}}
       <div class="field">
         <label for="title" class="label">Tytuł</label>
         <input id="title" name="title" class="input" maxlength="300" required value="{{title}}" placeholder="Krótko: co się stało i gdzie">
@@ -159,7 +157,7 @@
       </label>
     </fieldset>
     <div class="card sticky top-20 grid gap-2">
-      <button type="submit" class="btn-primary w-full">{{#editing}}Zapisz zmiany{{/editing}}{{^editing}}Zapisz szkic{{/editing}}</button>
+      <button type="submit" class="btn-primary w-full">{{#editing}}Zapisz zmiany{{/editing}}{{^editing}}{{#externalOrgs}}Zgłoś{{/externalOrgs}}{{^externalOrgs}}Zapisz szkic{{/externalOrgs}}{{/editing}}</button>
       <a href="{{#editing}}/incidents/{{idPreview}}{{/editing}}{{^editing}}/incidents{{/editing}}" class="btn-light w-full">Anuluj</a>
     </div>
   </aside>

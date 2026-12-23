@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,10 @@ import pl.koder95.incydentariusz.federation.CentralRootKey;
 import pl.koder95.incydentariusz.federation.CentralSync;
 import pl.koder95.incydentariusz.federation.IncidentMessage;
 import pl.koder95.incydentariusz.federation.IncidentReception;
+import pl.koder95.incydentariusz.federation.IncidentRequests;
 import pl.koder95.incydentariusz.federation.InformantService;
+import pl.koder95.incydentariusz.federation.RequestState;
+import pl.koder95.incydentariusz.federation.RequestedIncidents;
 import pl.koder95.incydentariusz.incident.AffectedDecision;
 import pl.koder95.incydentariusz.incident.AffectedService;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
@@ -71,6 +75,7 @@ class FederationIT {
   @LocalServerPort int port;
   @Autowired InformantService informants;
   @Autowired IncidentReception reception;
+  @Autowired IncidentRequests requests;
   @Autowired OrganizationService organizations;
   @Autowired IncidentService incidents;
   @Autowired DiagnosisService diagnosis;
@@ -322,6 +327,95 @@ class FederationIT {
     } finally {
       informants.activate(code);
     }
+  }
+
+  /**
+   * Informator ma adres, z którym centrala nie może się połączyć; wystarcza jego synchronizacja.
+   */
+  @Test
+  void requestFromCentralBecomesDraftOnceWithInformantNumber() throws Exception {
+    organizations.create("dalej", "Dalej", central);
+    informants.assign(code, "dalej");
+    OrganizationService there = remote.getBean(OrganizationService.class);
+    there.create("dalej", "Dalej", local);
+    there.createGroup("dalej", "web", "Strony", null);
+    there.createGroup("dalej", "ops", "Infrastruktura", null);
+    organizations.createProject("dalej", "tylkotu", "Tylko w centrali", null);
+
+    String nonce = "b".repeat(32);
+    assertThat(pendingHeader(nonce)).isEqualTo("0");
+    UUID first = requests.submit("dalej", "", requested(), true, central, null);
+    assertThat(pendingHeader(nonce)).isEqualTo("1");
+    assertThat(sync()).isTrue();
+    // Informator ma dwie grupy, więc odmawia i podaje, z których wybrać.
+    assertThat(requests.find(first).orElseThrow())
+        .satisfies(r -> assertThat(r.state()).isEqualTo(RequestState.REFUSED))
+        .satisfies(r -> assertThat(r.note()).contains("OPS, WEB"));
+
+    UUID second = requests.submit("dalej", "web", requested(), true, central, first);
+    String content =
+        jdbc.sql("select content from incident_request where id = ?")
+            .param(second)
+            .query(String.class)
+            .single();
+    assertThat(sync()).isTrue();
+    IncidentRequests.Entry accepted = requests.find(second).orElseThrow();
+    assertThat(accepted.state()).isEqualTo(RequestState.ACCEPTED);
+    assertThat(accepted.publicId()).matches("INC-DALEJ-WEB-\\d{4}-0001");
+    assertThat(accepted.note()).contains("projekt tylkotu").doesNotContain("phishing");
+    IncidentId id = IncidentId.parse(accepted.publicId());
+    IncidentService remoteIncidents = remote.getBean(IncidentService.class);
+    Incident draft = remoteIncidents.get(id);
+    assertThat(draft.getStatus()).isEqualTo(IncidentStatus.DRAFT);
+    assertThat(draft.isDetailsHidden()).isTrue();
+    assertThat(draft.getAuthor()).isNull();
+    assertThat(draft.getTitle()).isEqualTo("Zgłoszony w centrali");
+    assertThat(remote.getBean(RequestedIncidents.class).isRequested(draft)).isTrue();
+    assertThat(incidents.find(id)).isEmpty();
+
+    // Zgubiona odpowiedź: centrala nadal czeka i poda to samo żądanie jeszcze raz.
+    jdbc.sql(
+            """
+            update incident_request set state = 'WAITING', public_id = null, title = 'x',
+              content = ? where id = ?
+            """)
+        .param(content)
+        .param(second)
+        .update();
+    List<String> before = rows();
+    assertThat(sync()).isTrue();
+    assertThat(requests.find(second).orElseThrow().publicId()).isEqualTo(id.format());
+    assertThat(rows()).isEqualTo(before);
+
+    // Po publikacji wraca zwykłą synchronizacją, bez ukrytych szczegółów.
+    remoteIncidents.changeStatus(id, IncidentStatus.PUBLISHED, local);
+    assertThat(sync()).isTrue();
+    assertThat(incidents.get(id).isReceived()).isTrue();
+    assertThat(incidents.get(id).getDescriptionMd()).isNull();
+    assertThat(requests.find(second).orElseThrow().known()).isTrue();
+
+    assertThat(federation("/requests", nonce, null).statusCode()).isEqualTo(401);
+    assertThat(post("/requests/" + second, nonce, token).statusCode()).isEqualTo(400);
+    assertThat(there("/incidents/requests").statusCode()).isIn(302, 404);
+  }
+
+  private String pendingHeader(String nonce) throws Exception {
+    return post("/sync", nonce, token)
+        .headers()
+        .firstValue("Incydentariusz-Pending-Requests")
+        .orElse(null);
+  }
+
+  private static IncidentDetails requested() {
+    return new IncidentDetails(
+        "Zgłoszony w centrali",
+        "Podsumowanie",
+        "Opis ze zgłoszenia",
+        Severity.MEDIUM,
+        "tylkotu",
+        Instant.now(),
+        null,
+        Set.of("phishing"));
   }
 
   private IncidentId local(String title, String description, boolean hidden) {

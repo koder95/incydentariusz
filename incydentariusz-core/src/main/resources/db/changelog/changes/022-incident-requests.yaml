@@ -1,0 +1,69 @@
+# Zgłaszanie w centrali incydentów organizacji prowadzonych przez informatorów (R-FED-8).
+databaseChangeLog:
+  - changeSet:
+      id: 022-incident-request
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: incident_request
+            remarks: W centrali. Żądania utworzenia incydentu u informatora.
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, primaryKeyName: pk_incident_request } }
+              - column:
+                  name: organization_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_request_organization, references: organization(id), deleteCascade: true }
+              - column: { name: group_slug, type: varchar(16), remarks: "Puste, gdy grupę ma dobrać informator." }
+              - column:
+                  name: author_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_incident_request_author, references: app_user(id) }
+              - column: { name: state, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: title, type: varchar(300), remarks: Usuwany razem z treścią po przyjęciu. }
+              - column: { name: content, type: text, remarks: Treść zgłoszenia jako JSON; usuwana po przyjęciu. }
+              - column:
+                  name: informant_id
+                  type: bigint
+                  remarks: Informator, który pobrał żądanie; tylko on może na nie odpowiedzieć.
+                  constraints: { foreignKeyName: fk_incident_request_informant, references: informant(id) }
+              - column: { name: fetched_at, type: timestamp with time zone, remarks: Ostatnie pobranie przez informatora. }
+              - column: { name: public_id, type: varchar(64), remarks: Numer nadany przez informatora. }
+              - column: { name: note, type: varchar(1000), remarks: Przyczyna odmowy albo uwaga do przyjęcia. }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: decided_at, type: timestamp with time zone }
+        - createIndex:
+            tableName: incident_request
+            indexName: ix_incident_request_organization
+            columns:
+              - column: { name: organization_id }
+        - sql:
+            sql: >-
+              alter table incident_request add constraint ck_incident_request_state check (
+              state in ('WAITING', 'ACCEPTED', 'REFUSED')
+              and (state = 'ACCEPTED') = (content is null)
+              and (state = 'ACCEPTED') = (public_id is not null))
+
+  - changeSet:
+      id: 022-accepted-request
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: accepted_request
+            remarks: U informatora. Przyjęte żądania; ponownie pobrane dostaje ten sam numer.
+            columns:
+              - column: { name: request_id, type: uuid, constraints: { primaryKey: true, primaryKeyName: pk_accepted_request } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  remarks: Puste po usunięciu szkicu.
+                  constraints: { unique: true, uniqueConstraintName: uq_accepted_request_incident }
+              - column: { name: public_id, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: note, type: varchar(1000) }
+              - column: { name: accepted_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_accepted_request_incident
+            baseTableName: accepted_request
+            baseColumnNames: incident_id
+            referencedTableName: incident
+            referencedColumnNames: id
+            onDelete: SET NULL

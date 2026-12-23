@@ -72,7 +72,8 @@ public class WebSecurityConfiguration {
                 .requestMatchers(
                     "/projects/*/*/dependencies/**", "/orgs/*/attachments/**", "/orgs/*/tasks/**")
                 .authenticated()
-                .requestMatchers("/account/**", "/incidents/new", "/incidents/*/edit")
+                .requestMatchers(
+                    "/account/**", "/incidents/new", "/incidents/requests/**", "/incidents/*/edit")
                 .authenticated()
                 .requestMatchers(
                     GET,

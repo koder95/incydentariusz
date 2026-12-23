@@ -75,6 +75,7 @@
         {{#leakedData}}<dt>Rodzaj danych</dt><dd><ul class="flex flex-wrap gap-1">{{#kinds}}<li class="chip-warning">{{.}}</li>{{/kinds}}</ul>{{#note}}<p class="mt-1 text-xs muted break-words">{{note}}</p>{{/note}}</dd>{{/leakedData}}
         <dt>Dotyczy</dt><dd><ul>{{#affected}}<li>{{.}}</li>{{/affected}}</ul></dd>
         {{#authorName}}<dt>Zgłosił</dt><dd>{{.}}</dd>{{/authorName}}
+        {{#requestedInCentral}}<dt>Pochodzenie</dt><dd>Zgłoszono w centrali</dd>{{/requestedInCentral}}
       </dl>
       {{/incident}}
     </section>

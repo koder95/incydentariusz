@@ -56,6 +56,19 @@ class AccessPolicyTest {
   }
 
   @Test
+  void teamSeesRequestsAndAuthorOrAnalystChangesThem() {
+    assertThat(policy.canSeeRequests(reporter, acme)).isTrue();
+    assertThat(policy.canSeeRequests(outsider, acme)).isFalse();
+    assertThat(policy.canSeeRequests(null, acme)).isFalse();
+    assertThat(policy.canChangeRequest(reporter, acme, 2)).isTrue();
+    assertThat(policy.canChangeRequest(reporter, acme, 3)).isFalse();
+    assertThat(policy.canChangeRequest(analyst, acme, 2)).isTrue();
+    // Autor spoza zespołu już nie zmienia zgłoszenia.
+    assertThat(policy.canChangeRequest(outsider, acme, 5)).isFalse();
+    assertThat(policy.canChangeRequest(null, acme, 2)).isFalse();
+  }
+
+  @Test
   void onlyAnalystsManageVulnerabilities() {
     Incident published = incident(IncidentStatus.PUBLISHED, reporter);
     assertThat(policy.canManageVulnerabilities(analyst, published)).isTrue();

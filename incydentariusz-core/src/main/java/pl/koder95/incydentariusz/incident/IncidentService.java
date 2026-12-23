@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -126,11 +127,35 @@ public class IncidentService {
     IncidentId id = idGenerator.next(group, Year.now(clock).getValue());
     Incident incident = new Incident(id, group, author, now);
     apply(incident, details);
-    checkLeakedData(incident);
+    checkLeakedData(details, incident.getCategories());
     incident.hideDetails(detailsHidden);
     incidents.save(incident);
     revisions.created(incident, author);
     return incident;
+  }
+
+  /**
+   * Sprawdza treść tak jak {@link #create}, ale nic nie zapisuje.
+   *
+   * @throws RuleViolationException gdy dane są sprzeczne
+   * @throws ResourceNotFoundException gdy projekt, kategoria lub podmiot nie istnieje
+   */
+  @Transactional(readOnly = true)
+  public void check(String organizationSlug, @Valid IncidentDetails details) {
+    Incident.checkDates(details);
+    String project = Slugs.normalize(details.projectSlug());
+    if (project != null) {
+      organizations.getProject(organizationSlug, project);
+    }
+    checkLeakedData(details, categories(details));
+    for (String reference : details.affected()) {
+      String[] slugs = reference.split("/", 2);
+      if (slugs.length < 2) {
+        organizations.get(slugs[0]);
+      } else {
+        organizations.getProject(slugs[0], slugs[1]);
+      }
+    }
   }
 
   /**
@@ -148,7 +173,7 @@ public class IncidentService {
       IncidentId id, @Valid IncidentDetails details, boolean detailsHidden, AppUser actor) {
     Incident incident = lock(id);
     apply(incident, details);
-    checkLeakedData(incident);
+    checkLeakedData(details, incident.getCategories());
     incident.hideDetails(detailsHidden);
     recordChange(incident, actor);
     return incident;
@@ -383,19 +408,19 @@ public class IncidentService {
   }
 
   /** Nie dotyczy incydentów odebranych od informatora: jego słownik kategorii może być inny. */
-  private static void checkLeakedData(Incident incident) {
-    Set<LeakedData> kinds = incident.getLeakedData();
+  private static void checkLeakedData(IncidentDetails details, Collection<Category> categories) {
+    Set<LeakedData> kinds = details.leakedData();
     if (kinds.isEmpty()) {
-      if (incident.getLeakedDataNote() != null) {
+      if (details.leakedDataNote() != null) {
         throw new RuleViolationException("Zaznacz rodzaj danych, których dotyczy uściślenie.");
       }
       return;
     }
-    if (incident.getCategories().stream().noneMatch(Category::isDataLeak)) {
+    if (categories.stream().noneMatch(Category::isDataLeak)) {
       throw new RuleViolationException(
           "Rodzaj danych można wskazać tylko przy kategorii dotyczącej wycieku danych.");
     }
-    if (kinds.contains(LeakedData.OTHER) && incident.getLeakedDataNote() == null) {
+    if (kinds.contains(LeakedData.OTHER) && details.leakedDataNote() == null) {
       throw new RuleViolationException("Opisz, jakie są „inne dane”.");
     }
   }

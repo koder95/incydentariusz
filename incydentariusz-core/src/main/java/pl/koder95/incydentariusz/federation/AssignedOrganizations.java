@@ -71,7 +71,7 @@ public class AssignedOrganizations {
         .single();
     if (informantOf(organization).isPresent()) {
       throw new RuleViolationException(
-          "Incydenty organizacji %s prowadzi inna instancja serwisu, więc nie można ich tu zgłosić."
+          "Incydenty organizacji %s prowadzi inna instancja serwisu. Wyślij zgłoszenie ponownie."
               .formatted(organization.getCode()));
     }
   }

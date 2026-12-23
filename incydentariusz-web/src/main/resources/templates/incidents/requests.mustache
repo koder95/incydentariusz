@@ -1,0 +1,25 @@
+{{> layout/header}}
+{{> partials/breadcrumbs}}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div><h1>Przekazane zgłoszenia</h1><p class="mt-1 max-w-3xl muted">Incydenty niektórych organizacji prowadzi inna instancja serwisu. Sama odbiera zgłoszenia, zwykle w ciągu kilku minut, tworzy szkic i nadaje numer. Treść jest odtąd u niej, a tutaj incydent pojawi się po publikacji.</p></div>
+  <a href="/incidents/new" class="btn-primary shrink-0">Zgłoś incydent</a>
+</div>
+<ul class="grid gap-3">
+  {{#requests}}
+  <li class="card flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div class="min-w-0">
+      <p class="flex flex-wrap items-center gap-2">{{#state}}<span class="{{css}}">{{label}}</span>{{/state}}{{#url}}<a href="{{.}}" class="link mono">{{publicId}}</a>{{/url}}{{^url}}{{#publicId}}<span class="mono font-semibold">{{.}}</span>{{/publicId}}{{/url}}{{#title}}<span class="font-medium break-words min-w-0">{{.}}</span>{{/title}}</p>
+      <p class="mt-1 text-xs muted">{{target}} · {{author}} · {{at}}</p>
+      {{#taken}}<p class="mt-2 text-sm">Zgłoszenie odebrano. Wynik pojawi się za chwilę.</p>{{/taken}}
+      {{#draft}}<p class="mt-2 text-sm">Szkic czeka na publikację w instancji prowadzącej organizację.</p>{{/draft}}
+      {{#note}}<p class="mt-2 text-sm break-words">{{#refused}}<span class="font-medium">Przyczyna:</span> {{/refused}}{{note}}</p>{{/note}}
+    </div>
+    <div class="flex shrink-0 gap-1">
+      {{#canCorrect}}<a href="/incidents/new?request={{id}}" class="btn-flat btn-sm">Popraw<span class="sr-only"> zgłoszenie {{title}}</span></a>{{/canCorrect}}
+      {{#canRemove}}<form method="post" action="/incidents/requests/{{id}}/remove">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger">{{#refused}}Usuń{{/refused}}{{^refused}}Wycofaj{{/refused}}<span class="sr-only"> zgłoszenie {{title}}</span></button></form>{{/canRemove}}
+    </div>
+  </li>
+  {{/requests}}
+  {{^requests}}<li class="card py-10 text-center"><p class="font-medium">Brak przekazanych zgłoszeń</p><p class="mt-1 text-sm muted">Zgłoszenia organizacji, które prowadzi ta instancja, znajdziesz wśród incydentów i szkiców.</p></li>{{/requests}}
+</ul>
+{{> layout/footer}}

@@ -1,6 +1,8 @@
 package pl.koder95.incydentariusz.federation;
 
+import jakarta.validation.ConstraintViolationException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
@@ -8,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.incident.AffectedRuling;
 import pl.koder95.incydentariusz.incident.AffectedService;
@@ -32,6 +35,7 @@ public class CentralSync {
   private final CentralLink link;
   private final CentralOutbox outbox;
   private final AffectedService affected;
+  private final RequestedIncidents requested;
   private final JsonMapper json = JsonMapper.builder().build();
   private final ReentrantLock running = new ReentrantLock();
 
@@ -41,7 +45,9 @@ public class CentralSync {
       CentralClient client,
       CentralLink link,
       CentralOutbox outbox,
-      AffectedService affected) {
+      AffectedService affected,
+      RequestedIncidents requested) {
+    this.requested = requested;
     this.instance = instance;
     this.properties = properties;
     this.client = client;
@@ -56,8 +62,9 @@ public class CentralSync {
   }
 
   /**
-   * Wykonuje jeden przebieg: sprawdza centralę, stosuje jej decyzje i wysyła zmienione incydenty.
-   * Wywołany w trakcie innego przebiegu nic nie robi.
+   * Wykonuje jeden przebieg: sprawdza centralę, stosuje jej decyzje, tworzy szkice ze zgłoszeń
+   * złożonych w centrali i wysyła zmienione incydenty. Wywołany w trakcie innego przebiegu nic nie
+   * robi.
    *
    * @return czy przebieg się udał
    */
@@ -71,7 +78,8 @@ public class CentralSync {
     try {
       link.useSettings(properties.fingerprint());
       client.verifyCentral();
-      SyncReply reply = check();
+      CentralClient.Reply checked = check();
+      SyncReply reply = read(checked, SyncReply.class);
       reply.rulings().forEach(this::apply);
       for (long incident : outbox.due(reply.organizations(), BATCH)) {
         try {
@@ -83,6 +91,10 @@ public class CentralSync {
           log.error("Nie przygotowano incydentu {} do wysłania.", incident, e);
           outbox.postpone(incident, "Błąd przygotowania treści. Szczegóły są w dzienniku serwera.");
         }
+      }
+      // Na końcu, żeby niezrozumiałe żądanie nie zatrzymało wysyłania.
+      if (checked.requests()) {
+        takeRequests();
       }
       link.succeeded(reply.informant());
       return true;
@@ -99,16 +111,63 @@ public class CentralSync {
     }
   }
 
-  private SyncReply check() {
-    CentralClient.Reply reply = client.send("POST", "/sync", null);
+  private CentralClient.Reply check() {
+    return ok(client.send("POST", "/sync", null));
+  }
+
+  private static CentralClient.Reply ok(CentralClient.Reply reply) {
     if (reply.status() != 200) {
       throw new CentralUnavailableException("Centrala odpowiedziała HTTP " + reply.status() + ".");
     }
+    return reply;
+  }
+
+  private <T> T read(CentralClient.Reply reply, Class<T> type) {
     try {
-      return json.readValue(reply.body(), SyncReply.class);
+      return json.readValue(reply.body(), type);
     } catch (JacksonException e) {
       throw new CentralUnavailableException(
           "Odpowiedź centrali jest niezrozumiała. Zaktualizuj aplikację.");
+    }
+  }
+
+  /**
+   * Pobiera żądania utworzenia incydentu i odsyła wynik każdego. Bez potwierdzenia centrala poda je
+   * ponownie, a informator odpowie tym samym numerem.
+   */
+  private void takeRequests() {
+    IncidentRequest.Page page =
+        read(ok(client.send("GET", "/requests", null)), IncidentRequest.Page.class);
+    for (IncidentRequest request : page.requests()) {
+      IncidentRequest.Answer answer;
+      try {
+        answer = answer(request);
+      } catch (RuntimeException e) {
+        // Zostaje w centrali do następnego przebiegu.
+        log.error("Nie obsłużono żądania {} z centrali.", request.id(), e);
+        continue;
+      }
+      CentralClient.Reply reply =
+          client.send(
+              "POST",
+              "/requests/" + request.id(),
+              json.writeValueAsString(answer).getBytes(StandardCharsets.UTF_8));
+      if (reply.status() >= 500) {
+        ok(reply);
+      } else if (reply.status() != 200) {
+        log.warn("Centrala nie przyjęła odpowiedzi na żądanie {}: {}", request.id(), reason(reply));
+      }
+    }
+  }
+
+  private IncidentRequest.Answer answer(IncidentRequest request) {
+    try {
+      return requested.accept(request);
+    } catch (DomainException e) {
+      return new IncidentRequest.Answer(
+          null, e.getMessage(), requested.groups(request.organization()));
+    } catch (ConstraintViolationException e) {
+      return new IncidentRequest.Answer(null, "Niepoprawna treść zgłoszenia.", List.of());
     }
   }
 

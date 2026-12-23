@@ -89,6 +89,8 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Ukryte szczegóły (R-INC-8) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Szkice organizacji | — | — | ✓ | ✓ | ✓ | ✓ |
 | Zgłoszenie incydentu (szkic) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Przekazane zgłoszenia organizacji (R-FED-8) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Wycofanie i poprawienie cudzego zgłoszenia (R-FED-8) | — | — | — | ✓ | ✓ | ✓ |
 | Edycja i usunięcie **własnego** szkicu | — | — | ✓ | ✓ | ✓ | ✓ |
 | Edycja dowolnego incydentu organizacji | — | — | — | ✓ | ✓ | ✓ |
 | Publikacja i zmiany statusu | — | — | — | ✓ | ✓ | ✓ |
@@ -308,7 +310,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
-- **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Decyduje o dostępności R-INC-12, o nazwie trybu w stopce i o wymaganiu klucza (R-FED-5). Wymianę danych między trybami opisuje R-FED-4.
+- **R-FED-1** ✅ Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Decyduje o dostępności R-INC-12, o nazwie trybu w stopce i o wymaganiu klucza (R-FED-5). Wymianę danych między trybami opisuje R-FED-4.
 - **R-FED-2** ✅ Rejestracja informatora w centrali. Wykonuje ją administrator, w tej kolejności:
   1. organizacja operatora;
   2. grupa `INF` w tej organizacji;
@@ -317,12 +319,12 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   Nowy informator oczekuje na aktywację; administrator może go też zawiesić i wznowić. Token działa tylko u aktywnego. Adres instancji musi być adresem HTTPS. Rejestr istnieje tylko w trybie `CENTRAL`; u informatora jego strony dają 404.
 - **R-FED-3** ✅ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`. Numer nigdy nie jest używany ponownie.
 - **R-FED-11** ✅ **Organizację przypisuje do informatora administrator centrali.** Organizacja ma najwyżej jednego informatora.
-  - Od przypisania numery jej incydentów nadaje tylko informator, więc centrala nie przyjmuje ich zgłoszeń zwykłą drogą (zgłaszanie w centrali: R-FED-8). Zespół widzi, że incydenty prowadzi inna instancja, ale nie która (R-ROLE-6).
+  - Od przypisania numery jej incydentów nadaje tylko informator, więc centrala tylko przekazuje mu ich zgłoszenia (R-FED-8). Zespół widzi, że incydenty prowadzi inna instancja, ale nie która (R-ROLE-6).
   - Przypisać można tylko organizację bez incydentów w centrali, także szkiców; nie liczą się odebrane wcześniej od tego samego informatora. Inaczej numery nadane po obu stronach mogłyby się powtórzyć.
-- **R-FED-4** 🟡 Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
+- **R-FED-4** ✅ Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
   - ✅ **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409). Rewizję nadaje informator, gdy wysyłana treść się zmieni; to inny numer niż w historii zmian (R-INC-9);
   - ✅ **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);
-  - **odbiór żądań utworzenia incydentu:** po nagłówku w odpowiedzi centrali (R-FED-8);
+  - ✅ **odbiór żądań utworzenia incydentu:** po nagłówku `Incydentariusz-Pending-Requests` w odpowiedzi centrali (R-FED-8);
   - ✅ szkice nigdy nie opuszczają instancji, w której powstały;
   - ✅ centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora, a informator nie wysyła pozostałych;
   - ✅ **odebrany incydent jest w centrali tylko do odczytu**, także dla administratora. Wyjątkiem są decyzje o powiązaniach (R-INC-12). Zespół widzi, że incydent prowadzi inna instancja. Zdjęcie przypisania tego nie zmienia, a organizację można ponownie przypisać do tego samego informatora, dopóki centrala nie nada jej własnego numeru;
@@ -346,12 +348,20 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Nie wychodzą też: autorzy, zależności projektów, zadania, bieżący stan luk, pliki załączników ani powiązania, których wskazana organizacja nie potwierdziła.
   - Informator może włączyć udostępnianie centrali ukrytych szczegółów (`INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS`). Domyślnie jest wyłączone, a interfejs i dokumentacja je odradzają. Udostępnione szczegóły idą z flagą ukrycia, są chronione w centrali tak samo jak lokalnie i nie trafiają do innych informatorów.
   - Ukrycie szczegółów już wysłanego incydentu wysyła nową rewizję bez nich. Centrala usuwa je wtedy także z historii zmian.
-- **R-FED-8** ⬜ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.** Numer nadaje informator:
+- **R-FED-8** ✅ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.** Numer nadaje informator:
   1. centrala zapisuje żądanie utworzenia, bez numeru, w stanie „oczekuje”;
   2. przy najbliższej synchronizacji informator dostaje w odpowiedzi nagłówek z informacją, że czekają na niego żądania;
   3. informator pobiera je z osobnego punktu końcowego, tworzy incydent, nadaje identyfikator (R-ID-3) i odsyła go centrali albo odmawia z podaniem przyczyny.
 
-  Osoba zgłaszająca widzi w centrali stan żądania, a po przyjęciu numer. Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
+  Zgłasza osoba, która ma w tej organizacji w centrali co najmniej rolę zgłaszającą. Stan żądania, przyczynę odmowy, a po przyjęciu numer pokazuje strona „Przekazane zgłoszenia” (`/incidents/requests`), dostępna dla zespołu organizacji. Zespół nie dowiaduje się, która instancja je odbiera (R-ROLE-6).
+  - U informatora powstaje **szkic** z oznaczeniem „Zgłoszono w centrali”. Publikuje go zespół u informatora, a do centrali wraca on zwykłą synchronizacją. Centrala nie podaje, kto złożył zgłoszenie.
+  - Centrala usuwa treść i tytuł żądania zaraz po jego przyjęciu. Zostają numer, stan, osoba zgłaszająca i daty.
+  - Zgłoszenie może wycofać osoba, która je złożyła, albo analityk, dopóki informator go nie pobrał. Później szkic mógł już powstać.
+  - Odmowa zostawia treść, więc zgłoszenie można poprawić i wysłać ponownie albo usunąć. Gdy przyczyną jest grupa, informator podaje dostępne grupy, a centrala dopisuje brakujące do wyboru.
+  - Projekt, kategoria i dodatkowy podmiot nieznane u informatora są pomijane, a osoba zgłaszająca widzi, które.
+  - Zdjęcie przypisania organizacji odrzuca żądania, których nikt nie pobrał. Pobrane kończy ten informator, który je pobrał.
+
+  Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
 - **R-FED-10** ✅ **Decyzje o powiązaniach (R-INC-12) zapadają w centrali.** Dla incydentu wysłanego do centrali informator pobiera je przy synchronizacji i stosuje u siebie: ukrycie, zerwanie i potwierdzenie. Wniosek organizacji o ukrycie wysyła do centrali. Potwierdzenia nie można wtedy wycofać także u informatora.
   - Do centrali trafiają tylko powiązania potwierdzone u informatora. Jeśli wskazaną organizację prowadzi ten sam informator, potwierdzenie obowiązuje od razu; w pozostałych przypadkach czeka na potwierdzenie w centrali. Odrzucenie w centrali też wraca do informatora.
   - Powiązanie z organizacją, której centrala nie zna, zostaje tylko u informatora.
@@ -416,7 +426,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
 | 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ⬜ |
-| 8 | Federacja: ✅ tryby, ✅ informatorzy, ✅ podpisy Ed25519, ✅ wysyłanie do centrali, ✅ cudze incydenty na żywo, zgłaszanie w centrali | ⬜ |
+| 8 | Federacja: ✅ tryby, ✅ informatorzy, ✅ podpisy Ed25519, ✅ wysyłanie do centrali, ✅ cudze incydenty na żywo, ✅ zgłaszanie w centrali | ✅ |
 
 ## 16. Kryteria akceptacji (scenariusze końcowe)
 
