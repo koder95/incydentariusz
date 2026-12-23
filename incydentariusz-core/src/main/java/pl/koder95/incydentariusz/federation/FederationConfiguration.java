@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Configuration;
 
 /** Klucze centrali. */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(CentralKeyProperties.class)
+@EnableConfigurationProperties({CentralKeyProperties.class, SyncProperties.class})
 class FederationConfiguration {
 
   @Bean

@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.project.Project;
 import pl.koder95.incydentariusz.user.AppUser;
@@ -58,6 +59,15 @@ public class IncidentAffected {
   @Column(name = "hide_reason", length = 500)
   private String hideReason;
 
+  @Column(name = "hide_requested_at")
+  private Instant hideRequestedAt;
+
+  @Column(name = "in_central", nullable = false)
+  private boolean inCentral;
+
+  @Column(name = "central_confirmed", nullable = false)
+  private boolean centralConfirmed;
+
   protected IncidentAffected() {}
 
   IncidentAffected(Incident incident, Party party) {
@@ -93,9 +103,48 @@ public class IncidentAffected {
     this.decidedAt = now;
   }
 
-  void requestHide(String reason) {
+  void requestHide(String reason, Instant now) {
+    // Milisekundy, bo ta wartość wraca z centrali i jest porównywana.
+    this.hideRequestedAt = now.truncatedTo(ChronoUnit.MILLIS);
     this.hideRequest = HideRequest.PENDING;
     this.hideReason = reason;
+  }
+
+  /** Wniosek przysłany przez informatora; rozpatrzony wcześniej nie wraca. */
+  void receiveHideRequest(Instant at, String reason) {
+    if (hideRequestedAt != null && !at.isAfter(hideRequestedAt)) {
+      return;
+    }
+    this.hideRequestedAt = at;
+    if (!hidden) {
+      this.hideRequest = HideRequest.PENDING;
+      this.hideReason = reason == null ? null : reason.substring(0, Math.min(reason.length(), 500));
+    }
+  }
+
+  /** Zapisuje u informatora stan powiązania w centrali. */
+  void follow(AffectedRuling ruling, Instant now) {
+    this.inCentral = true;
+    this.centralConfirmed = ruling.state() == AffectedRuling.State.CONFIRMED;
+    if (centralConfirmed && !isConfirmed()) {
+      decide(true, null, now);
+    } else if (ruling.state() == AffectedRuling.State.REJECTED && isConfirmed()) {
+      decide(false, null, now);
+    }
+    boolean answered =
+        hideRequest == HideRequest.PENDING
+            && ruling.hideRequestedAt() != null
+            && !hideRequestedAt.isAfter(ruling.hideRequestedAt())
+            && ruling.hideRequest() != HideRequest.PENDING;
+    if (hidden != ruling.hidden()) {
+      hide(ruling.hidden());
+    } else if (answered) {
+      if (ruling.hideRequest() == HideRequest.DECLINED) {
+        declineHide();
+      } else {
+        hide(hidden);
+      }
+    }
   }
 
   void declineHide() {
@@ -132,6 +181,21 @@ public class IncidentAffected {
 
   public HideRequest getHideRequest() {
     return hideRequest;
+  }
+
+  /** Chwila najnowszego wniosku o ukrycie albo {@code null}. */
+  public Instant getHideRequestedAt() {
+    return hideRequestedAt;
+  }
+
+  /** Czy u informatora: centrala zna to powiązanie, więc można wnioskować o jego ukrycie. */
+  public boolean isInCentral() {
+    return inCentral;
+  }
+
+  /** Czy u informatora: powiązanie potwierdziła centrala, więc nie można go wycofać. */
+  public boolean isCentralConfirmed() {
+    return centralConfirmed;
   }
 
   /** Uzasadnienie wniosku o ukrycie albo {@code null}. */

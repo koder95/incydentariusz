@@ -101,7 +101,7 @@ public class RevisionViews {
       return "Utworzono szkic";
     }
     if (e.kind() == RevisionKind.BASELINE) {
-      return "Stan z chwili włączenia historii zmian";
+      return "Początek historii zmian";
     }
     if (e.changed().equals(List.of(RevisionField.STATUS))) {
       return "Status: " + Chip.of(e.status()).label();

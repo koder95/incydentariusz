@@ -307,11 +307,8 @@ class OrganizationController {
                     a.isHidden(),
                     a.getHideRequest() == HideRequest.PENDING,
                     a.getHideRequest() == HideRequest.DECLINED,
-                    affected.isModerated()
-                        && !a.isHidden()
-                        && a.getStatus() != AffectedStatus.REJECTED
-                        && a.getHideRequest() != HideRequest.PENDING,
-                    a.isConfirmed() && !affected.isModerated(),
+                    affected.canRequestHide(a),
+                    affected.canWithdraw(a),
                     a.getDecidedAt() == null
                         ? ""
                         : views.display(a.getDecidedAt())

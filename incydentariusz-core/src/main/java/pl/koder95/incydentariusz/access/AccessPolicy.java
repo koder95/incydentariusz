@@ -121,10 +121,14 @@ public class AccessPolicy {
     return isMember(user, incident.getOwnerOrganization());
   }
 
-  /** Edycja: analityk organizacji albo autor własnego szkicu. */
+  /**
+   * Edycja: analityk organizacji albo autor własnego szkicu. Incydentu odebranego od informatora
+   * nikt w centrali nie zmienia, także administrator: zmiany przysyła informator (R-FED-4).
+   */
   public boolean canEdit(AppUser user, Incident incident) {
-    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST)
-        || isOwnDraft(user, incident);
+    return !incident.isReceived()
+        && (has(user, incident.getOwnerOrganization(), MemberRole.ANALYST)
+            || isOwnDraft(user, incident));
   }
 
   /**
@@ -161,7 +165,7 @@ public class AccessPolicy {
 
   /** Publikacja i zmiany statusu: analityk organizacji. */
   public boolean canChangeStatus(AppUser user, Incident incident) {
-    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
+    return !incident.isReceived() && has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
   }
 
   /**
@@ -169,7 +173,7 @@ public class AccessPolicy {
    * naprawy: analityk organizacji. Pozostali widzą tylko opublikowany raport (R-VULN-4).
    */
   public boolean canManageVulnerabilities(AppUser user, Incident incident) {
-    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
+    return !incident.isReceived() && has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
   }
 
   /**

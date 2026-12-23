@@ -6,7 +6,7 @@
     <div class="flex flex-wrap items-center gap-2">
       {{#severity}}{{> partials/chip}}{{/severity}}
       {{#stage}}{{> partials/chip}}{{/stage}}{{^stage}}{{#status}}{{> partials/chip}}{{/status}}{{/stage}}
-      {{#currentUser.admin}}{{#origin}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">przez informatora {{.}}</a>{{/origin}}{{/currentUser.admin}}
+      {{#receivedFrom}}<a href="/informants/{{.}}" class="chip-default hover:opacity-80">przez informatora {{.}}</a>{{/receivedFrom}}
     </div>
     <h1 class="mt-3 leading-tight">{{title}}</h1>
     <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm muted">
@@ -54,6 +54,9 @@
 {{/weaknessMissing}}
 {{#canAttach}}{{> partials/attachment-form}}{{/canAttach}}
 {{/i}}
+{{#readOnlyHere}}
+<div class="alert-primary mb-6" role="note"><span>Ten incydent prowadzi inna instancja serwisu. Tutaj jest tylko do odczytu, a zmiany przychodzą stamtąd.</span></div>
+{{/readOnlyHere}}
 {{#detailsHiddenPublicly}}
 <div class="alert-primary mb-6" role="note"><span><strong>Szczegóły ukryte publicznie.</strong> Opis, diagnozę, oś czasu, IoC, CVE/CWE i raport naprawczy widzą tylko członkowie organizacji.</span></div>
 {{/detailsHiddenPublicly}}

@@ -5,7 +5,7 @@ public enum RevisionKind {
   /** Utworzenie szkicu. */
   CREATED,
 
-  /** Stan incydentu starszego niż historia zmian. */
+  /** Pierwszy znany stan: incydent starszy niż historia zmian albo odebrany od informatora. */
   BASELINE,
 
   /** Zmiana treści, statusu albo widoczności. */

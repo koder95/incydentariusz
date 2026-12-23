@@ -374,7 +374,7 @@ public class IncidentService {
     };
   }
 
-  private void apply(Incident incident, IncidentDetails details) {
+  void apply(Incident incident, IncidentDetails details) {
     Project project = project(incident.getGroup(), details);
     incident.applyDetails(details, project, categories(details));
     incident.applyAffected(affected(incident, details));

@@ -40,6 +40,8 @@ public interface IncidentRepository
           + " where v.incident.id = :incidentId and v.cwe is not null")
   boolean hasWeakness(@Param("incidentId") Long incidentId);
 
+  boolean existsByPublicId(String publicId);
+
   boolean existsByOwnerOrganization(Organization organization);
 
   boolean existsByGroup(IncidentGroup group);

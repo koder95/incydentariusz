@@ -96,6 +96,9 @@ public class Incident {
   @Column(name = "details_hidden", nullable = false)
   private boolean detailsHidden;
 
+  @Column(nullable = false)
+  private boolean received;
+
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "author_id", updatable = false)
   private AppUser author;
@@ -189,6 +192,16 @@ public class Incident {
     this.detailsHidden = hidden;
   }
 
+  /** Ustawia stan przysłany przez informatora. */
+  void receive(
+      IncidentStatus status, Instant publishedAt, Instant resolvedAt, boolean detailsHidden) {
+    this.received = true;
+    this.status = status;
+    this.publishedAt = publishedAt;
+    this.resolvedAt = resolvedAt;
+    this.detailsHidden = detailsHidden;
+  }
+
   void touch(Instant now) {
     this.updatedAt = now;
   }
@@ -272,6 +285,11 @@ public class Incident {
    */
   public boolean isDetailsHidden() {
     return detailsHidden;
+  }
+
+  /** Czy incydent prowadzi informator. W centrali jest wtedy tylko do odczytu. */
+  public boolean isReceived() {
+    return received;
   }
 
   public AppUser getAuthor() {

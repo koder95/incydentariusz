@@ -56,6 +56,14 @@ incydentariusz:
   central:
     key: ${INCYDENTARIUSZ_CENTRAL_KEY:}
     authorization: ${INCYDENTARIUSZ_CENTRAL_AUTHORIZATION:}
+  # Połączenie informatora z centralą; działa po ustawieniu adresu i tokenu.
+  sync:
+    central-url: ${INCYDENTARIUSZ_CENTRAL_URL:}
+    token: ${INCYDENTARIUSZ_INFORMANT_TOKEN:}
+    interval: ${INCYDENTARIUSZ_SYNC_INTERVAL:PT1M}
+    # Odradzane: centrala dostałaby treść ukrytą przez zespół.
+    share-hidden-details: ${INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS:false}
+    share-attachments: ${INCYDENTARIUSZ_SHARE_ATTACHMENTS:false}
   # Konto głównego informatora (administratora tej instancji) zakładane przy starcie.
   main-informant-email: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:}
   # Hasło głównego informatora, a bez niego (centrala) właściciela serwisu.

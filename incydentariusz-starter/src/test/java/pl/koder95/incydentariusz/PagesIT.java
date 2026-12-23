@@ -2072,6 +2072,17 @@ class PagesIT {
   @WithMockUser(username = ADMIN, roles = "ADMIN")
   class Admin {
 
+    @Test
+    void onlyAdministratorStartsSync() {
+      assertThat(
+              mvc.post()
+                  .uri("/admin/sync/run")
+                  .with(csrf())
+                  .with(user("ktos@example.test").roles()))
+          .hasStatus(403);
+      assertThat(mvc.post().uri("/admin/sync/run").with(csrf())).hasRedirectedUrl("/admin/sync");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/admin", "/admin/sync", "/admin/reserved-slugs"})
     void adminPagesRender(String url) {

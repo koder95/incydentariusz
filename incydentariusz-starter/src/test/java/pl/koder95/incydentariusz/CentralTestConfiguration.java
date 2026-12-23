@@ -17,10 +17,15 @@ public class CentralTestConfiguration {
   private static final KeyPair ROOT = CentralKeys.generate();
   private static final KeyPair WORKING = CentralKeys.generate();
 
+  /** Klucz główny dla drugiej instancji, która ma ufać tej centrali. */
+  static CentralRootKey rootKey() {
+    return new CentralRootKey(ROOT.getPublic());
+  }
+
   @Bean
   @Primary
   CentralRootKey testRootKey() {
-    return new CentralRootKey(ROOT.getPublic());
+    return rootKey();
   }
 
   @Bean

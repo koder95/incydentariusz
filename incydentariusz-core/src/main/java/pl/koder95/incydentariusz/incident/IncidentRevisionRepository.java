@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -11,6 +12,10 @@ import org.springframework.data.repository.query.Param;
 interface IncidentRevisionRepository extends JpaRepository<IncidentRevision, Long> {
 
   Optional<IncidentRevision> findFirstByIncidentIdOrderByNumberDesc(Long incidentId);
+
+  @Modifying(flushAutomatically = true)
+  @Query("delete from IncidentRevision r where r.incident.id = :incidentId")
+  void deleteByIncidentId(@Param("incidentId") Long incidentId);
 
   Optional<IncidentRevision> findByIncidentIdAndNumber(Long incidentId, int number);
 

@@ -292,6 +292,7 @@ public final class Views {
    * Informator w rejestrze centrali.
    *
    * @param tokenIssued kiedy wydano token; {@code null}, gdy go unieważniono
+   * @param lastSync ostatnie połączenie z centralą albo {@code null}
    */
   public record Informant(
       String code,
@@ -303,7 +304,8 @@ public final class Views {
       String tokenIssued,
       String created,
       String baseUrl,
-      boolean reservedNumber) {}
+      boolean reservedNumber,
+      String lastSync) {}
 
   /**
    * Powiadomienie w skrzynce.
@@ -368,18 +370,31 @@ public final class Views {
   /** Tryb pracy instancji (centralny rejestr albo informator) pokazywany w stopce. */
   public record Instance(String mode, String label, String informantCode) {}
 
-  public record SyncQueueItem(
-      String entity, String key, String status, int attempts, String error) {}
-
+  /**
+   * Stan synchronizacji informatora z centralą.
+   *
+   * @param informant numer nadany przez centralę albo {@code null}
+   * @param missing czego brakuje w konfiguracji; {@code null}, gdy jest kompletna
+   */
   public record SyncState(
-      String mode,
-      String informantCode,
+      String informant,
       String centralUrl,
       boolean enabled,
-      String lastPull,
-      String lastPush,
-      long cursor,
-      int pending,
-      String lastError,
-      List<SyncQueueItem> queue) {}
+      String missing,
+      boolean sharesHidden,
+      boolean sharesAttachments,
+      String lastAttempt,
+      String lastSuccess,
+      String error,
+      long waiting,
+      List<SyncItem> queue) {}
+
+  /** Incydent czekający na wysłanie. */
+  public record SyncItem(String publicId, String title, int attempts, String error) {}
+
+  /** Informator z czasem ostatniego połączenia, na stronie synchronizacji centrali. */
+  public record SyncInformant(String code, String name, Chip status, String lastSync) {}
+
+  /** Incydent odebrany od informatora. */
+  public record ReceivedIncident(String publicId, String title, int revision, String at) {}
 }

@@ -35,6 +35,7 @@ import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.federation.AssignedOrganizations;
+import pl.koder95.incydentariusz.federation.IncidentReception;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.Incident;
@@ -114,6 +115,7 @@ class IncidentController {
   private final ChecklistService checklists;
   private final TaskViews taskViews;
   private final AssignedOrganizations assigned;
+  private final IncidentReception reception;
 
   IncidentController(
       IncidentService incidents,
@@ -135,7 +137,9 @@ class IncidentController {
       AttachmentService attachments,
       ChecklistService checklists,
       TaskViews taskViews,
-      AssignedOrganizations assigned) {
+      AssignedOrganizations assigned,
+      IncidentReception reception) {
+    this.reception = reception;
     this.assigned = assigned;
     this.checklists = checklists;
     this.taskViews = taskViews;
@@ -801,12 +805,21 @@ class IncidentController {
                 || incident.getStatus() == IncidentStatus.REJECTED)
             && detail.vulnerabilities().stream().noneMatch(v -> "CWE".equals(v.kind())));
     model.addAttribute("canEdit", access.canEdit(user, incident));
+    Optional<IncidentReception.Source> source = reception.source(incident);
     // Adres panelu tylko dla zespołu: pozostali nie dowiadują się, że załączniki istnieją.
     model.addAttribute(
         "attachmentsUrl",
         access.canSeeAttachments(user, incident.getOwnerOrganization())
-                && attachments.hasAny(incident)
-            ? AttachmentController.panel(incident)
+            ? attachmentsUrl(incident, source)
+            : null);
+    // Zespół dowiaduje się, że to nie jego instancja prowadzi incydent; numer zna administracja.
+    model.addAttribute(
+        "readOnlyHere",
+        incident.isReceived() && access.isMember(user, incident.getOwnerOrganization()));
+    model.addAttribute(
+        "receivedFrom",
+        access.canManageInformants(user)
+            ? source.map(IncidentReception.Source::informant).orElse(null)
             : null);
     model.addAttribute("canAttach", access.canAttach(user, incident));
     model.addAttribute("attachmentFormats", AttachmentFormat.extensions(","));
@@ -853,6 +866,20 @@ class IncidentController {
             new Crumb(detail.incident().orgName(), "/orgs/" + detail.incident().orgSlug()),
             new Crumb(incident.getPublicId(), null)));
     return detail;
+  }
+
+  /**
+   * Panel z załącznikami incydentu. Dla odebranego od informatora prowadzi pod adres jego instancji
+   * z rejestru, nigdy pod adres z przysłanych danych (R-FED-9).
+   */
+  private String attachmentsUrl(Incident incident, Optional<IncidentReception.Source> source) {
+    if (incident.isReceived()) {
+      return source
+          .filter(IncidentReception.Source::attachments)
+          .map(s -> s.baseUrl() + AttachmentController.panel(incident))
+          .orElse(null);
+    }
+    return attachments.hasAny(incident) ? AttachmentController.panel(incident) : null;
   }
 
   /**

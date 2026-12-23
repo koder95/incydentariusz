@@ -83,6 +83,16 @@ public class RevisionService {
   }
 
   /**
+   * Zaczyna historię od nowa bieżącą treścią. Używa tego centrala, gdy z incydentu informatora
+   * zniknęły szczegóły.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void restart(Incident incident) {
+    revisions.deleteByIncidentId(incident.getId());
+    save(incident, 1, RevisionKind.BASELINE, "", IncidentSnapshot.of(incident), null);
+  }
+
+  /**
    * Zapisuje rewizję, jeśli treść różni się od ostatniej. Wywołujący trzyma blokadę incydentu, więc
    * numery się nie powtarzają.
    *

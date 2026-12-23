@@ -177,7 +177,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - **ukrywa** je albo przywraca. Ukryte widzi tylko zespół incydentu, zarządcy wskazanej organizacji i administrator; nie tworzy też powiązań (R-DIAG-3);
   - **zrywa** je, czyli usuwa. Zespół widzi to w historii zmian, a ponowne wskazanie wymaga nowego potwierdzenia.
   - Potwierdzonego powiązania organizacja nie może odrzucić, niezależnie od tego, kto je potwierdził. Może natomiast wnioskować o jego ukrycie, z opcjonalnym uzasadnieniem. Sam wniosek niczego nie ukrywa, a po odmowie można złożyć nowy.
-  - U informatora panel i wnioski nie są dostępne. Przekazywanie ich między informatorem a centralą opisuje R-FED-10.
+  - U informatora panel i wnioski nie są dostępne. Wyjątkiem jest wniosek o ukrycie powiązania, które centrala już zna (R-FED-10).
 - **R-INC-11** ✅ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
   - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
@@ -297,7 +297,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
-- **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Decyduje o dostępności R-INC-12, o nazwie trybu w stopce i o wymaganiu klucza (R-FED-5). Wymiana danych między trybami powstaje w R-FED-4.
+- **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Decyduje o dostępności R-INC-12, o nazwie trybu w stopce i o wymaganiu klucza (R-FED-5). Wymianę danych między trybami opisuje R-FED-4.
 - **R-FED-2** ✅ Rejestracja informatora w centrali. Wykonuje ją administrator, w tej kolejności:
   1. organizacja operatora;
   2. grupa `INF` w tej organizacji;
@@ -307,24 +307,27 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-FED-3** ✅ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`. Numer nigdy nie jest używany ponownie.
 - **R-FED-11** ✅ **Organizację przypisuje do informatora administrator centrali.** Organizacja ma najwyżej jednego informatora.
   - Od przypisania numery jej incydentów nadaje tylko informator, więc centrala nie przyjmuje ich zgłoszeń zwykłą drogą (zgłaszanie w centrali: R-FED-8). Zespół widzi, że incydenty prowadzi inna instancja, ale nie która (R-ROLE-6).
-  - Przypisać można tylko organizację bez incydentów w centrali, także szkiców. Inaczej numery nadane po obu stronach mogłyby się powtórzyć.
-- **R-FED-4** ⬜ Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
-  - **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
+  - Przypisać można tylko organizację bez incydentów w centrali, także szkiców; nie liczą się odebrane wcześniej od tego samego informatora. Inaczej numery nadane po obu stronach mogłyby się powtórzyć.
+- **R-FED-4** 🟡 Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
+  - ✅ **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409). Rewizję nadaje informator, gdy wysyłana treść się zmieni; to inny numer niż w historii zmian (R-INC-9);
   - **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);
   - **odbiór żądań utworzenia incydentu:** po nagłówku w odpowiedzi centrali (R-FED-8);
-  - szkice nigdy nie opuszczają instancji, w której powstały;
-  - centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora.
-- **R-FED-5** 🟡 Zaufanie wyłącznie do oficjalnej centrali właściciela:
+  - ✅ szkice nigdy nie opuszczają instancji, w której powstały;
+  - ✅ centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora, a informator nie wysyła pozostałych;
+  - ✅ **odebrany incydent jest w centrali tylko do odczytu**, także dla administratora. Wyjątkiem są decyzje o powiązaniach (R-INC-12). Zespół widzi, że incydent prowadzi inna instancja. Zdjęcie przypisania tego nie zmienia, a organizację można ponownie przypisać do tego samego informatora, dopóki centrala nie nada jej własnego numeru;
+  - ✅ subskrybenci w centrali dostają powiadomienia o odebranych zmianach, ale nie o publikacjach starszych niż doba, np. przy pierwszej synchronizacji.
+- **R-FED-5** ✅ Zaufanie wyłącznie do oficjalnej centrali właściciela:
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
   - klucz publiczny klucza głównego jest wbudowany w aplikację i żadne ustawienie go nie podmienia;
   - upoważnienie klucza roboczego ma termin ważności (najwyżej 398 dni), a nowsze unieważnia wszystkie starsze;
-  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem (sprawdzanie gotowe, używane od R-FED-4);
+  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem, a także odpowiedź na inne pytanie. Centralę sprawdza, zanim wyśle jej token i dane;
   - klucze tworzy narzędzie `central-keys`, uruchamiane przez właściciela bez sieci (README).
   - Centrala bez ważnego klucza roboczego nie startuje w trybie `CENTRAL`.
 - **R-FED-6** ⬜ **Informator nie zapisuje w swojej bazie informacji o cudzych incydentach.** Pobiera je z centrali w chwili wyświetlania, pokazuje tylko do odczytu i oznacza źródłem (`INF-NNNN`, z zachowaniem R-ROLE-6). Gdy centrala nie odpowiada, własne incydenty działają normalnie, a w miejscu cudzych jest komunikat.
-- **R-FED-7** ⬜ **Informator wysyła centrali tylko dane publiczne.**
+- **R-FED-7** ✅ **Informator wysyła centrali tylko dane publiczne.**
   - Z incydentu o ukrytych szczegółach (R-INC-8) wychodzi tylko to, co widać publicznie. Centrala nie żąda ukrytych danych i nie dostaje informacji, że je pominięto.
-  - Informator może włączyć udostępnianie centrali ukrytych szczegółów. Domyślnie jest wyłączone, a interfejs i dokumentacja je odradzają. Udostępnione szczegóły idą z flagą ukrycia, są chronione w centrali tak samo jak lokalnie i nie trafiają do innych informatorów.
+  - Nie wychodzą też: autorzy, zależności projektów, zadania, bieżący stan luk, pliki załączników ani powiązania, których wskazana organizacja nie potwierdziła.
+  - Informator może włączyć udostępnianie centrali ukrytych szczegółów (`INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS`). Domyślnie jest wyłączone, a interfejs i dokumentacja je odradzają. Udostępnione szczegóły idą z flagą ukrycia, są chronione w centrali tak samo jak lokalnie i nie trafiają do innych informatorów.
   - Ukrycie szczegółów już wysłanego incydentu wysyła nową rewizję bez nich. Centrala usuwa je wtedy także z historii zmian.
 - **R-FED-8** ⬜ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.** Numer nadaje informator:
   1. centrala zapisuje żądanie utworzenia, bez numeru, w stanie „oczekuje”;
@@ -332,9 +335,11 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   3. informator pobiera je z osobnego punktu końcowego, tworzy incydent, nadaje identyfikator (R-ID-3) i odsyła go centrali albo odmawia z podaniem przyczyny.
 
   Osoba zgłaszająca widzi w centrali stan żądania, a po przyjęciu numer. Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
-- **R-FED-10** ⬜ **Decyzje o powiązaniach (R-INC-12) zapadają w centrali.** Dla incydentu wysłanego do centrali informator pobiera je przy synchronizacji i stosuje u siebie: ukrycie, zerwanie i potwierdzenie. Wniosek organizacji o ukrycie wysyła do centrali. Potwierdzenia nie można wtedy wycofać także u informatora.
-- **R-FED-9** ⬜ **Centrala wie o załącznikach tylko tyle, że incydent ma co najmniej jeden.** Nie dostaje plików, ich nazw, typów, rozmiarów ani liczby.
-  - Informator wysyła tę informację tylko wtedy, gdy włączy jej udostępnianie. Domyślnie jest wyłączone.
+- **R-FED-10** ✅ **Decyzje o powiązaniach (R-INC-12) zapadają w centrali.** Dla incydentu wysłanego do centrali informator pobiera je przy synchronizacji i stosuje u siebie: ukrycie, zerwanie i potwierdzenie. Wniosek organizacji o ukrycie wysyła do centrali. Potwierdzenia nie można wtedy wycofać także u informatora.
+  - Do centrali trafiają tylko powiązania potwierdzone u informatora. Jeśli wskazaną organizację prowadzi ten sam informator, potwierdzenie obowiązuje od razu; w pozostałych przypadkach czeka na potwierdzenie w centrali. Odrzucenie w centrali też wraca do informatora.
+  - Powiązanie z organizacją, której centrala nie zna, zostaje tylko u informatora.
+- **R-FED-9** ✅ **Centrala wie o załącznikach tylko tyle, że incydent ma co najmniej jeden.** Nie dostaje plików, ich nazw, typów, rozmiarów ani liczby.
+  - Informator wysyła tę informację tylko wtedy, gdy włączy jej udostępnianie (`INCYDENTARIUSZ_SHARE_ATTACHMENTS`). Domyślnie jest wyłączone.
   - Centrala pokazuje wtedy zespołowi organizacji taki sam przycisk „Załączniki” jak u informatora (R-INC-11), ale przekierowujący do panelu informatora z załącznikami tego incydentu. Dostęp do pliku sprawdza informator, według własnych kont i uprawnień.
   - Przekierowanie prowadzi wyłącznie pod adres instancji zapisany w rejestrze informatorów. Gdy instancja jest lokalna, odnośnik działa tylko w jej sieci.
 

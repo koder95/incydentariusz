@@ -17,6 +17,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.federation.CentralLink;
+import pl.koder95.incydentariusz.federation.CentralOutbox;
+import pl.koder95.incydentariusz.federation.CentralSync;
+import pl.koder95.incydentariusz.federation.InformantService;
+import pl.koder95.incydentariusz.federation.SyncProperties;
 import pl.koder95.incydentariusz.incident.AffectedDecision;
 import pl.koder95.incydentariusz.incident.AffectedService;
 import pl.koder95.incydentariusz.incident.HideRequest;
@@ -28,18 +33,18 @@ import pl.koder95.incydentariusz.user.AccountService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
-import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
+import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.ModerationItem;
 import pl.koder95.incydentariusz.web.view.Views.ReservedSlug;
+import pl.koder95.incydentariusz.web.view.Views.SyncInformant;
+import pl.koder95.incydentariusz.web.view.Views.SyncItem;
+import pl.koder95.incydentariusz.web.view.Views.SyncState;
 import pl.koder95.incydentariusz.web.view.Views.Tab;
 import pl.koder95.incydentariusz.web.view.Views.User;
 
-/**
- * Panel administracyjny: moderacja szkiców, konta i zastrzeżone slugi z bazy; synchronizacja
- * korzysta jeszcze z danych przykładowych (kamień milowy 8).
- */
+/** Panel administracyjny: moderacja szkiców, konta, zastrzeżone slugi i synchronizacja. */
 @Controller
 @RequestMapping("/admin")
 class AdminController {
@@ -48,7 +53,11 @@ class AdminController {
   private final ReservedSlugService reservedSlugs;
   private final AppUserRepository users;
   private final ViewMapper views;
-  private final MockData data;
+  private final InformantService informants;
+  private final CentralSync centralSync;
+  private final CentralLink centralLink;
+  private final CentralOutbox centralOutbox;
+  private final SyncProperties syncProperties;
   private final AccountService accounts;
   private final AccessPolicy access;
   private final CurrentAccount account;
@@ -59,7 +68,11 @@ class AdminController {
       ReservedSlugService reservedSlugs,
       AppUserRepository users,
       ViewMapper views,
-      MockData data,
+      InformantService informants,
+      CentralSync centralSync,
+      CentralLink centralLink,
+      CentralOutbox centralOutbox,
+      SyncProperties syncProperties,
       AccountService accounts,
       AccessPolicy access,
       CurrentAccount account,
@@ -72,7 +85,11 @@ class AdminController {
     this.reservedSlugs = reservedSlugs;
     this.users = users;
     this.views = views;
-    this.data = data;
+    this.informants = informants;
+    this.centralSync = centralSync;
+    this.centralLink = centralLink;
+    this.centralOutbox = centralOutbox;
+    this.syncProperties = syncProperties;
   }
 
   @GetMapping
@@ -87,9 +104,56 @@ class AdminController {
   @GetMapping("/sync")
   String sync(Model model) {
     model.addAttribute("pageTitle", "Synchronizacja");
-    model.addAttribute("sync", data.syncState());
+    model.addAttribute("central", affected.isModerated());
+    model.addAttribute("sync", affected.isModerated() ? null : syncState());
+    model.addAttribute(
+        "informants",
+        informants.list().stream()
+            .map(i ->
+                new SyncInformant(
+                    i.getCode(),
+                    i.getName(),
+                    Chip.of(i.getStatus()),
+                    i.getLastSyncAt() == null ? null : views.display(i.getLastSyncAt())))
+            .toList());
     tabs(model, "sync");
     return "admin/sync";
+  }
+
+  /** Uruchamia przebieg od razu. Trwa w tle, bo centrala może odpowiadać długo. */
+  @PostMapping("/sync/run")
+  String runSync(RedirectAttributes redirect) {
+    AccessPolicy.require(access.isAdmin(account.get()));
+    if (centralSync.isEnabled()) {
+      Thread.startVirtualThread(centralSync::run);
+      redirect.addFlashAttribute(
+          "flash", "Uruchomiono synchronizację. Odśwież stronę, żeby zobaczyć wynik.");
+    } else {
+      redirect.addFlashAttribute("flashError", "Synchronizacja nie jest skonfigurowana.");
+    }
+    return "redirect:/admin/sync";
+  }
+
+  private SyncState syncState() {
+    CentralLink.State state = centralLink.state();
+    return new SyncState(
+        state.informant(),
+        syncProperties.centralUrl(),
+        centralSync.isEnabled(),
+        syncProperties.isConfigured()
+            ? null
+            : syncProperties.centralUrl() == null
+                ? "INCYDENTARIUSZ_CENTRAL_URL"
+                : "INCYDENTARIUSZ_INFORMANT_TOKEN",
+        syncProperties.shareHiddenDetails(),
+        syncProperties.shareAttachments(),
+        state.attemptAt() == null ? null : views.display(state.attemptAt()),
+        state.successAt() == null ? null : views.display(state.successAt()),
+        state.error(),
+        centralOutbox.countWaiting(),
+        centralOutbox.waiting(50).stream()
+            .map(w -> new SyncItem(w.publicId(), w.title(), w.attempts(), w.error()))
+            .toList());
   }
 
   /** Powiązania incydentów z obcymi organizacjami, o których rozstrzyga centrala (R-INC-12). */

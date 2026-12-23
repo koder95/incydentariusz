@@ -20,7 +20,6 @@ import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.WebAddresses;
-import pl.koder95.incydentariusz.incident.IncidentRepository;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
@@ -43,7 +42,6 @@ public class InformantService {
 
   private final InformantRepository informants;
   private final OrganizationService organizations;
-  private final IncidentRepository incidents;
   private final AssignedOrganizations assigned;
   private final IncydentariuszProperties properties;
   private final JdbcClient jdbc;
@@ -52,14 +50,12 @@ public class InformantService {
   InformantService(
       InformantRepository informants,
       OrganizationService organizations,
-      IncidentRepository incidents,
       AssignedOrganizations assigned,
       IncydentariuszProperties properties,
       JdbcClient jdbc,
       Clock clock) {
     this.informants = informants;
     this.organizations = organizations;
-    this.incidents = incidents;
     this.assigned = assigned;
     this.properties = properties;
     this.jdbc = jdbc;
@@ -215,7 +211,20 @@ public class InformantService {
           throw new RuleViolationException(
               "Organizację %s prowadzi już %s.".formatted(organization.getCode(), other));
         });
-    if (incidents.existsByOwnerOrganization(organization)) {
+    boolean ownIncidents =
+        jdbc.sql(
+                """
+                select exists (select 1 from incident i
+                  left join received_incident r
+                    on r.incident_id = i.id and r.informant_id = :informant
+                  where i.owner_organization_id = :organization and r.incident_id is null)
+                """)
+            .param("informant", informant.getId())
+            .param("organization", organization.getId())
+            .query(Boolean.class)
+            .single();
+    // Wcześniej odebrane od tego samego informatora nie przeszkadzają: to jego numery.
+    if (ownIncidents) {
       throw new RuleViolationException(
           ("Organizacja %s ma już incydenty w centrali. Numery nadawane przez informatora mogłyby"
                   + " się z nimi powtórzyć.")
@@ -225,7 +234,10 @@ public class InformantService {
     return organization;
   }
 
-  /** Zdejmuje przypisanie organizacji; numery jej incydentów znów nadaje centrala. */
+  /**
+   * Zdejmuje przypisanie organizacji; numery jej nowych incydentów znów nadaje centrala. Odebrane
+   * wcześniej zostają tylko do odczytu.
+   */
   public Organization unassign(String code, String organizationSlug) {
     Informant informant = get(code);
     Organization organization = organizations.get(organizationSlug);
@@ -304,7 +316,7 @@ public class InformantService {
     return token;
   }
 
-  private static String hash(String token) {
+  static String hash(String token) {
     try {
       return HexFormat.of()
           .formatHex(

@@ -61,6 +61,10 @@ public class Informant {
   @Column(name = "token_issued_at")
   private Instant tokenIssuedAt;
 
+  // Zapisuje IncidentReception jednym poleceniem, bez blokowania całego wiersza na czas edycji.
+  @Column(name = "last_sync_at", insertable = false, updatable = false)
+  private Instant lastSyncAt;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -146,6 +150,11 @@ public class Informant {
   /** Kiedy wydano ważny token; {@code null} po unieważnieniu. */
   public Instant getTokenIssuedAt() {
     return tokenIssuedAt;
+  }
+
+  /** Ostatnie zgłoszenie się informatora albo {@code null}. */
+  public Instant getLastSyncAt() {
+    return lastSyncAt;
   }
 
   public Instant getCreatedAt() {

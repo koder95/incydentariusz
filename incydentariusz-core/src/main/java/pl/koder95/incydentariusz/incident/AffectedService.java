@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.data.domain.Limit;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
@@ -32,13 +33,16 @@ public class AffectedService {
   private final Clock clock;
   private final RevisionService revisions;
   private final IncydentariuszProperties properties;
+  private final JdbcClient jdbc;
 
   AffectedService(
       IncidentAffectedRepository affected,
       IncidentService incidents,
       Clock clock,
       RevisionService revisions,
-      IncydentariuszProperties properties) {
+      IncydentariuszProperties properties,
+      JdbcClient jdbc) {
+    this.jdbc = jdbc;
     this.revisions = revisions;
     this.properties = properties;
     this.affected = affected;
@@ -61,7 +65,7 @@ public class AffectedService {
   /**
    * Potwierdza albo odrzuca wskazanie w imieniu organizacji. W centrali potwierdzenie jest
    * ostateczne, a organizacja może potem tylko wnioskować o ukrycie. U informatora decyzję można
-   * zmienić.
+   * zmienić, dopóki centrala nie potwierdzi powiązania.
    *
    * @param organization wskazana organizacja
    * @param id wskazanie
@@ -72,7 +76,7 @@ public class AffectedService {
    */
   public void decide(Organization organization, long id, boolean confirmed, AppUser actor) {
     IncidentAffected item = lock(id, () -> affected.incidentOf(id, organization.getId()));
-    if (properties.isCentral() && item.isConfirmed() && !confirmed) {
+    if (item.isConfirmed() && !confirmed && !canWithdraw(item)) {
       throw new RuleViolationException(
           "Potwierdzonego powiązania nie można odrzucić. Możesz wnioskować o jego ukrycie.");
     }
@@ -86,11 +90,11 @@ public class AffectedService {
    * @throws RuleViolationException gdy powiązanie jest już ukryte, odrzucone albo ma wniosek
    */
   public void requestHide(Organization organization, long id, String reason) {
-    requireCentral();
     IncidentAffected item = lock(id, () -> affected.incidentOf(id, organization.getId()));
-    if (item.isHidden()
-        || item.getStatus() == AffectedStatus.REJECTED
-        || item.getHideRequest() == HideRequest.PENDING) {
+    if (!isInCentral(item)) {
+      throw missing();
+    }
+    if (!canRequestHide(item)) {
       throw new RuleViolationException(
           "To powiązanie jest już niewidoczne albo ma wniosek o ukrycie.");
     }
@@ -99,7 +103,66 @@ public class AffectedService {
       throw new RuleViolationException(
           "Uzasadnienie może mieć najwyżej " + MAX_REASON_LENGTH + " znaków.");
     }
-    item.requestHide(text);
+    item.requestHide(text, clock.instant());
+  }
+
+  /** Czy organizacja może wnioskować o ukrycie powiązania. */
+  public boolean canRequestHide(IncidentAffected item) {
+    return isInCentral(item)
+        && !item.isHidden()
+        && item.getStatus() != AffectedStatus.REJECTED
+        && item.getHideRequest() != HideRequest.PENDING;
+  }
+
+  /** Czy organizacja może jeszcze wycofać swoje potwierdzenie. */
+  public boolean canWithdraw(IncidentAffected item) {
+    return item.isConfirmed() && !properties.isCentral() && !item.isCentralConfirmed();
+  }
+
+  /** Centrala prowadzi wszystkie swoje powiązania, a u informatora te, które jej wysłano. */
+  private boolean isInCentral(IncidentAffected item) {
+    return properties.isCentral() || item.isInCentral();
+  }
+
+  /**
+   * Stosuje u informatora decyzję centrali (R-FED-10). Powiązanie nieznane tej instancji jest
+   * pomijane: zespół mógł je w międzyczasie usunąć.
+   */
+  public void apply(AffectedRuling ruling) {
+    if (properties.isCentral()) {
+      throw new IllegalStateException("Centrala sama rozstrzyga o powiązaniach.");
+    }
+    Optional<IncidentId> id =
+        IncidentId.tryParse(ruling.incident()).filter(i -> incidents.find(i).isPresent());
+    if (id.isEmpty()) {
+      return;
+    }
+    Incident incident = incidents.lock(id.get());
+    Long owner = incident.getOwnerOrganization().getId();
+    Optional<IncidentAffected> found =
+        incident.getAffected().stream()
+            .filter(a -> !a.getOrganization().getId().equals(owner))
+            .filter(a -> a.getReference().equals(ruling.reference()))
+            .findFirst();
+    if (found.isEmpty()) {
+      return;
+    }
+    if (ruling.state() == AffectedRuling.State.SEVERED) {
+      sever(found.get(), null);
+    } else {
+      change(found.get(), () -> found.get().follow(ruling, clock.instant()));
+    }
+  }
+
+  private void sever(IncidentAffected item, AppUser actor) {
+    Incident incident = item.getIncident();
+    boolean wasPublic = item.isPublic();
+    incident.removeAffected(item);
+    // Powiązanie jest częścią treści, więc zespół zobaczy w historii, kto je zerwał.
+    revisions.changed(incident, actor);
+    if (wasPublic) {
+      incident.touch(clock.instant());
+    }
   }
 
   /** Czy ta instancja jest centralą, która rozstrzyga o powiązaniach. */
@@ -140,14 +203,18 @@ public class AffectedService {
         item.declineHide();
       }
       case SEVER -> {
-        Incident incident = item.getIncident();
-        boolean wasPublic = item.isPublic();
-        incident.removeAffected(item);
-        // Powiązanie jest częścią treści, więc zespół zobaczy w historii, kto je zerwał.
-        revisions.changed(incident, actor);
-        if (wasPublic) {
-          incident.touch(clock.instant());
+        if (item.getIncident().isReceived()) {
+          // Informator dowie się przy synchronizacji; do tego czasu nie może go przywrócić.
+          jdbc.sql(
+                  """
+                  insert into severed_affected (incident_id, reference) values (:id, :reference)
+                  on conflict do nothing
+                  """)
+              .param("id", item.getIncident().getId())
+              .param("reference", item.getReference())
+              .update();
         }
+        sever(item, actor);
       }
     }
   }

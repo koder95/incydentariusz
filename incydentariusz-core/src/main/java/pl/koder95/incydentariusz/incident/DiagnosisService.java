@@ -3,14 +3,17 @@ package pl.koder95.incydentariusz.incident;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.WebAddresses;
+import pl.koder95.incydentariusz.federation.IncidentMessage;
 import pl.koder95.incydentariusz.user.AppUser;
 
 /**
@@ -135,6 +138,58 @@ public class DiagnosisService {
 
   public void removeReference(IncidentId id, long referenceId) {
     references.delete(found(references.findByIdAndIncidentId(referenceId, change(id).getId())));
+  }
+
+  /**
+   * Zastępuje całą diagnozę treścią przysłaną przez informatora, według tych samych reguł co ręczna
+   * edycja. Niezmienione części zostają w bazie.
+   *
+   * @return czy przybył wpis osi czasu
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  boolean replace(
+      Incident incident,
+      List<IncidentMessage.Event> events,
+      List<IncidentMessage.Ioc> indicators,
+      List<IncidentMessage.Reference> sources) {
+    Diagnosis current = of(incident);
+    Instant now = clock.instant();
+    List<IncidentMessage.Event> before =
+        current.timeline().stream()
+            .map(e -> new IncidentMessage.Event(e.getType(), e.getOccurredAt(), e.getTextMd()))
+            .toList();
+    if (!before.equals(events)) {
+      timeline.deleteAll(current.timeline());
+      for (IncidentMessage.Event e : events) {
+        TimelineEntry entry = new TimelineEntry(incident, null, now);
+        describe(entry, e.type(), e.occurredAt(), e.text());
+        timeline.save(entry);
+      }
+    }
+    if (!current.iocs().stream()
+        .map(i -> new IncidentMessage.Ioc(i.getType(), i.getValue(), i.getNote()))
+        .toList()
+        .equals(indicators)) {
+      iocs.deleteAll(current.iocs());
+      iocs.flush();
+      for (IncidentMessage.Ioc i : indicators) {
+        IncidentIoc ioc = new IncidentIoc(incident, now);
+        describe(incident, ioc, i.type(), i.value(), i.note());
+        iocs.save(ioc);
+      }
+    }
+    if (!current.references().stream()
+        .map(r -> new IncidentMessage.Reference(r.getLabel(), r.getUrl()))
+        .toList()
+        .equals(sources)) {
+      references.deleteAll(current.references());
+      for (IncidentMessage.Reference r : sources) {
+        IncidentReference reference = new IncidentReference(incident, now);
+        describe(reference, r.label(), r.url());
+        references.save(reference);
+      }
+    }
+    return events.size() > before.size();
   }
 
   /** Incydent zablokowany na czas zmiany, z nową datą aktualizacji. */

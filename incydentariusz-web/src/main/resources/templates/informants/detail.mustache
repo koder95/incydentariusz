@@ -25,7 +25,8 @@
   </div>
 </div>
 <div class="grid gap-6 lg:grid-cols-3">
-  <section class="card lg:col-span-2" aria-labelledby="orgs-h">
+  <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
+  <section class="card" aria-labelledby="orgs-h">
     <h2 id="orgs-h">Organizacje</h2>
     <p class="mb-3 mt-1 text-sm muted">Numery ich incydentów nadaje ten informator, a centrala przyjmuje od niego tylko ich incydenty. Przypisać można organizację, która nie ma jeszcze incydentów w centrali, bo numery mogłyby się powtórzyć.</p>
     <ul class="grid gap-2">
@@ -43,6 +44,16 @@
       <button type="submit" class="btn-flat">Przypisz</button>
     </form>
   </section>
+  <section class="card" aria-labelledby="recv-h">
+    <h2 id="recv-h">Ostatnio odebrane incydenty</h2>
+    {{#received.size}}
+    <ul class="mt-3 grid gap-3">
+      {{#received}}<li class="min-w-0"><a href="/incidents/{{publicId}}" class="font-medium break-words hover:text-primary">{{title}}</a><p class="text-xs muted"><span class="mono">{{publicId}}</span> · rewizja {{revision}} · {{at}}</p></li>{{/received}}
+    </ul>
+    {{/received.size}}
+    {{^received.size}}<p class="mt-1 text-sm muted">Informator nie przesłał jeszcze żadnego incydentu.</p>{{/received.size}}
+  </section>
+  </div>
   <aside class="flex flex-col gap-6">
     <section class="card">
       <h2 class="mb-3">Szczegóły</h2>
@@ -50,6 +61,7 @@
         <dt>Operator</dt><dd><a href="/orgs/{{operatorSlug}}" class="link">{{operatorName}}</a></dd>
         <dt>Instancja</dt><dd><a href="{{baseUrl}}" class="link break-all" rel="noopener noreferrer">{{baseUrl}}</a></dd>
         <dt>Rejestracja</dt><dd>{{created}}</dd>
+        <dt>Połączenie</dt><dd>{{#lastSync}}{{lastSync}}{{/lastSync}}{{^lastSync}}Jeszcze się nie łączył{{/lastSync}}</dd>
       </dl>
     </section>
     <section class="card">
