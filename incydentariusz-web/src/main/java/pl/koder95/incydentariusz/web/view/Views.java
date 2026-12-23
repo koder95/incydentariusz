@@ -285,14 +285,23 @@ public final class Views {
    */
   public record Pager(String prevUrl, String nextUrl, String label) {}
 
+  /** Organizacja prowadzona przez informatora. */
+  public record InformantOrg(String slug, String code, String name) {}
+
+  /**
+   * Informator w rejestrze centrali.
+   *
+   * @param tokenIssued kiedy wydano token; {@code null}, gdy go unieważniono
+   */
   public record Informant(
       String code,
       String name,
       String operatorSlug,
       String operatorName,
       Chip status,
-      List<String> organizations,
-      String lastSync,
+      List<InformantOrg> organizations,
+      String tokenIssued,
+      String created,
       String baseUrl,
       boolean reservedNumber) {}
 

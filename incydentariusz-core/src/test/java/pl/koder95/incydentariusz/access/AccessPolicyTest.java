@@ -144,5 +144,7 @@ class AccessPolicyTest {
 
     assertThat(policy.canVerifyOrganization(admin)).isTrue();
     assertThat(policy.canVerifyOrganization(outsider)).isFalse();
+    assertThat(policy.canManageInformants(admin)).isTrue();
+    assertThat(policy.canManageInformants(outsider)).isFalse();
   }
 }

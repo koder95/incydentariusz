@@ -124,6 +124,14 @@ class OrganizationServiceIT {
         .isInstanceOf(RuleViolationException.class);
     assertThatCode(() -> organizations.createGroup(second, "web", "Inna organizacja", null))
         .doesNotThrowAnyException();
+    assertThatThrownBy(() -> organizations.createGroup(first, " INF ", "Zastrzeżona", null))
+        .isInstanceOf(RuleViolationException.class)
+        .hasMessageContaining("zastrzeżony");
+    assertThatThrownBy(() -> organizations.changeGroupSlug(first, "web", "inf"))
+        .isInstanceOf(RuleViolationException.class);
+    organizations.createInformantGroup(first);
+    assertThatThrownBy(() -> organizations.changeGroupSlug(first, "inf", "infx"))
+        .isInstanceOf(RuleViolationException.class);
     assertThatThrownBy(() -> organizations.createGroup(first, "web-app", "Z myślnikiem", null))
         .isInstanceOf(RuleViolationException.class);
   }

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.attachment.AttachmentService;
+import pl.koder95.incydentariusz.federation.AssignedOrganizations;
 import pl.koder95.incydentariusz.incident.AffectedService;
 import pl.koder95.incydentariusz.incident.IncidentStatistics;
 import pl.koder95.incydentariusz.organization.MembershipService;
@@ -37,6 +38,7 @@ class OrganizationHeader {
   private final AffectedService affected;
   private final AttachmentService attachments;
   private final TaskService tasks;
+  private final AssignedOrganizations assigned;
 
   OrganizationHeader(
       OrganizationService organizations,
@@ -49,7 +51,9 @@ class OrganizationHeader {
       SubscriptionService subscriptions,
       AffectedService affected,
       AttachmentService attachments,
-      TaskService tasks) {
+      TaskService tasks,
+      AssignedOrganizations assigned) {
+    this.assigned = assigned;
     this.organizations = organizations;
     this.memberships = memberships;
     this.statistics = statistics;
@@ -125,6 +129,9 @@ class OrganizationHeader {
         organization,
         counts,
         organizations.projects(organization.getSlug()).size(),
-        slugPolicy.isReserved(organization.getSlug()));
+        slugPolicy.isReserved(organization.getSlug()),
+        access.canManageInformants(account.get())
+            ? assigned.informantOf(organization).orElse(null)
+            : null);
   }
 }

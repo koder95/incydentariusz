@@ -46,18 +46,18 @@
       {{/projects.size}}
       {{^projects.size}}<p class="text-sm muted">Brak projektów.</p>{{/projects.size}}
     </section>
-    {{#currentUser.admin}}
+    {{#registry}}
     <section class="card" aria-labelledby="infs-h">
       <div class="mb-3 flex items-center justify-between gap-2">
         <h2 id="infs-h">Informatorzy</h2>
-        {{#canManage}}<a href="/orgs/{{org.slug}}/informants/new" class="btn-flat btn-sm">Zarejestruj</a>{{/canManage}}
+        <a href="/orgs/{{org.slug}}/informants/new" class="btn-flat btn-sm">Zarejestruj</a>
       </div>
       {{#informants.size}}
       <ul class="grid gap-2">{{#informants}}<li class="flex items-center justify-between gap-2 text-sm"><a href="/informants/{{code}}" class="mono hover:text-primary">{{code}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/informants}}</ul>
       {{/informants.size}}
-      {{^informants.size}}<p class="text-sm muted">Ta organizacja nie prowadzi informatorów.{{^hasInfGroup}} Najpierw utwórz grupę <span class="mono">INF</span>.{{/hasInfGroup}}</p>{{/informants.size}}
+      {{^informants.size}}<p class="text-sm muted">Ta organizacja nie prowadzi informatorów.</p>{{/informants.size}}
     </section>
-    {{/currentUser.admin}}
+    {{/registry}}
   </aside>
 </div>
 {{#canManage}}

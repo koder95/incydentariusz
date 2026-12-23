@@ -5,8 +5,11 @@
   <p class="mt-1 muted">{{#editing}}Identyfikator, organizacja i grupa są niezmienne.{{/editing}}{{^editing}}Zgłoszenie zapisuje się jako szkic; analityk organizacji publikuje je po weryfikacji.{{/editing}}</p>
 </div>
 {{#formError}}<div class="alert-danger mb-6" role="alert">{{.}}</div>{{/formError}}
+{{#externalOrgs}}<div class="alert-primary mb-6">Incydenty tych organizacji prowadzi inna instancja serwisu i nie można ich tu zgłosić: {{externalOrgs}}.</div>{{/externalOrgs}}
 {{#noTargets}}
 <div class="card py-10 text-center">
+  {{#externalOrgs}}<p class="font-medium">Nie masz tu organizacji, w której można zgłosić incydent.</p>{{/externalOrgs}}
+  {{^externalOrgs}}
   {{#noOrganization}}
   <p class="font-medium">Nie należysz do zespołu żadnej organizacji.</p>
   <p class="mt-1 text-sm muted">Incydenty zgłaszają członkowie organizacji. Poproś zarządcę o dodanie do zespołu albo <a href="/orgs" class="link">załóż własną organizację</a>.</p>
@@ -15,6 +18,7 @@
   <p class="font-medium">Twoja organizacja nie ma jeszcze grupy incydentów.</p>
   <p class="mt-1 text-sm muted">Grupa wchodzi do identyfikatora incydentu. Dodaje ją zarządca organizacji.</p>
   {{/noOrganization}}
+  {{/externalOrgs}}
 </div>
 {{/noTargets}}
 {{^noTargets}}

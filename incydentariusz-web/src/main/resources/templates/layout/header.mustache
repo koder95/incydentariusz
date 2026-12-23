@@ -25,7 +25,7 @@
       <a href="/incidents" class="{{#nav.incidents}}nav-link-active{{/nav.incidents}}{{^nav.incidents}}nav-link{{/nav.incidents}}">Incydenty</a>
       <a href="/orgs" class="{{#nav.orgs}}nav-link-active{{/nav.orgs}}{{^nav.orgs}}nav-link{{/nav.orgs}}">Organizacje</a>
       <a href="/cve" class="{{#nav.vulnerabilities}}nav-link-active{{/nav.vulnerabilities}}{{^nav.vulnerabilities}}nav-link{{/nav.vulnerabilities}}">CVE / CWE</a>
-      {{#currentUser.admin}}<a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>{{/currentUser.admin}}
+      {{#currentUser.registry}}<a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>{{/currentUser.registry}}
       <a href="/taxonomy" class="{{#nav.taxonomy}}nav-link-active{{/nav.taxonomy}}{{^nav.taxonomy}}nav-link{{/nav.taxonomy}}">Kategorie</a>
     </div>
     <form action="/incidents" method="get" class="ml-auto hidden md:block" role="search">
@@ -83,7 +83,7 @@
       <a href="/incidents" class="{{#nav.incidents}}nav-link-active{{/nav.incidents}}{{^nav.incidents}}nav-link{{/nav.incidents}}">Incydenty</a>
       <a href="/orgs" class="{{#nav.orgs}}nav-link-active{{/nav.orgs}}{{^nav.orgs}}nav-link{{/nav.orgs}}">Organizacje</a>
       <a href="/cve" class="{{#nav.vulnerabilities}}nav-link-active{{/nav.vulnerabilities}}{{^nav.vulnerabilities}}nav-link{{/nav.vulnerabilities}}">CVE / CWE</a>
-      {{#currentUser.admin}}<a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>{{/currentUser.admin}}
+      {{#currentUser.registry}}<a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>{{/currentUser.registry}}
       <a href="/taxonomy" class="{{#nav.taxonomy}}nav-link-active{{/nav.taxonomy}}{{^nav.taxonomy}}nav-link{{/nav.taxonomy}}">Kategorie</a>
       {{^currentUser}}<a href="/login" class="nav-link">Zaloguj</a>{{/currentUser}}
     </div>

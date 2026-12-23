@@ -113,6 +113,10 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 
 W bazie są tylko dane załączników, więc kopię bazy i wolumenu rób razem. Raz na dobę serwis usuwa pliki starsze niż 24 godziny bez wpisu w bazie. Nie podpinaj więc jednego wolumenu do dwóch instancji.
 
+## Rejestracja informatora
+
+Informatorów rejestruje administrator centrali: strona organizacji prowadzącej instancję → „Informatorzy” → „Zarejestruj”. Token `inf_…` widać tylko raz. Potem aktywuj informatora i przypisz mu organizacje, które nie mają jeszcze incydentów w centrali. Połączenie instancji z centralą jeszcze nie działa (KM 8).
+
 ## Klucze centrali
 
 Informatorzy ufają tylko centrali, której klucz roboczy podpisał właściciel serwisu kluczem głównym. Bez ważnego klucza roboczego tryb `CENTRAL` nie startuje. Klucze tworzy narzędzie w pliku aplikacji. Uruchamia się je w terminalu na komputerze bez sieci, z Javą 21; nie potrzebuje bazy.

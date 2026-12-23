@@ -1,0 +1,48 @@
+databaseChangeLog:
+  - changeSet:
+      id: 019-informants
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: informant
+            remarks: Rejestr informatorów centrali. U informatora pusty.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_informant } }
+              - column: { name: number, type: int, remarks: Numer INF-NNNN; nigdy nie jest używany ponownie., constraints: { nullable: false, unique: true, uniqueConstraintName: uq_informant_number } }
+              - column: { name: name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: base_url, type: varchar(500), remarks: Adres instancji bez ukośnika na końcu., constraints: { nullable: false } }
+              - column:
+                  name: operator_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_informant_operator, references: organization(id) }
+              - column: { name: status, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: token_hash, type: varchar(64), remarks: SHA-256 tokenu; puste po unieważnieniu., constraints: { unique: true, uniqueConstraintName: uq_informant_token_hash } }
+              - column: { name: token_issued_at, type: timestamp with time zone }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createIndex:
+            tableName: informant
+            indexName: ix_informant_operator
+            columns:
+              - column: { name: operator_id }
+        - createTable:
+            tableName: informant_organization
+            remarks: Organizacje, których incydenty prowadzi informator. Organizacja ma najwyżej jednego.
+            columns:
+              - column:
+                  name: organization_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_informant_organization, foreignKeyName: fk_informant_organization_organization, references: organization(id), deleteCascade: true }
+              - column:
+                  name: informant_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_informant_organization_informant, references: informant(id), deleteCascade: true }
+        - createIndex:
+            tableName: informant_organization
+            indexName: ix_informant_organization_informant
+            columns:
+              - column: { name: informant_id }
+        - sql:
+            sql: >-
+              alter table informant add constraint ck_informant_number check (number between 1 and 9999);
+              alter table informant add constraint ck_informant_status
+              check (status in ('PENDING', 'ACTIVE', 'SUSPENDED'));

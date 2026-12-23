@@ -2,7 +2,10 @@
 {{> partials/org-head}}
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
   <p class="text-sm muted">Grupa wyznacza drugi człon identyfikatora: <span class="mono">INC-{{org.code}}-<strong>GRUPA</strong>-RRRR-NNNN</span>. Slugu nie można zmienić po pierwszym incydencie.</p>
-  {{#canManage}}<button type="button" class="btn-primary" data-dialog-open="new-group">Nowa grupa</button>{{/canManage}}
+  <div class="flex shrink-0 flex-wrap gap-2">
+    {{#canCreateInfGroup}}<form method="post" action="/orgs/{{org.slug}}/informants/group">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-flat">Utwórz grupę INF</button></form>{{/canCreateInfGroup}}
+    {{#canManage}}<button type="button" class="btn-primary" data-dialog-open="new-group">Nowa grupa</button>{{/canManage}}
+  </div>
 </div>
 <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
   {{#groups}}
@@ -27,7 +30,7 @@
     <div class="field">
       <label for="g-slug" class="label">Slug</label>
       <input id="g-slug" name="slug" class="input mono uppercase" pattern="[A-Za-z0-9]{2,16}" required placeholder="WEB">
-      <p class="hint">2–16 liter lub cyfr, bez myślników. <span class="mono">INF</span> jest zarezerwowany dla grupy informatorów.</p>
+      <p class="hint">2–16 liter lub cyfr, bez myślników. <span class="mono">INF</span> jest zastrzeżony dla incydentów instancji informatora i tworzy go administrator.</p>
     </div>
     <div class="field"><label for="g-name" class="label">Nazwa</label><input id="g-name" name="name" class="input" required></div>
     <div class="field"><label for="g-desc" class="label">Opis</label><textarea id="g-desc" name="description" class="textarea min-h-20"></textarea></div>

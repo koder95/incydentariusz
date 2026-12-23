@@ -45,6 +45,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
@@ -106,6 +107,7 @@ class PagesIT {
   @Autowired OrganizationService organizationService;
   @Autowired MembershipService membershipService;
   @Autowired RemediationService remediationService;
+  @Autowired InformantService informantService;
 
   static Stream<String> publicPages() {
     return Stream.of(
@@ -1889,6 +1891,97 @@ class PagesIT {
     assertThat(post(steps.get(0), colleague, plain)).hasStatus(403);
   }
 
+  /** Rejestracja informatora w centrali: grupa INF, numer i token, organizacje, zgłaszanie. */
+  @Test
+  void administratorRegistersInformant() throws Exception {
+    AppUser boss = confirmed("operator@example.test");
+    organizationService.create("operat", "Operator", boss);
+    organizationService.create("gmina", "Gmina", boss);
+    organizationService.createGroup("gmina", "web", "Web", null);
+    RequestPostProcessor admin = user(ADMIN).roles("ADMIN");
+    RequestPostProcessor manager = user(boss.getEmail());
+    String wizard = "/orgs/operat/informants";
+    Map<String, String> data = Map.of("name", "Instancja <1>", "baseUrl", "https://inf.example/");
+
+    // Zarządca nie zajmie slugu INF ani nie zarejestruje informatora.
+    assertThat(post("/orgs/operat/groups", manager, Map.of("slug", "INF", "name", "x")))
+        .flash()
+        .containsKey("flashError");
+    assertThat(post(wizard + "/group", manager, Map.of())).hasStatus(403);
+    assertThat(post(wizard, manager, data)).hasStatus(403);
+
+    assertThat(page(wizard + "/new", admin)).contains("Utwórz grupę INF").doesNotContain("i-url");
+    assertThat(post(wizard, admin, data)).hasStatusOk().bodyText().contains("nie ma grupy INF");
+    assertThat(post(wizard + "/group", admin, Map.of())).hasRedirectedUrl(wizard + "/new");
+    assertThat(page(wizard + "/new", admin)).contains("i-url").doesNotContain("pula KDR");
+    assertThat(post(wizard, admin, Map.of("name", "Zostaje", "baseUrl", "http://inf.example")))
+        .hasStatusOk()
+        .bodyText()
+        .contains("Zostaje", "https://");
+    assertThat(
+            post(wizard, admin, Map.of("name", "x", "baseUrl", "https://x.example", "number", "3")))
+        .hasStatusOk()
+        .bodyText()
+        .contains("zarezerwowane dla informatorów organizacji KDR");
+
+    MvcTestResult registered = post(wizard, admin, data);
+    String informant = registered.getResponse().getRedirectedUrl();
+    assertThat(informant).matches("/informants/INF-00\\d\\d");
+    String token = (String) registered.getMvcResult().getFlashMap().get("issuedToken");
+    assertThat(token).startsWith("inf_");
+    assertThat(mvc.get().uri(informant).with(admin).flashAttr("issuedToken", token))
+        .bodyText()
+        .contains(token);
+    assertThat(page(informant, admin))
+        .contains("Instancja &lt;1&gt;", "https://inf.example\"", "Oczekuje")
+        .doesNotContain("inf_", "Token dostępu");
+    assertThat(post(informant + "/status", admin, Map.of("active", "true")))
+        .hasRedirectedUrl(informant);
+    assertThat(informantService.authenticate(token)).isPresent();
+    assertThat(post(informant + "/token/revoke", admin, Map.of())).hasRedirectedUrl(informant);
+    assertThat(informantService.authenticate(token)).isEmpty();
+    assertThat(page(informant, admin)).contains("Unieważniony", "Zawieś");
+    assertThat(post(informant + "/token", admin, Map.of())).flash().containsKey("issuedToken");
+
+    assertThat(post(informant + "/organizations", admin, Map.of("organization", "acme")))
+        .flash()
+        .extractingByKey("flashError")
+        .asString()
+        .contains("ma już incydenty");
+    assertThat(page("/incidents/new", manager)).contains("INC-GMINA-WEB-");
+    assertThat(post(informant + "/organizations", admin, Map.of("organization", "gmina")))
+        .flash()
+        .containsKey("flash");
+    String code = informant.substring("/informants/".length());
+    assertThat(page("/informants", admin)).contains(code, "GMINA");
+    assertThat(page("/orgs/gmina", admin)).contains("prowadzona przez " + code);
+    assertThat(page("/orgs/operat", admin)).contains(informant);
+    // Zespół dowiaduje się, że tu nie zgłosi incydentu, ale nie, kto go prowadzi.
+    assertThat(page("/incidents/new", manager))
+        .contains("nie można ich tu zgłosić: Gmina")
+        .doesNotContain("INC-GMINA-WEB-", code);
+    for (RequestPostProcessor as : List.of(manager, anonymous())) {
+      for (String url : List.of("/", "/orgs", "/orgs/gmina", "/orgs/operat")) {
+        assertThat(page(url, as)).doesNotContain(code, "prowadzona przez", "/informants");
+      }
+    }
+    for (String action : List.of("", "/status", "/token", "/token/revoke", "/organizations")) {
+      assertThat(
+              post(
+                  informant + action,
+                  manager,
+                  Map.of("name", "x", "baseUrl", "x", "active", "true", "organization", "operat")))
+          .hasStatus(403);
+    }
+    assertThat(post(informant + "/organizations/gmina/remove", manager, Map.of())).hasStatus(403);
+    assertThat(post(informant + "/organizations/gmina/remove", admin, Map.of()))
+        .hasRedirectedUrl(informant);
+    assertThat(page("/incidents/new", manager)).contains("INC-GMINA-WEB-");
+    for (String url : List.of("/informants/INF-9999", "/informants/bzdura")) {
+      assertThat(mvc.get().uri(url).with(admin)).hasStatus(404);
+    }
+  }
+
   private String page(String url, RequestPostProcessor as) throws Exception {
     MvcTestResult result = mvc.get().uri(url).with(as).exchange();
     assertThat(result).hasStatusOk();
@@ -1989,9 +2082,9 @@ class PagesIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/informants", "/informants/INF-0193", "/orgs/kdr/informants/new"})
+    @ValueSource(strings = {"/informants", "/orgs/kdr/informants/new", "/orgs/acme/informants/new"})
     void informantPagesRenderForAdmin(String url) {
-      assertThat(mvc.get().uri(url)).hasStatusOk().bodyText().contains("INF-");
+      assertThat(mvc.get().uri(url)).hasStatusOk().bodyText().contains("Informator");
     }
 
     @Test

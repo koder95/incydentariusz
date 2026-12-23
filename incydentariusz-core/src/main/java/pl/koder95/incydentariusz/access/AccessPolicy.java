@@ -51,6 +51,11 @@ public class AccessPolicy {
     return isAdmin(user) || user != null && user.isEnabled() && user.isEmailVerified();
   }
 
+  /** Rejestr informatorów, ich tokeny i przypisane organizacje (R-ROLE-6). */
+  public boolean canManageInformants(AppUser user) {
+    return isAdmin(user);
+  }
+
   /** Znacznik weryfikacji organizacji nadaje i zdejmuje tylko administrator. */
   public boolean canVerifyOrganization(AppUser user) {
     return isAdmin(user);

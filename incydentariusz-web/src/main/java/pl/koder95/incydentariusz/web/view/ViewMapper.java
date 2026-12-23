@@ -204,7 +204,11 @@ public class ViewMapper {
    * @return model organizacji
    */
   public Org org(
-      Organization org, Map<Long, Long> incidentCounts, int projectCount, boolean reserved) {
+      Organization org,
+      Map<Long, Long> incidentCounts,
+      int projectCount,
+      boolean reserved,
+      String managedBy) {
     return new Org(
         org.getSlug(),
         org.getCode(),
@@ -215,7 +219,7 @@ public class ViewMapper {
         reserved,
         count(incidentCounts, org.getId()),
         projectCount,
-        null);
+        managedBy);
   }
 
   /**

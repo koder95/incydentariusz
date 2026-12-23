@@ -22,6 +22,7 @@ import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.ForbiddenException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
+import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.incident.AffectedService;
 import pl.koder95.incydentariusz.incident.AffectedStatus;
 import pl.koder95.incydentariusz.incident.HideRequest;
@@ -40,8 +41,8 @@ import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.project.Project;
 import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.user.AppUser;
-import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
+import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.Pagers;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views;
@@ -64,7 +65,7 @@ class OrganizationController {
   private final AccessPolicy access;
   private final CurrentAccount account;
   private final ViewMapper views;
-  private final MockData data;
+  private final InformantService informants;
   private final SubscriptionService subscriptions;
 
   private final AffectedService affected;
@@ -79,7 +80,7 @@ class OrganizationController {
       AccessPolicy access,
       CurrentAccount account,
       ViewMapper views,
-      MockData data,
+      InformantService informants,
       SubscriptionService subscriptions,
       AffectedService affected,
       AttachmentService attachments) {
@@ -93,7 +94,7 @@ class OrganizationController {
     this.access = access;
     this.account = account;
     this.views = views;
-    this.data = data;
+    this.informants = informants;
     this.subscriptions = subscriptions;
   }
 
@@ -195,8 +196,16 @@ class OrganizationController {
         organizations.projects(org.slug()).stream()
             .map(p -> views.project(p, perProject))
             .toList());
-    model.addAttribute("informants", data.informantsOf(org.slug()));
-    model.addAttribute("hasInfGroup", hasInformantGroup(org.slug()));
+    // Informatorów widzi tylko administracja centrali (R-ROLE-6).
+    model.addAttribute(
+        "registry", access.canManageInformants(account.get()) && informants.isAvailable());
+    model.addAttribute(
+        "informants",
+        access.canManageInformants(account.get())
+            ? informants.operatedBy(organization).stream()
+                .map(i -> new InformantLink(i.getCode(), Chip.of(i.getStatus())))
+                .toList()
+            : List.of());
     return "orgs/detail";
   }
 
@@ -209,6 +218,11 @@ class OrganizationController {
     model.addAttribute(
         "groups",
         organizations.groups(org.slug()).stream().map(g -> views.group(g, perGroup)).toList());
+    model.addAttribute(
+        "canCreateInfGroup",
+        access.canManageInformants(account.get())
+            && organizations.groups(org.slug()).stream()
+                .noneMatch(g -> IncidentGroup.INFORMANT_GROUP_SLUG.equals(g.getSlug())));
     return "orgs/groups";
   }
 
@@ -519,25 +533,6 @@ class OrganizationController {
     return "orgs/project";
   }
 
-  @GetMapping("/orgs/{slug}/informants/new")
-  String newInformant(@PathVariable String slug, Model model) {
-    Organization organization = organizations.get(slug);
-    Org org = org(organization, statistics.perOrganization());
-    model.addAttribute("pageTitle", "Rejestracja informatora · " + org.name());
-    model.addAttribute("org", org);
-    model.addAttribute("hasInfGroup", hasInformantGroup(org.slug()));
-    model.addAttribute("isKdr", "kdr".equals(org.slug()));
-    model.addAttribute("nextNumber", "INF-0194");
-    model.addAttribute("tokenPreview", "inf_7Hq2…(pokazywany raz po rejestracji)");
-    model.addAttribute(
-        "breadcrumbs",
-        List.of(
-            new Crumb("Organizacje", "/orgs"),
-            new Crumb(org.name(), "/orgs/" + org.slug()),
-            new Crumb("Nowy informator", null)));
-    return "orgs/informant-new";
-  }
-
   private Organization manageable(String slug) {
     Organization organization = organizations.get(slug);
     AccessPolicy.require(access.canManage(account.get(), organization));
@@ -586,11 +581,6 @@ class OrganizationController {
     return headers.org(organization, counts);
   }
 
-  private boolean hasInformantGroup(String orgSlug) {
-    return organizations.groups(orgSlug).stream()
-        .anyMatch(g -> IncidentGroup.INFORMANT_GROUP_SLUG.equals(g.getSlug()));
-  }
-
   private List<Views.Incident> search(IncidentQuery.Builder query) {
     return incidents
         .search(query.build(), PageRequest.of(0, IncidentController.PAGE_SIZE))
@@ -634,4 +624,7 @@ class OrganizationController {
       boolean editable,
       boolean self,
       List<Option> roles) {}
+
+  /** Odnośnik do informatora prowadzonego przez organizację. */
+  public record InformantLink(String code, Chip status) {}
 }

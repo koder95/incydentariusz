@@ -109,7 +109,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Organizacja zawsze ma co najmniej jednego zarządcę: nie da się usunąć ani zdegradować ostatniego.
 - **R-ROLE-4** ✅ Twórca organizacji zostaje jej zarządcą.
 - **R-ROLE-5** ✅ Wyłączone konto traci wszystkie uprawnienia, a jego trwająca sesja się kończy. Konta wyłącza i włącza administrator; nie może wyłączyć własnego konta ani konta właściciela serwisu.
-- **R-ROLE-6** ✅ Informatorzy są widoczni tylko dla administracji instancji: `/informants`, `/informants/{numer}` i `/orgs/{slug}/informants/**` wymagają roli `ADMIN` (gość trafia do logowania, inne konta dostają 403). Pozostałym nie pokazuje się też odnośników ani oznaczeń informatorów: pozycji w menu i stopce, licznika na stronie głównej, sekcji na stronie organizacji, oznaczeń „przez informatora” i „prowadzona przez” ani numeru `INF-NNNN` tej instancji.
+- **R-ROLE-6** ✅ Informatorzy są widoczni tylko dla administracji instancji: `/informants`, `/informants/{numer}` i `/orgs/{slug}/informants/**` wymagają roli `ADMIN` (gość trafia do logowania, inne konta dostają 403). Rejestr i odnośniki do niego są tylko w centrali. Pozostałym nie pokazuje się też odnośników ani oznaczeń informatorów: pozycji w menu i stopce, licznika na stronie głównej, sekcji na stronie organizacji, oznaczeń „przez informatora” i „prowadzona przez” ani numeru `INF-NNNN` tej instancji.
 
 ## 6. Organizacje, grupy, projekty, zastrzeżone slugi
 
@@ -118,7 +118,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - Porównanie bez względu na wielkość liter.
   - Zastrzeżenia dodaje i zdejmuje tylko administrator. Slugów z listy w konfiguracji nie da się zwolnić.
 - **R-ORG-3** ✅ Grupy incydentów są własne dla każdej organizacji; slug grupy jest unikalny w organizacji. Zarchiwizowana grupa nie przyjmuje nowych incydentów.
-- **R-ORG-4** ⬜ (KM 8) Slug grupy `inf` jest zastrzeżony dla incydentów samej instancji informatora.
+- **R-ORG-4** ✅ Slug grupy `inf` jest zastrzeżony dla incydentów samej instancji informatora. Tworzy ją administrator (w kreatorze rejestracji albo na stronie grup), a jej slugu nie można zmienić.
 - **R-ORG-5** ✅ Organizację może założyć każde konto z potwierdzonym adresem; zostaje jej zarządcą (R-ROLE-4). Zastrzeżone slugi pozostają chronione (R-ORG-2). Znacznik weryfikacji nadaje i zdejmuje tylko administrator. Zarządca zmienia nazwę, stronę i opis organizacji oraz dodaje i zmienia projekty. Adresy stron i repozytoriów muszą być pełnymi adresami HTTP lub HTTPS.
 
 ## 7. Incydenty
@@ -298,11 +298,16 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
 - **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Decyduje o dostępności R-INC-12, o nazwie trybu w stopce i o wymaganiu klucza (R-FED-5). Wymiana danych między trybami powstaje w R-FED-4.
-- **R-FED-2** ⬜ Rejestracja informatora w centrali, w tej kolejności:
+- **R-FED-2** ✅ Rejestracja informatora w centrali. Wykonuje ją administrator, w tej kolejności:
   1. organizacja operatora;
   2. grupa `INF` w tej organizacji;
   3. informator z numerem `INF-NNNN` i tokenem `inf_…` (256 bitów, pokazywany raz; w bazie tylko SHA-256, z możliwością rotacji i unieważnienia).
-- **R-FED-3** ⬜ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`.
+
+  Nowy informator oczekuje na aktywację; administrator może go też zawiesić i wznowić. Token działa tylko u aktywnego. Adres instancji musi być adresem HTTPS. Rejestr istnieje tylko w trybie `CENTRAL`; u informatora jego strony dają 404.
+- **R-FED-3** ✅ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`. Numer nigdy nie jest używany ponownie.
+- **R-FED-11** ✅ **Organizację przypisuje do informatora administrator centrali.** Organizacja ma najwyżej jednego informatora.
+  - Od przypisania numery jej incydentów nadaje tylko informator, więc centrala nie przyjmuje ich zgłoszeń zwykłą drogą (zgłaszanie w centrali: R-FED-8). Zespół widzi, że incydenty prowadzi inna instancja, ale nie która (R-ROLE-6).
+  - Przypisać można tylko organizację bez incydentów w centrali, także szkiców. Inaczej numery nadane po obu stronach mogłyby się powtórzyć.
 - **R-FED-4** ⬜ Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
   - **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
   - **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);

@@ -43,6 +43,7 @@ Podjęte:
 | D12 | O żądaniach utworzenia incydentu informator dowiaduje się z nagłówka odpowiedzi podczas synchronizacji i sam je pobiera. Centrala nigdy nie łączy się z informatorem. | R-FED-4, R-FED-8 | 8.3, 8.5 |
 | D15 | O powiązaniach incydentu z obcą organizacją rozstrzyga centrala: potwierdza, ukrywa albo zrywa. Potwierdzonego organizacja nie odrzuci, ale może wnioskować o ukrycie. | R-INC-12, R-FED-10 | 7.4, 8.3 |
 | D16 | Klucz roboczy centrali unieważnia się przez wydanie nowego: informator odrzuca upoważnienie starsze od ostatnio widzianego. Przyjęte dla prostoty zamiast osobnej listy unieważnień. | R-FED-5 | 8.1, 8.3 |
+| D17 | Do informatora można przypisać tylko organizację bez incydentów w centrali, żeby numery się nie powtórzyły. Przyjęte dla bezpieczeństwa numeracji. | R-FED-11 | 8.2 |
 
 Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
@@ -120,13 +121,16 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Klucza publicznego nie da się podmienić konfiguracją; klucz testowy istnieje tylko w kodzie testów.
 - **Gotowe, gdy** centrala bez ważnego klucza nie startuje, a dane z kluczem obcym, unieważnionym albo przeterminowanym są odrzucane.
 
-### 8.2 Rejestr informatorów, R-FED-2, R-FED-3, R-ORG-4 (L)
+### 8.2 Rejestr informatorów, R-FED-2, R-FED-3, R-FED-11, R-ORG-4 (L) ✅
 - Kreator, przypisanie organizacji, zawieszanie, rotacja i unieważnianie tokenu.
 - Numery od `INF-0011` nadawane atomowo, pula `INF-0001`–`0010` tylko dla KDR.
 - Lokalne nadawanie numerów w centrali zablokowane dla organizacji przypisanych do informatora. Zgłaszanie ich incydentów w centrali dochodzi w 8.5.
 - Dane z bazy zastępują makiety informatorów.
+- **Gotowe, gdy** równoczesne rejestracje dostają różne numery bez luk, wycofany token nie działa, a incydentu przypisanej organizacji nie da się zgłosić w centrali.
 
 ### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7, R-FED-10 (L)
+- Token sprawdza `InformantService.authenticate`. Przyjęcie incydentu podnosi licznik numerów centrali, żeby po zdjęciu przypisania numery się nie powtórzyły.
+- Strona informatora pokazuje przekazane incydenty i czas ostatniej synchronizacji.
 - Decyzje centrali o powiązaniach wracają do informatora w odpowiedzi na synchronizację, a wnioski organizacji o ukrycie idą do centrali.
 - Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
 - Odpowiedzi podpisuje `CentralSigner`, a sprawdza `CentralTrust`. Informator zapamiętuje w bazie najnowsze upoważnienie, bo od tego zależy unieważnianie. Podpis obejmuje też losową wartość z żądania, żeby nie dało się podsunąć starej odpowiedzi.

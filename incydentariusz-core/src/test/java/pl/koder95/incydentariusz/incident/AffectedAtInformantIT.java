@@ -14,6 +14,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import pl.koder95.incydentariusz.PostgresTestcontainersConfiguration;
 import pl.koder95.incydentariusz.TestData;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.federation.AssignedOrganizations;
+import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
@@ -29,6 +31,22 @@ class AffectedAtInformantIT {
   @Autowired IncidentService incidents;
   @Autowired OrganizationService organizations;
   @Autowired AppUserRepository users;
+
+  @Autowired InformantService informants;
+  @Autowired AssignedOrganizations assigned;
+
+  /** Rejestr informatorów prowadzi tylko centrala. */
+  @Test
+  void registryOfInformantsIsUnavailable() {
+    AppUser user = TestData.user(users, Role.ADMIN);
+    var operator = organizations.create(uniqueSlug(), "Operator", user);
+    organizations.createInformantGroup(operator.getSlug());
+    assertThat(informants.isAvailable()).isFalse();
+    assertThat(informants.list()).isEmpty();
+    assertThat(assigned.ids()).isEmpty();
+    assertThatThrownBy(() -> informants.register(operator, "X", "https://x.example", null))
+        .isInstanceOf(ResourceNotFoundException.class);
+  }
 
   @Test
   void confirmationCanBeWithdrawnAndCentralDecisionsAreUnavailable() {

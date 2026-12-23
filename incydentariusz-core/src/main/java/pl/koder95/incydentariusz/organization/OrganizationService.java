@@ -172,8 +172,38 @@ public class OrganizationService {
    * @param name nazwa grupy
    * @param description opis, opcjonalny
    * @return nowa grupa
+   * @throws RuleViolationException gdy slug jest zajęty, niepoprawny albo to zastrzeżony {@code
+   *     inf}
    */
   public IncidentGroup createGroup(
+      String organizationSlug, String slug, String name, String description) {
+    rejectInformantSlug(Slugs.normalize(slug));
+    return addGroup(organizationSlug, slug, name, description);
+  }
+
+  /**
+   * Tworzy grupę {@code INF} na incydenty samej instancji informatora (R-ORG-4). Tylko dla
+   * administracji.
+   *
+   * @throws RuleViolationException gdy organizacja ma już tę grupę
+   */
+  public IncidentGroup createInformantGroup(String organizationSlug) {
+    return addGroup(
+        organizationSlug,
+        IncidentGroup.INFORMANT_GROUP_SLUG,
+        "Informatorzy",
+        "Incydenty instancji informatorów.");
+  }
+
+  private static void rejectInformantSlug(String slug) {
+    if (IncidentGroup.INFORMANT_GROUP_SLUG.equals(slug)) {
+      throw new RuleViolationException(
+          "Slug INF jest zastrzeżony dla incydentów instancji informatora. Taką grupę tworzy"
+              + " administrator.");
+    }
+  }
+
+  private IncidentGroup addGroup(
       String organizationSlug, String slug, String name, String description) {
     Organization organization = get(organizationSlug);
     String normalized = Slugs.requireIdPart(slug);
@@ -207,6 +237,8 @@ public class OrganizationService {
               + "Można ją tylko zarchiwizować.");
     }
     String normalized = Slugs.requireIdPart(newSlug);
+    rejectInformantSlug(group.getSlug());
+    rejectInformantSlug(normalized);
     if (groups.existsByOrganizationAndSlug(group.getOrganization(), normalized)) {
       throw new RuleViolationException(
           "Organizacja ma już grupę %s.".formatted(normalized.toUpperCase()));

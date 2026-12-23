@@ -1,7 +1,8 @@
+{{! Rejestr informatorów centrali; tylko dla administracji (R-ROLE-6). }}
 {{> layout/header}}
 <div class="mb-6">
   <h1>Informatorzy</h1>
-  <p class="mt-1 max-w-3xl muted">Instancje Incydentariusza zarejestrowane w centralnym rejestrze. Informator prowadzi incydenty przypisanych mu organizacji i synchronizuje je z centralą w obie strony.</p>
+  <p class="mt-1 max-w-3xl muted">Instancje Incydentariusza zarejestrowane w centrali. Informator prowadzi incydenty przypisanych mu organizacji i nadaje im numery. Nowego rejestruje się na stronie organizacji, która prowadzi instancję.</p>
 </div>
 <ul class="grid gap-4 md:grid-cols-2">
   {{#informants}}
@@ -9,16 +10,17 @@
     <a href="/informants/{{code}}" class="card card-hover flex h-full flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
         <span class="mono text-lg font-semibold">{{code}}</span>
-        <div class="flex gap-1.5">{{#reservedNumber}}<span class="chip-secondary">Pula KDR</span>{{/reservedNumber}}{{#status}}{{> partials/chip}}{{/status}}</div>
+        <div class="flex flex-wrap justify-end gap-1.5">{{#reservedNumber}}<span class="chip-secondary">Pula KDR</span>{{/reservedNumber}}{{^tokenIssued}}<span class="chip-danger">Bez tokenu</span>{{/tokenIssued}}{{#status}}{{> partials/chip}}{{/status}}</div>
       </div>
-      <p class="font-medium">{{name}}</p>
-      <p class="text-sm muted">Operator: {{operatorName}} · synchronizacja: {{lastSync}}</p>
+      <p class="font-medium break-words">{{name}}</p>
+      <p class="text-sm muted">Operator: {{operatorName}}</p>
       <div class="mt-auto flex flex-wrap gap-1.5">
-        {{#organizations}}<span class="chip-default">{{.}}</span>{{/organizations}}
-        {{^organizations}}<span class="text-xs muted">Brak przypisanych organizacji</span>{{/organizations}}
+        {{#organizations}}<span class="chip-default">{{code}}</span>{{/organizations}}
+        {{^organizations.size}}<span class="text-xs muted">Brak przypisanych organizacji</span>{{/organizations.size}}
       </div>
     </a>
   </li>
   {{/informants}}
 </ul>
+{{^informants.size}}<div class="card py-10 text-center"><p class="font-medium">Nie ma jeszcze informatorów</p><p class="mt-1 text-sm muted">Wybierz organizację, która poprowadzi instancję, i kliknij „Zarejestruj”.</p><a href="/orgs" class="btn-primary mt-4">Przeglądaj organizacje</a></div>{{/informants.size}}
 {{> layout/footer}}

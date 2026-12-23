@@ -4,7 +4,7 @@
     <p class="muted">Incydentariusz · publikowanie, dokumentowanie i diagnozowanie incydentów bezpieczeństwa</p>
     <p class="muted flex flex-wrap items-center gap-2">
       {{#instance}}<span class="chip-default">{{label}}</span>{{#currentUser.admin}}{{#informantCode}}<span class="id-tag">{{informantCode}}</span>{{/informantCode}}{{/currentUser.admin}}{{/instance}}
-      {{#currentUser.admin}}<a href="/informants" class="link">Informatorzy</a>{{/currentUser.admin}}
+      {{#currentUser.registry}}<a href="/informants" class="link">Informatorzy</a>{{/currentUser.registry}}
       <a href="https://github.com/koder95/incydentariusz" class="link" rel="noopener">GitHub</a>
     </p>
   </div>

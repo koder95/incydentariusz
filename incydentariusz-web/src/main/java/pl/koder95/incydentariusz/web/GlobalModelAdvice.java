@@ -48,7 +48,8 @@ public class GlobalModelAdvice {
         name.substring(0, 1).toUpperCase(Locale.ROOT),
         user.getRole() == Role.ADMIN,
         (int) Math.min(notifications.unreadCount(user), Integer.MAX_VALUE),
-        tasks.hasAssigned(user));
+        tasks.hasAssigned(user),
+        properties.isCentral() && user.getRole() == Role.ADMIN);
   }
 
   /**
@@ -97,7 +98,13 @@ public class GlobalModelAdvice {
   }
 
   public record CurrentUser(
-      String name, String email, String initial, boolean admin, int unread, boolean assigned) {
+      String name,
+      String email,
+      String initial,
+      boolean admin,
+      int unread,
+      boolean assigned,
+      boolean registry) {
     public boolean hasUnread() {
       return unread > 0;
     }

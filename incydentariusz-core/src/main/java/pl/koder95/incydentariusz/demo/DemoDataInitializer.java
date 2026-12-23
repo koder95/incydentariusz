@@ -284,9 +284,9 @@ class DemoDataInitializer implements ApplicationRunner {
     organizations.createGroup("acme", "infra", "Infrastruktura", "Serwery, sieć, VPN.");
     organizations.createGroup("acme", "old", "Archiwum 2024", "Grupa zarchiwizowana.");
     organizations.archiveGroup("acme", "old");
-    organizations.createGroup("kdr", "inf", "Informatorzy", "Incydenty instancji informatorów.");
+    organizations.createInformantGroup("kdr");
     organizations.createGroup("kdr", "sec", "Bezpieczeństwo", "Incydenty własne KDR.");
-    organizations.createGroup("fbr", "inf", "Informatorzy", "Incydenty instancji INF-0193.");
+    organizations.createInformantGroup("fbr");
     organizations.createGroup("or1", "ops", "Operacje", "Systemy wewnętrzne.");
     organizations.createGroup("medx", "his", "System szpitalny", "Rejestracja i dokumentacja.");
 

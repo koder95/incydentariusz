@@ -34,6 +34,7 @@ import pl.koder95.incydentariusz.attachment.AttachmentFormat;
 import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.dependency.DependencyService;
+import pl.koder95.incydentariusz.federation.AssignedOrganizations;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.Incident;
@@ -112,6 +113,7 @@ class IncidentController {
   private final AttachmentService attachments;
   private final ChecklistService checklists;
   private final TaskViews taskViews;
+  private final AssignedOrganizations assigned;
 
   IncidentController(
       IncidentService incidents,
@@ -132,7 +134,9 @@ class IncidentController {
       DependencyService dependencies,
       AttachmentService attachments,
       ChecklistService checklists,
-      TaskViews taskViews) {
+      TaskViews taskViews,
+      AssignedOrganizations assigned) {
+    this.assigned = assigned;
     this.checklists = checklists;
     this.taskViews = taskViews;
     this.attachments = attachments;
@@ -608,10 +612,23 @@ class IncidentController {
         "pageTitle", isEditing ? "Edycja · " + editing.getPublicId() : "Zgłoś incydent");
 
     AppUser user = account.get();
+    // Numery incydentów tych organizacji nadaje ich instancja, więc tu się ich nie zgłasza.
+    Set<Long> external = isEditing ? Set.of() : assigned.ids();
+    model.addAttribute(
+        "externalOrgs",
+        external.isEmpty()
+            ? null
+            : organizations.list().stream()
+                .filter(o -> external.contains(o.getId()) && access.canReport(user, o))
+                .map(Organization::getName)
+                .reduce((a, b) -> a + ", " + b)
+                .orElse(null));
     List<Organization> orgs =
         isEditing
             ? List.of(editing.getOwnerOrganization())
-            : organizations.list().stream().filter(o -> access.canReport(user, o)).toList();
+            : organizations.list().stream()
+                .filter(o -> access.canReport(user, o) && !external.contains(o.getId()))
+                .toList();
     String year = String.valueOf(Year.now(clock).getValue());
     List<TargetOption> targets =
         isEditing
