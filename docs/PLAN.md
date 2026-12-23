@@ -161,8 +161,8 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 
 ### 8.6 Panel synchronizacji i test całości (M)
 - ✅ (zrobione w 8.3) Prawdziwy stan i kolejka w `/admin/sync`, „Synchronizuj teraz”.
-- Usunięcie `MockData` i obsługi `data-mock`.
-- Test dwóch instancji z osobnymi bazami.
+- Usunięcie obsługi `data-mock` (`MockData` usunięto w 8.3).
+- Test dwóch instancji z osobnymi bazami: jest `FederationIT` z 8.3, dochodzą kroki 8.4 i 8.5.
 - **Gotowe, gdy** przechodzi scenariusz 7.
 
 **Kolejność:** 8.1 i 8.2 równolegle, potem 8.3 → 8.4 → 8.5 → 8.6. PR 8.3 wymaga rewizji z 7.4 i publicznej postaci danych z 7.6.

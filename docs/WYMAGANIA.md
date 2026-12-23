@@ -399,13 +399,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
 | 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ⬜ |
-| 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
-
-Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
-- informatorzy;
-- stan synchronizacji.
-
-Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` traci odpowiednie metody.
+| 8 | Federacja: ✅ tryby, ✅ informatorzy, ✅ podpisy Ed25519, ✅ wysyłanie do centrali, zapytania i zgłaszanie w centrali | ⬜ |
 
 ## 16. Kryteria akceptacji (scenariusze końcowe)
 
