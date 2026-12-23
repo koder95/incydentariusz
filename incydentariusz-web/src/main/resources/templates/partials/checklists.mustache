@@ -1,0 +1,28 @@
+{{! Checklisty zadań. Kontekst: checklists oraz back (filtry „Moich zadań” albo null). }}
+{{#checklists}}
+<div class="surface-muted p-4">
+  <div class="flex flex-wrap items-center gap-2"><h3 class="font-medium">{{name}}</h3>{{#progress}}<span class="chip-default">{{progress}}</span>{{/progress}}</div>
+  {{#assignees}}<p class="mt-1 text-xs muted">Przypisane osoby: {{assignees}}</p>{{/assignees}}
+  {{#effect}}<p class="mt-1 text-xs muted">Ukończenie wszystkich kroków {{effect}}.</p>{{/effect}}
+  <ul class="mt-3 grid gap-2">
+    {{#steps}}
+    <li class="flex items-start justify-between gap-3">
+      <div class="min-w-0 text-sm">
+        <p class="break-words">{{#checked}}<span class="text-success" aria-hidden="true">✓</span><span class="sr-only">Odhaczone:</span> {{/checked}}{{text}}</p>
+        {{#effect}}<p class="text-xs muted">Odhaczenie {{effect}}.</p>{{/effect}}
+        {{#info}}<p class="text-xs muted">{{info}}</p>{{/info}}
+      </div>
+      {{#canCheck}}
+      <form method="post" action="{{url}}" class="shrink-0">
+        {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+        <input type="hidden" name="version" value="{{version}}">
+        {{#back}}<input type="hidden" name="mine" value="true"><input type="hidden" name="org" value="{{org}}"><input type="hidden" name="task" value="{{task}}">{{/back}}
+        {{#checked}}<button type="submit" name="checked" value="false" class="btn-light btn-sm">Cofnij<span class="sr-only"> odhaczenie: {{text}}</span></button>{{/checked}}
+        {{^checked}}<button type="submit" name="checked" value="true" class="btn-bordered btn-sm">Odhacz<span class="sr-only">: {{text}}</span></button>{{/checked}}
+      </form>
+      {{/canCheck}}
+    </li>
+    {{/steps}}
+  </ul>
+</div>
+{{/checklists}}

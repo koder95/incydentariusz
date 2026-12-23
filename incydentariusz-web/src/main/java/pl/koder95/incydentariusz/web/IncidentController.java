@@ -30,7 +30,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
+import pl.koder95.incydentariusz.attachment.AttachmentFormat;
+import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.dependency.DependencyService;
+import pl.koder95.incydentariusz.federation.AssignedOrganizations;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.Incident;
@@ -48,19 +52,23 @@ import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.subscription.SubscriptionService;
+import pl.koder95.incydentariusz.task.ChecklistService;
 import pl.koder95.incydentariusz.taxonomy.Category;
 import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.taxonomy.CategoryService.CategoryNode;
 import pl.koder95.incydentariusz.user.AppUser;
+import pl.koder95.incydentariusz.vulnerability.IncidentVulnerability;
 import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
+import pl.koder95.incydentariusz.web.view.DependencyViews;
 import pl.koder95.incydentariusz.web.view.DiagnosisForms;
 import pl.koder95.incydentariusz.web.view.DiagnosisForms.Rejected;
 import pl.koder95.incydentariusz.web.view.Pagers;
 import pl.koder95.incydentariusz.web.view.RemediationViews;
 import pl.koder95.incydentariusz.web.view.RevisionViews;
+import pl.koder95.incydentariusz.web.view.TaskViews;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
 import pl.koder95.incydentariusz.web.view.Views.IncidentDetail;
@@ -99,8 +107,13 @@ class IncidentController {
   private final DiagnosisService diagnosis;
   private final DiagnosisForms forms;
   private final RelatedIncidents related;
+  private final DependencyService dependencies;
   private final RevisionService revisions;
   private final RevisionViews revisionViews;
+  private final AttachmentService attachments;
+  private final ChecklistService checklists;
+  private final TaskViews taskViews;
+  private final AssignedOrganizations assigned;
 
   IncidentController(
       IncidentService incidents,
@@ -117,7 +130,17 @@ class IncidentController {
       DiagnosisForms forms,
       RelatedIncidents related,
       RevisionService revisions,
-      RevisionViews revisionViews) {
+      RevisionViews revisionViews,
+      DependencyService dependencies,
+      AttachmentService attachments,
+      ChecklistService checklists,
+      TaskViews taskViews,
+      AssignedOrganizations assigned) {
+    this.assigned = assigned;
+    this.checklists = checklists;
+    this.taskViews = taskViews;
+    this.attachments = attachments;
+    this.dependencies = dependencies;
     this.related = related;
     this.revisions = revisions;
     this.revisionViews = revisionViews;
@@ -237,6 +260,7 @@ class IncidentController {
     filters.put("from", fromDate == null ? null : fromDate.toString());
     filters.put("to", toDate == null ? null : toDate.toString());
     model.addAttribute("pager", Pagers.of(found, "/incidents", filters));
+    model.addAttribute("feedUrl", Pagers.link("/feeds/incidents.atom", filters));
     model.addAttribute("filtered", filters.values().stream().anyMatch(v -> blankToNull(v) != null));
     return "incidents/list";
   }
@@ -297,8 +321,32 @@ class IncidentController {
               .map(p -> new Option(p.getSlug(), p.getName(), false))
               .toList());
       model.addAttribute("cweSuggestions", remediation.suggestedCwes(incident));
+      model.addAttribute("dependencyHints", dependencyHints(incident));
     }
     return "incidents/vulnerabilities";
+  }
+
+  /** Zależności projektów organizacji z tym samym CVE co incydent (R-DEP-2); dane zastrzeżone. */
+  private List<DependencyViews.Hint> dependencyHints(Incident incident) {
+    if (!access.canManageDependencies(account.get(), incident.getOwnerOrganization())) {
+      return List.of();
+    }
+    List<String> cves =
+        remediation.entries(incident).stream()
+            .filter(v -> v.getCve() != null)
+            .map(IncidentVulnerability::getRefId)
+            .toList();
+    String org = incident.getOwnerOrganization().getSlug();
+    return dependencies.withCves(incident.getOwnerOrganization(), cves).stream()
+        .map(v ->
+            DependencyViews.hint(
+                v,
+                "/projects/"
+                    + org
+                    + "/"
+                    + v.getDependency().getProject().getSlug()
+                    + "/dependencies"))
+        .toList();
   }
 
   @PostMapping("/{publicId}/vulnerabilities")
@@ -397,7 +445,7 @@ class IncidentController {
     return id;
   }
 
-  private static java.math.BigDecimal decimal(String text) {
+  static java.math.BigDecimal decimal(String text) {
     if (text == null || text.isBlank()) {
       return null;
     }
@@ -564,10 +612,23 @@ class IncidentController {
         "pageTitle", isEditing ? "Edycja · " + editing.getPublicId() : "Zgłoś incydent");
 
     AppUser user = account.get();
+    // Numery incydentów tych organizacji nadaje ich instancja, więc tu się ich nie zgłasza.
+    Set<Long> external = isEditing ? Set.of() : assigned.ids();
+    model.addAttribute(
+        "externalOrgs",
+        external.isEmpty()
+            ? null
+            : organizations.list().stream()
+                .filter(o -> external.contains(o.getId()) && access.canReport(user, o))
+                .map(Organization::getName)
+                .reduce((a, b) -> a + ", " + b)
+                .orElse(null));
     List<Organization> orgs =
         isEditing
             ? List.of(editing.getOwnerOrganization())
-            : organizations.list().stream().filter(o -> access.canReport(user, o)).toList();
+            : organizations.list().stream()
+                .filter(o -> access.canReport(user, o) && !external.contains(o.getId()))
+                .toList();
     String year = String.valueOf(Year.now(clock).getValue());
     List<TargetOption> targets =
         isEditing
@@ -740,6 +801,25 @@ class IncidentController {
                 || incident.getStatus() == IncidentStatus.REJECTED)
             && detail.vulnerabilities().stream().noneMatch(v -> "CWE".equals(v.kind())));
     model.addAttribute("canEdit", access.canEdit(user, incident));
+    // Adres panelu tylko dla zespołu: pozostali nie dowiadują się, że załączniki istnieją.
+    model.addAttribute(
+        "attachmentsUrl",
+        access.canSeeAttachments(user, incident.getOwnerOrganization())
+                && attachments.hasAny(incident)
+            ? AttachmentController.panel(incident)
+            : null);
+    model.addAttribute("canAttach", access.canAttach(user, incident));
+    model.addAttribute("attachmentFormats", AttachmentFormat.extensions(","));
+    model.addAttribute("attachmentMaxBytes", String.valueOf(AttachmentService.MAX_SIZE));
+    // Checklisty tylko dla zespołu (R-TASK-4); pozostali nie dostają ich nawet w modelu.
+    model.addAttribute(
+        "checklists",
+        "overview".equals(activeTab) && access.canSeeTasks(user, incident.getOwnerOrganization())
+            ? checklists.of(incident, user).stream()
+                .map(c -> taskViews.full(c, incident.getPublicId()))
+                .toList()
+            : List.of());
+    model.addAttribute("back", null);
     model.addAttribute("follow", SubscriptionController.incident(subscriptions, user, incident));
     model.addAttribute(
         "authorName", incident.getAuthor() == null ? null : incident.getAuthor().getDisplayName());

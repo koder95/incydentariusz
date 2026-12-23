@@ -1,14 +1,47 @@
+{{! Informator w rejestrze centrali; tylko dla administracji (R-ROLE-6). }}
 {{> layout/header}}
 {{> partials/breadcrumbs}}
+{{#issuedToken}}
+<section class="card mb-6 border-2 border-primary" aria-labelledby="token-h">
+  <h2 id="token-h">Token dostępu</h2>
+  <p class="mt-1 text-sm muted">Skopiuj go teraz i zapisz w konfiguracji instancji. Po opuszczeniu tej strony nie da się go zobaczyć, można tylko wydać nowy.</p>
+  <label for="token" class="sr-only">Token dostępu</label>
+  <input id="token" value="{{issuedToken}}" class="input mono mt-3" readonly autocomplete="off" spellcheck="false">
+</section>
+{{/issuedToken}}
 {{#informant}}
-<div class="mb-6 flex flex-col gap-2">
-  <div class="flex flex-wrap items-center gap-2"><span class="mono text-lg font-semibold">{{code}}</span>{{#status}}{{> partials/chip}}{{/status}}{{#reservedNumber}}<span class="chip-secondary">Pula KDR</span>{{/reservedNumber}}</div>
-  <h1>{{name}}</h1>
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+  <div class="min-w-0">
+    <div class="flex flex-wrap items-center gap-2"><span class="mono text-lg font-semibold">{{code}}</span>{{#status}}{{> partials/chip}}{{/status}}{{#reservedNumber}}<span class="chip-secondary">Pula KDR</span>{{/reservedNumber}}</div>
+    <h1 class="mt-1 break-words">{{name}}</h1>
+  </div>
+  <div class="flex shrink-0 flex-wrap gap-2">
+    <form method="post" action="/informants/{{code}}/status">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      {{#canActivate}}<button type="submit" name="active" value="true" class="btn-primary">Aktywuj</button>{{/canActivate}}
+      {{#canSuspend}}<button type="submit" name="active" value="false" class="btn-flat">Zawieś</button>{{/canSuspend}}
+    </form>
+    <button type="button" class="btn-flat" data-dialog-open="edit-informant">Edytuj</button>
+  </div>
 </div>
 <div class="grid gap-6 lg:grid-cols-3">
-  <section class="lg:col-span-2" aria-labelledby="inc-h">
-    <h2 id="inc-h" class="mb-3">Incydenty przekazane przez {{code}}</h2>
-    {{> partials/incident-list}}
+  <section class="card lg:col-span-2" aria-labelledby="orgs-h">
+    <h2 id="orgs-h">Organizacje</h2>
+    <p class="mb-3 mt-1 text-sm muted">Numery ich incydentów nadaje ten informator, a centrala przyjmuje od niego tylko ich incydenty. Przypisać można organizację, która nie ma jeszcze incydentów w centrali, bo numery mogłyby się powtórzyć.</p>
+    <ul class="grid gap-2">
+      {{#organizations}}
+      <li class="flex items-center justify-between gap-3">
+        <a href="/orgs/{{slug}}" class="min-w-0 break-words hover:text-primary">{{name}} <span class="id-tag">{{code}}</span></a>
+        <form method="post" action="/informants/{{informant.code}}/organizations/{{slug}}/remove" class="shrink-0">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger">Zdejmij<span class="sr-only"> przypisanie: {{name}}</span></button></form>
+      </li>
+      {{/organizations}}
+    </ul>
+    {{^organizations.size}}<p class="text-sm muted">Brak przypisanych organizacji.</p>{{/organizations.size}}
+    <form method="post" action="/informants/{{code}}/organizations" class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <div class="field min-w-0 flex-1"><label for="i-org" class="label">Przypisz organizację</label><select id="i-org" name="organization" class="select" required><option value="">Wybierz</option>{{#assignable}}<option value="{{value}}">{{label}}</option>{{/assignable}}</select></div>
+      <button type="submit" class="btn-flat">Przypisz</button>
+    </form>
   </section>
   <aside class="flex flex-col gap-6">
     <section class="card">
@@ -16,16 +49,30 @@
       <dl class="dl-grid">
         <dt>Operator</dt><dd><a href="/orgs/{{operatorSlug}}" class="link">{{operatorName}}</a></dd>
         <dt>Instancja</dt><dd><a href="{{baseUrl}}" class="link break-all" rel="noopener noreferrer">{{baseUrl}}</a></dd>
-        <dt>Synchronizacja</dt><dd>{{lastSync}}</dd>
+        <dt>Rejestracja</dt><dd>{{created}}</dd>
       </dl>
     </section>
     <section class="card">
-      <h2 class="mb-3">Organizacje</h2>
-      {{#organizations.size}}<ul class="grid gap-1 text-sm">{{#organizations}}<li>{{.}}</li>{{/organizations}}</ul>{{/organizations.size}}
-      {{^organizations.size}}<p class="text-sm muted">Brak przypisanych organizacji.</p>{{/organizations.size}}
-      <p class="mt-3 hint">Organizację przypisuje administrator centrali lub jej właściciel. Centrala przyjmuje od informatora tylko incydenty przypisanych organizacji.</p>
+      <h2>Token</h2>
+      <p class="mb-3 mt-1 text-sm muted">{{#tokenIssued}}Wydany {{tokenIssued}}. Nowy token od razu unieważnia poprzedni.{{/tokenIssued}}{{^tokenIssued}}Unieważniony. Instancja nie połączy się z centralą, dopóki nie dostanie nowego.{{/tokenIssued}}</p>
+      <div class="flex flex-wrap gap-2">
+        <form method="post" action="/informants/{{code}}/token">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-flat btn-sm">Wydaj nowy</button></form>
+        {{#tokenIssued}}<form method="post" action="/informants/{{code}}/token/revoke">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger">Unieważnij</button></form>{{/tokenIssued}}
+      </div>
     </section>
   </aside>
 </div>
+<dialog id="edit-informant" class="modal" aria-labelledby="edit-informant-h">
+  <form method="post" action="/informants/{{code}}" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <h2 id="edit-informant-h">Dane informatora</h2>
+    <div class="field"><label for="e-name" class="label">Nazwa</label><input id="e-name" name="name" value="{{name}}" class="input" maxlength="200" required></div>
+    <div class="field"><label for="e-url" class="label">Adres instancji</label><input id="e-url" name="baseUrl" type="url" value="{{baseUrl}}" class="input" maxlength="500" required></div>
+    <div class="flex justify-end gap-2">
+      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+      <button type="submit" class="btn-primary">Zapisz</button>
+    </div>
+  </form>
+</dialog>
 {{/informant}}
 {{> layout/footer}}

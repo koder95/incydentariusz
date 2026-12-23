@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{pageTitle}} · Incydentariusz</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="alternate" type="application/atom+xml" title="Incydenty" href="/feeds/incidents.atom">
   <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
   <script src="/js/theme.js"></script>
   <script src="/js/app.js" defer></script>
@@ -24,7 +25,7 @@
       <a href="/incidents" class="{{#nav.incidents}}nav-link-active{{/nav.incidents}}{{^nav.incidents}}nav-link{{/nav.incidents}}">Incydenty</a>
       <a href="/orgs" class="{{#nav.orgs}}nav-link-active{{/nav.orgs}}{{^nav.orgs}}nav-link{{/nav.orgs}}">Organizacje</a>
       <a href="/cve" class="{{#nav.vulnerabilities}}nav-link-active{{/nav.vulnerabilities}}{{^nav.vulnerabilities}}nav-link{{/nav.vulnerabilities}}">CVE / CWE</a>
-      {{#currentUser.admin}}<a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>{{/currentUser.admin}}
+      {{#currentUser.registry}}<a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>{{/currentUser.registry}}
       <a href="/taxonomy" class="{{#nav.taxonomy}}nav-link-active{{/nav.taxonomy}}{{^nav.taxonomy}}nav-link{{/nav.taxonomy}}">Kategorie</a>
     </div>
     <form action="/incidents" method="get" class="ml-auto hidden md:block" role="search">
@@ -49,6 +50,7 @@
         <div class="menu">
           <p class="px-3 py-2 text-sm"><span class="muted block text-xs">Zalogowano jako</span><strong>{{name}}</strong></p>
           <hr class="divider my-1">
+          {{#assigned}}<a href="/account/tasks" class="menu-item">Moje zadania</a>{{/assigned}}
           <a href="/account/subscriptions" class="menu-item">Subskrypcje</a>
           <a href="/account/notifications" class="menu-item">Powiadomienia</a>
           <a href="/incidents/new" class="menu-item">Zgłoś incydent</a>
@@ -81,7 +83,7 @@
       <a href="/incidents" class="{{#nav.incidents}}nav-link-active{{/nav.incidents}}{{^nav.incidents}}nav-link{{/nav.incidents}}">Incydenty</a>
       <a href="/orgs" class="{{#nav.orgs}}nav-link-active{{/nav.orgs}}{{^nav.orgs}}nav-link{{/nav.orgs}}">Organizacje</a>
       <a href="/cve" class="{{#nav.vulnerabilities}}nav-link-active{{/nav.vulnerabilities}}{{^nav.vulnerabilities}}nav-link{{/nav.vulnerabilities}}">CVE / CWE</a>
-      {{#currentUser.admin}}<a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>{{/currentUser.admin}}
+      {{#currentUser.registry}}<a href="/informants" class="{{#nav.informants}}nav-link-active{{/nav.informants}}{{^nav.informants}}nav-link{{/nav.informants}}">Informatorzy</a>{{/currentUser.registry}}
       <a href="/taxonomy" class="{{#nav.taxonomy}}nav-link-active{{/nav.taxonomy}}{{^nav.taxonomy}}nav-link{{/nav.taxonomy}}">Kategorie</a>
       {{^currentUser}}<a href="/login" class="nav-link">Zaloguj</a>{{/currentUser}}
     </div>

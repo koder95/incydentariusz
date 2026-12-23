@@ -5,6 +5,9 @@
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
 //  - form[data-mock]          makieta: blokuje wysłanie i pokazuje komunikat
 //  - form[data-incident-form] podgląd identyfikatora i filtr projektów wybranej organizacji
+//  - [data-row-add="id"]     dodaje wiersz z <template id="id-template">; przyciski wiersza
+//                             przesuwają go i usuwają
+//  - input[data-max-bytes]   za duży plik jest zgłaszany przed wysłaniem
 //  - input[data-suggest="url"] podpowiedzi z ?q= do powiązanej <datalist> (JSON: id, title)
 (function () {
   function toast(message) {
@@ -88,6 +91,47 @@
 
   var autoDialog = document.querySelector("dialog[data-dialog-auto]");
   if (autoDialog && autoDialog.showModal) autoDialog.showModal();
+
+  // Lista kroków zadania; bez skryptu działają puste wiersze i czyszczenie treści.
+  function showRowTools(root) {
+    root.querySelectorAll("[data-row-tools], [data-row-add]").forEach(function (element) {
+      element.hidden = false;
+    });
+  }
+  showRowTools(document);
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-row-add], [data-row-move], [data-row-remove]");
+    if (!button) return;
+    if (button.hasAttribute("data-row-add")) {
+      var id = button.getAttribute("data-row-add");
+      var list = document.getElementById(id);
+      list.appendChild(document.getElementById(id + "-template").content.cloneNode(true));
+      showRowTools(list);
+      list.lastElementChild.querySelector("input:not([type=hidden])").focus();
+      return;
+    }
+    var row = button.closest("[data-row]");
+    if (button.hasAttribute("data-row-remove")) {
+      row.remove();
+      return;
+    }
+    if (button.getAttribute("data-row-move") === "up") {
+      if (row.previousElementSibling) row.previousElementSibling.before(row);
+    } else if (row.nextElementSibling) {
+      row.nextElementSibling.after(row);
+    }
+    button.focus();
+  });
+
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input.matches || !input.matches("input[data-max-bytes]")) return;
+    var max = Number(input.getAttribute("data-max-bytes"));
+    var tooLarge = input.files.length > 0 && input.files[0].size > max;
+    input.setCustomValidity(tooLarge ? "Plik jest za duży. Limit to " + max / 1048576 + " MB." : "");
+    if (tooLarge) input.reportValidity();
+  });
 
   var suggestTimer;
   document.addEventListener("input", function (event) {

@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: 017-attachments
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: attachment
+            remarks: Dane załącznika incydentu; sam plik leży na wolumenie. Widzi je tylko zespół organizacji i administrator.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_attachment } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_attachment_incident, references: incident(id), deleteCascade: true }
+              - column: { name: storage_name, type: varchar(36), remarks: Losowa nazwa pliku na wolumenie., constraints: { nullable: false, unique: true, uniqueConstraintName: uq_attachment_storage_name } }
+              - column: { name: file_name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: format, type: varchar(8), constraints: { nullable: false } }
+              - column: { name: size_bytes, type: bigint, constraints: { nullable: false } }
+              - column: { name: sha256, type: varchar(64), constraints: { nullable: false } }
+              - column:
+                  name: author_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_attachment_author, references: app_user(id), deleteSetNull: true }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createIndex:
+            tableName: attachment
+            indexName: ix_attachment_incident
+            columns:
+              - column: { name: incident_id }
+        - sql:
+            sql: >-
+              alter table attachment add constraint ck_attachment_format
+              check (format in ('PDF', 'DOCX', 'XLSX', 'ODT', 'ODS', 'TXT', 'CSV'));

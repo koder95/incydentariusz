@@ -1,11 +1,12 @@
 package pl.koder95.incydentariusz.web;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -15,12 +16,18 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
+import pl.koder95.incydentariusz.attachment.Attachment;
+import pl.koder95.incydentariusz.attachment.AttachmentFormat;
+import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.ForbiddenException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
+import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.incident.AffectedService;
 import pl.koder95.incydentariusz.incident.AffectedStatus;
 import pl.koder95.incydentariusz.incident.HideRequest;
+import pl.koder95.incydentariusz.incident.Incident;
+import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatistics;
@@ -31,18 +38,17 @@ import pl.koder95.incydentariusz.organization.Membership;
 import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
-import pl.koder95.incydentariusz.organization.SlugPolicy;
 import pl.koder95.incydentariusz.project.Project;
 import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.user.AppUser;
-import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
+import pl.koder95.incydentariusz.web.view.Chip;
+import pl.koder95.incydentariusz.web.view.Pagers;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views;
 import pl.koder95.incydentariusz.web.view.Views.Crumb;
 import pl.koder95.incydentariusz.web.view.Views.Option;
 import pl.koder95.incydentariusz.web.view.Views.Org;
-import pl.koder95.incydentariusz.web.view.Views.Tab;
 
 /**
  * Organizacje (podmioty), ich grupy incydentów, projekty i zespoły. Informatorzy i kreator ich
@@ -55,37 +61,40 @@ class OrganizationController {
   private final MembershipService memberships;
   private final IncidentService incidents;
   private final IncidentStatistics statistics;
-  private final SlugPolicy slugPolicy;
+  private final OrganizationHeader headers;
   private final AccessPolicy access;
   private final CurrentAccount account;
   private final ViewMapper views;
-  private final MockData data;
+  private final InformantService informants;
   private final SubscriptionService subscriptions;
 
   private final AffectedService affected;
+  private final AttachmentService attachments;
 
   OrganizationController(
       OrganizationService organizations,
       MembershipService memberships,
       IncidentService incidents,
       IncidentStatistics statistics,
-      SlugPolicy slugPolicy,
+      OrganizationHeader headers,
       AccessPolicy access,
       CurrentAccount account,
       ViewMapper views,
-      MockData data,
+      InformantService informants,
       SubscriptionService subscriptions,
-      AffectedService affected) {
+      AffectedService affected,
+      AttachmentService attachments) {
+    this.attachments = attachments;
     this.affected = affected;
     this.organizations = organizations;
     this.memberships = memberships;
     this.incidents = incidents;
     this.statistics = statistics;
-    this.slugPolicy = slugPolicy;
+    this.headers = headers;
     this.access = access;
     this.account = account;
     this.views = views;
-    this.data = data;
+    this.informants = informants;
     this.subscriptions = subscriptions;
   }
 
@@ -187,8 +196,16 @@ class OrganizationController {
         organizations.projects(org.slug()).stream()
             .map(p -> views.project(p, perProject))
             .toList());
-    model.addAttribute("informants", data.informantsOf(org.slug()));
-    model.addAttribute("hasInfGroup", hasInformantGroup(org.slug()));
+    // Informatorów widzi tylko administracja centrali (R-ROLE-6).
+    model.addAttribute(
+        "registry", access.canManageInformants(account.get()) && informants.isAvailable());
+    model.addAttribute(
+        "informants",
+        access.canManageInformants(account.get())
+            ? informants.operatedBy(organization).stream()
+                .map(i -> new InformantLink(i.getCode(), Chip.of(i.getStatus())))
+                .toList()
+            : List.of());
     return "orgs/detail";
   }
 
@@ -201,6 +218,11 @@ class OrganizationController {
     model.addAttribute(
         "groups",
         organizations.groups(org.slug()).stream().map(g -> views.group(g, perGroup)).toList());
+    model.addAttribute(
+        "canCreateInfGroup",
+        access.canManageInformants(account.get())
+            && organizations.groups(org.slug()).stream()
+                .noneMatch(g -> IncidentGroup.INFORMANT_GROUP_SLUG.equals(g.getSlug())));
     return "orgs/groups";
   }
 
@@ -337,6 +359,71 @@ class OrganizationController {
     return "redirect:/orgs/" + organization.getSlug() + "/affected";
   }
 
+  /** Panel załączników zespołu (R-INC-11), także zawężony do jednego incydentu. */
+  @GetMapping("/orgs/{slug}/attachments")
+  String attachments(
+      @PathVariable String slug,
+      @RequestParam(defaultValue = "") String q,
+      @RequestParam(defaultValue = "") String incident,
+      @RequestParam(defaultValue = "0") int page,
+      Model model) {
+    Organization organization = organizations.get(slug);
+    AppUser user = account.get();
+    AccessPolicy.require(access.canSeeAttachments(user, organization));
+    Incident selected = incident.isBlank() ? null : ownIncident(organization, incident);
+    String filter = selected == null ? "" : selected.getPublicId();
+    Org org = header(organization, model, "attachments");
+    String url = "/orgs/" + org.slug() + "/attachments";
+    Page<Attachment> found =
+        attachments.list(
+            organization,
+            selected,
+            q,
+            PageRequest.of(Pagers.number(page), IncidentController.PAGE_SIZE));
+    model.addAttribute("pageTitle", "Załączniki · " + org.name());
+    model.addAttribute("url", url);
+    model.addAttribute("q", q.strip());
+    model.addAttribute("filter", filter);
+    model.addAttribute(
+        "attachments", found.getContent().stream().map(a -> attachment(a, url, user)).toList());
+    model.addAttribute("pager", Pagers.of(found, url, Map.of("q", q.strip(), "incident", filter)));
+    model.addAttribute("selectedIncident", Map.of("publicId", filter));
+    model.addAttribute("canAttach", selected != null && access.canAttach(user, selected));
+    model.addAttribute("attachmentFormats", AttachmentFormat.extensions(","));
+    model.addAttribute("attachmentMaxBytes", String.valueOf(AttachmentService.MAX_SIZE));
+    return "orgs/attachments";
+  }
+
+  /** Incydent organizacji; cudzy wygląda jak nieistniejący. */
+  private Incident ownIncident(Organization organization, String publicId) {
+    return IncidentId.tryParse(publicId)
+        .map(incidents::get)
+        .filter(i -> i.getOwnerOrganization().getId().equals(organization.getId()))
+        .orElseThrow(() -> new NotFoundException(publicId));
+  }
+
+  private Views.AttachmentRow attachment(Attachment attachment, String url, AppUser user) {
+    return new Views.AttachmentRow(
+        url + "/" + attachment.getId(),
+        attachment.getFileName(),
+        attachment.getFormat().name(),
+        size(attachment.getSize()),
+        attachment.getSha256(),
+        attachment.getAuthor() == null ? null : attachment.getAuthor().getDisplayName(),
+        views.display(attachment.getCreatedAt()),
+        attachment.getIncident().getPublicId(),
+        access.canAttach(user, attachment.getIncident()));
+  }
+
+  private static String size(long bytes) {
+    if (bytes < 1024) {
+      return bytes + " B";
+    }
+    return bytes < 1024 * 1024
+        ? Math.round(bytes / 1024.0) + " kB"
+        : String.format(Locale.forLanguageTag("pl"), "%.1f MB", bytes / 1024.0 / 1024.0);
+  }
+
   @GetMapping("/orgs/{slug}/members")
   String members(@PathVariable String slug, Model model) {
     Organization organization = organizations.get(slug);
@@ -432,6 +519,8 @@ class OrganizationController {
     model.addAttribute("project", view);
     model.addAttribute("canManage", access.canManage(account.get(), organization));
     model.addAttribute(
+        "canManageDependencies", access.canManageDependencies(account.get(), organization));
+    model.addAttribute(
         "follow", SubscriptionController.project(subscriptions, account.get(), project));
     model.addAttribute(
         "incidents", search(IncidentQuery.builder().organization(org.slug()).project(view.slug())));
@@ -442,25 +531,6 @@ class OrganizationController {
             new Crumb(org.name(), "/orgs/" + org.slug()),
             new Crumb(view.name(), null)));
     return "orgs/project";
-  }
-
-  @GetMapping("/orgs/{slug}/informants/new")
-  String newInformant(@PathVariable String slug, Model model) {
-    Organization organization = organizations.get(slug);
-    Org org = org(organization, statistics.perOrganization());
-    model.addAttribute("pageTitle", "Rejestracja informatora · " + org.name());
-    model.addAttribute("org", org);
-    model.addAttribute("hasInfGroup", hasInformantGroup(org.slug()));
-    model.addAttribute("isKdr", "kdr".equals(org.slug()));
-    model.addAttribute("nextNumber", "INF-0194");
-    model.addAttribute("tokenPreview", "inf_7Hq2…(pokazywany raz po rejestracji)");
-    model.addAttribute(
-        "breadcrumbs",
-        List.of(
-            new Crumb("Organizacje", "/orgs"),
-            new Crumb(org.name(), "/orgs/" + org.slug()),
-            new Crumb("Nowy informator", null)));
-    return "orgs/informant-new";
   }
 
   private Organization manageable(String slug) {
@@ -504,55 +574,11 @@ class OrganizationController {
   }
 
   private Org header(Organization organization, Model model, String activeTab) {
-    Org org = org(organization, statistics.perOrganization());
-    AppUser user = account.get();
-    String base = "/orgs/" + org.slug();
-    model.addAttribute("org", org);
-    model.addAttribute("canManage", access.canManage(user, organization));
-    model.addAttribute(
-        "follow", SubscriptionController.organization(subscriptions, user, organization));
-    List<Tab> tabs =
-        new ArrayList<>(
-            List.of(
-                new Tab("Przegląd", base, "overview".equals(activeTab), null),
-                new Tab(
-                    "Grupy incydentów",
-                    base + "/groups",
-                    "groups".equals(activeTab),
-                    organizations.groups(org.slug()).size())));
-    if (access.isMember(user, organization)) {
-      tabs.add(
-          new Tab(
-              "Zespół",
-              base + "/members",
-              "members".equals(activeTab),
-              memberships.members(org.slug()).size()));
-    }
-    if (access.canDecideAffected(user, organization)) {
-      tabs.add(
-          new Tab(
-              "Wskazania",
-              base + "/affected",
-              "affected".equals(activeTab),
-              Math.toIntExact(affected.pending(organization))));
-    }
-    model.addAttribute("tabs", tabs);
-    model.addAttribute(
-        "breadcrumbs", List.of(new Crumb("Organizacje", "/orgs"), new Crumb(org.name(), null)));
-    return org;
+    return headers.show(organization, model, activeTab);
   }
 
   private Org org(Organization organization, Map<Long, Long> counts) {
-    return views.org(
-        organization,
-        counts,
-        organizations.projects(organization.getSlug()).size(),
-        slugPolicy.isReserved(organization.getSlug()));
-  }
-
-  private boolean hasInformantGroup(String orgSlug) {
-    return organizations.groups(orgSlug).stream()
-        .anyMatch(g -> IncidentGroup.INFORMANT_GROUP_SLUG.equals(g.getSlug()));
+    return headers.org(organization, counts);
   }
 
   private List<Views.Incident> search(IncidentQuery.Builder query) {
@@ -598,4 +624,7 @@ class OrganizationController {
       boolean editable,
       boolean self,
       List<Option> roles) {}
+
+  /** Odnośnik do informatora prowadzonego przez organizację. */
+  public record InformantLink(String code, Chip status) {}
 }

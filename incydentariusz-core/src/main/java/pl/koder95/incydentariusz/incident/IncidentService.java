@@ -30,6 +30,7 @@ import org.springframework.validation.annotation.Validated;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.Slugs;
+import pl.koder95.incydentariusz.federation.AssignedOrganizations;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
@@ -61,6 +62,7 @@ public class IncidentService {
   private final ApplicationEventPublisher events;
   private final EntityManager entityManager;
   private final RevisionService revisions;
+  private final AssignedOrganizations assigned;
 
   IncidentService(
       IncidentRepository incidents,
@@ -71,7 +73,9 @@ public class IncidentService {
       Clock clock,
       ApplicationEventPublisher events,
       EntityManager entityManager,
-      RevisionService revisions) {
+      RevisionService revisions,
+      AssignedOrganizations assigned) {
+    this.assigned = assigned;
     this.revisions = revisions;
     this.entityManager = entityManager;
     this.incidents = incidents;
@@ -117,6 +121,7 @@ public class IncidentService {
           "Grupa %s jest zarchiwizowana i nie przyjmuje nowych incydentów."
               .formatted(group.getCode()));
     }
+    assigned.requireLocal(group.getOrganization());
     Instant now = clock.instant();
     IncidentId id = idGenerator.next(group, Year.now(clock).getValue());
     Incident incident = new Incident(id, group, author, now);
@@ -211,6 +216,7 @@ public class IncidentService {
     if (incident.getStatus() != IncidentStatus.DRAFT) {
       throw new RuleViolationException("Usunąć można tylko szkic incydentu.");
     }
+    events.publishEvent(new DraftDeleted(incident.getId()));
     incidents.delete(incident);
   }
 

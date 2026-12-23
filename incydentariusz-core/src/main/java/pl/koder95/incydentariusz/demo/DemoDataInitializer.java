@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -17,6 +18,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.dependency.DependencyDetails;
+import pl.koder95.incydentariusz.dependency.DependencyEcosystem;
+import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
@@ -29,7 +33,12 @@ import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.MemberRole;
 import pl.koder95.incydentariusz.organization.MembershipService;
+import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.organization.OrganizationService;
+import pl.koder95.incydentariusz.project.Project;
+import pl.koder95.incydentariusz.task.TaskAction;
+import pl.koder95.incydentariusz.task.TaskDetails;
+import pl.koder95.incydentariusz.task.TaskService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
@@ -65,6 +74,8 @@ class DemoDataInitializer implements ApplicationRunner {
   private final Clock clock;
   private final RemediationService remediation;
   private final DiagnosisService diagnosis;
+  private final DependencyService dependencies;
+  private final TaskService tasks;
   private final IncidentVulnerabilityRepository vulnerabilityLinks;
 
   DemoDataInitializer(
@@ -79,7 +90,11 @@ class DemoDataInitializer implements ApplicationRunner {
       Clock clock,
       RemediationService remediation,
       IncidentVulnerabilityRepository vulnerabilityLinks,
-      DiagnosisService diagnosis) {
+      DiagnosisService diagnosis,
+      DependencyService dependencies,
+      TaskService tasks) {
+    this.tasks = tasks;
+    this.dependencies = dependencies;
     this.diagnosis = diagnosis;
     this.remediation = remediation;
     this.vulnerabilityLinks = vulnerabilityLinks;
@@ -99,6 +114,10 @@ class DemoDataInitializer implements ApplicationRunner {
   public void run(ApplicationArguments args) {
     boolean withoutDiagnosis =
         jdbc.sql("select count(*) from timeline_entry").query(Long.class).single() == 0;
+    boolean withoutDependencies =
+        jdbc.sql("select count(*) from project_dependency").query(Long.class).single() == 0;
+    boolean withoutTasks =
+        jdbc.sql("select count(*) from team_task").query(Long.class).single() == 0;
     boolean withoutLinks = vulnerabilityLinks.count() == 0;
     if (incidents.count() == 0) {
       AppUser owner = users.findByServiceOwnerTrue().orElse(null);
@@ -117,6 +136,64 @@ class DemoDataInitializer implements ApplicationRunner {
     if (withoutDiagnosis && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
       diagnosis(id("ACME", "WEB", 42));
     }
+    if (withoutDependencies
+        && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+      dependencies();
+    }
+    if (withoutTasks && incidents.findByPublicId(id("ACME", "WEB", 42).format()).isPresent()) {
+      tasks();
+    }
+  }
+
+  /** Zadania zespołu ACME; kroki zmieniające status pokazują akcje. */
+  private void tasks() {
+    Set<Long> analyst =
+        users.findByEmail("analityk@incydentariusz.local").stream()
+            .map(AppUser::getId)
+            .collect(Collectors.toSet());
+    Organization acme = organizations.get("acme");
+    tasks.create(
+        acme,
+        new TaskDetails(
+            "Analiza",
+            MemberRole.ANALYST,
+            null,
+            List.of(
+                new TaskDetails.Step(null, "Zabezpiecz logi i dowody", null),
+                new TaskDetails.Step(
+                    null, "Wskaż słabość CWE i zacznij analizę", TaskAction.INVESTIGATE),
+                new TaskDetails.Step(null, "Potwierdź ograniczenie skutków", TaskAction.MITIGATE)),
+            analyst));
+    tasks.create(
+        acme,
+        new TaskDetails(
+            "Zamknięcie incydentu",
+            MemberRole.ANALYST,
+            TaskAction.RESOLVE,
+            List.of(
+                new TaskDetails.Step(null, "Opublikuj raport naprawczy", TaskAction.PUBLISH_REPORT),
+                new TaskDetails.Step(null, "Powiadom zespół o wnioskach", null)),
+            analyst));
+  }
+
+  /** Zależności sklepu ACME; jedna ma to samo CVE co incydent. */
+  private void dependencies() {
+    Project shop = organizations.getProject("acme", "shop");
+    long log4j =
+        dependencies
+            .add(
+                shop,
+                new DependencyDetails(
+                    DependencyEcosystem.MAVEN,
+                    "org.apache.logging.log4j:log4j-core",
+                    "2.14.1",
+                    "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"))
+            .getId();
+    dependencies.link(shop, log4j, "CVE-2021-44228", RemediationStatus.CONFIRMED, null, null);
+    dependencies.add(
+        shop, new DependencyDetails(DependencyEcosystem.NPM, "lodash", "4.17.21", null));
+    dependencies.add(
+        shop, new DependencyDetails(DependencyEcosystem.CONTAINER, "postgres", "17-alpine", null));
   }
 
   /** Oś czasu, IoC i źródła incydentu ACME; adresy z puli zarezerwowanej dla dokumentacji. */
@@ -207,9 +284,9 @@ class DemoDataInitializer implements ApplicationRunner {
     organizations.createGroup("acme", "infra", "Infrastruktura", "Serwery, sieć, VPN.");
     organizations.createGroup("acme", "old", "Archiwum 2024", "Grupa zarchiwizowana.");
     organizations.archiveGroup("acme", "old");
-    organizations.createGroup("kdr", "inf", "Informatorzy", "Incydenty instancji informatorów.");
+    organizations.createInformantGroup("kdr");
     organizations.createGroup("kdr", "sec", "Bezpieczeństwo", "Incydenty własne KDR.");
-    organizations.createGroup("fbr", "inf", "Informatorzy", "Incydenty instancji INF-0193.");
+    organizations.createInformantGroup("fbr");
     organizations.createGroup("or1", "ops", "Operacje", "Systemy wewnętrzne.");
     organizations.createGroup("medx", "his", "System szpitalny", "Rejestracja i dokumentacja.");
 

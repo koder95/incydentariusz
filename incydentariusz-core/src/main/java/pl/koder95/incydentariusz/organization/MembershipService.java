@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
@@ -25,12 +26,15 @@ public class MembershipService {
   private final OrganizationService organizations;
   private final AppUserRepository users;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   MembershipService(
       MembershipRepository memberships,
       OrganizationService organizations,
       AppUserRepository users,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher events) {
+    this.events = events;
     this.memberships = memberships;
     this.organizations = organizations;
     this.users = users;
@@ -75,6 +79,7 @@ public class MembershipService {
     Membership membership = find(organizationSlug, userId);
     requireAnotherManager(membership);
     memberships.delete(membership);
+    publish(membership, null);
   }
 
   /** Członkowie organizacji z kontami, alfabetycznie. */
@@ -110,7 +115,14 @@ public class MembershipService {
       requireAnotherManager(membership);
     }
     membership.changeRole(role);
+    publish(membership, role);
     return membership;
+  }
+
+  private void publish(Membership membership, MemberRole role) {
+    events.publishEvent(
+        new MembershipChanged(
+            membership.getOrganization().getId(), membership.getUser().getId(), role));
   }
 
   private void requireAnotherManager(Membership membership) {

@@ -1,6 +1,7 @@
 package pl.koder95.incydentariusz.web.security;
 
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.HEAD;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
@@ -11,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -29,8 +31,10 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.util.unit.DataSize;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 
@@ -50,7 +54,8 @@ public class WebSecurityConfiguration {
       AbuseProtection protection,
       Passkeys passkeys,
       AppUserRepository users,
-      IncydentariuszProperties properties)
+      IncydentariuszProperties properties,
+      @Value("${spring.servlet.multipart.max-request-size:12MB}") DataSize uploadLimit)
       throws Exception {
     URI site = URI.create(properties.baseUrl());
     http.authorizeHttpRequests(auth ->
@@ -61,6 +66,12 @@ public class WebSecurityConfiguration {
                 // Informatorzy (lista, szczegóły, rejestracja) są tylko dla administracji.
                 .requestMatchers("/admin/**", "/informants/**", "/orgs/*/informants/**")
                 .hasRole("ADMIN")
+                // Zależności projektów są zastrzeżone (R-DEP-3); ta reguła musi stać przed
+                // publicznym /projects/**.
+                // Tak samo załączniki (R-INC-11) i zadania (R-TASK-4) przed publicznym /orgs/**.
+                .requestMatchers(
+                    "/projects/*/*/dependencies/**", "/orgs/*/attachments/**", "/orgs/*/tasks/**")
+                .authenticated()
                 .requestMatchers("/account/**", "/incidents/new", "/incidents/*/edit")
                 .authenticated()
                 .requestMatchers(
@@ -77,6 +88,11 @@ public class WebSecurityConfiguration {
                     "/register/confirm",
                     "/unsubscribe")
                 .permitAll()
+                // Publiczne API i kanał Atom są tylko do odczytu i nie zależą od konta (R-UI-6).
+                .requestMatchers(GET, "/api/v1/**", "/feeds/**")
+                .permitAll()
+                .requestMatchers(HEAD, "/api/v1/**", "/feeds/**")
+                .permitAll()
                 .requestMatchers(POST, "/register", "/unsubscribe")
                 .permitAll()
                 // Krok klucza dostępu: wystarczy hasło, bo tu dodaje się drugi składnik.
@@ -91,6 +107,7 @@ public class WebSecurityConfiguration {
         .csrf(csrf ->
             csrf.ignoringRequestMatchers(
                 PathPatternRequestMatcher.withDefaults().matcher(POST, "/unsubscribe")))
+        .addFilterBefore(new UploadLimitFilter(uploadLimit), CsrfFilter.class)
         .addFilterBefore(
             new LoginThrottleFilter(protection), UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(new DisabledAccountFilter(users), AnonymousAuthenticationFilter.class)

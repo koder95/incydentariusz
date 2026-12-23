@@ -13,6 +13,7 @@ import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.organization.MemberRole;
 import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.Organization;
+import pl.koder95.incydentariusz.task.TeamTask;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.Role;
 
@@ -48,6 +49,11 @@ public class AccessPolicy {
   /** Zakładanie organizacji: każde włączone konto z potwierdzonym adresem (R-ORG-5). */
   public boolean canCreateOrganization(AppUser user) {
     return isAdmin(user) || user != null && user.isEnabled() && user.isEmailVerified();
+  }
+
+  /** Rejestr informatorów, ich tokeny i przypisane organizacje (R-ROLE-6). */
+  public boolean canManageInformants(AppUser user) {
+    return isAdmin(user);
   }
 
   /** Znacznik weryfikacji organizacji nadaje i zdejmuje tylko administrator. */
@@ -121,6 +127,38 @@ public class AccessPolicy {
         || isOwnDraft(user, incident);
   }
 
+  /**
+   * Załączniki incydentów organizacji: przeglądanie, pobieranie i sama wiedza, że istnieją. Tylko
+   * zespół (R-INC-11).
+   */
+  public boolean canSeeAttachments(AppUser user, Organization organization) {
+    return isMember(user, organization);
+  }
+
+  /** Dodawanie i usuwanie załączników: kto może edytować incydent. */
+  public boolean canAttach(AppUser user, Incident incident) {
+    return canEdit(user, incident);
+  }
+
+  /** Zadania, przypisania i checklisty incydentów organizacji: tylko zespół (R-TASK-4). */
+  public boolean canSeeTasks(AppUser user, Organization organization) {
+    return isMember(user, organization);
+  }
+
+  /** Tworzenie, zmiana i archiwizacja zadań oraz przypisywanie osób: zarządca. */
+  public boolean canManageTasks(AppUser user, Organization organization) {
+    return canManage(user, organization);
+  }
+
+  /**
+   * Odhaczanie kroków zadania: przypisana osoba, która nadal ma wymaganą rolę, albo administrator.
+   * Samo przypisanie nie daje prawa do akcji; te sprawdza się osobno.
+   */
+  public boolean canCheckTask(AppUser user, TeamTask task) {
+    return isAdmin(user)
+        || has(user, task.getOrganization(), task.getRequiredRole()) && task.isAssigned(user);
+  }
+
   /** Publikacja i zmiany statusu: analityk organizacji. */
   public boolean canChangeStatus(AppUser user, Incident incident) {
     return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
@@ -132,6 +170,14 @@ public class AccessPolicy {
    */
   public boolean canManageVulnerabilities(AppUser user, Incident incident) {
     return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
+  }
+
+  /**
+   * Zależności projektów organizacji oraz ich CVE/CWE, także sam wgląd: analityk organizacji
+   * (R-DEP-3).
+   */
+  public boolean canManageDependencies(AppUser user, Organization organization) {
+    return has(user, organization, MemberRole.ANALYST);
   }
 
   /** Usunięcie szkicu: analityk organizacji albo autor szkicu. */

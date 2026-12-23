@@ -1,0 +1,48 @@
+{{! Zadania zespołu (R-TASK-1). }}
+{{> layout/header}}
+{{> partials/org-head}}
+<div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div><h2>Zadania</h2><p class="mt-1 max-w-3xl text-sm muted">Checklista każdego zadania pojawia się przy każdym niezakończonym incydencie organizacji. Zadania widzi tylko zespół i administrator.</p></div>
+  {{#canManageTasks}}<a href="/orgs/{{org.slug}}/tasks/new" class="btn-primary shrink-0">Nowe zadanie</a>{{/canManageTasks}}
+</div>
+<ul class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+  {{#tasks}}
+  <li class="card flex flex-col gap-3 p-4">
+    <div>
+      <div class="flex flex-wrap items-center gap-2"><h3 class="font-medium break-words">{{name}}</h3><span class="chip-default">od roli: {{role}}</span></div>
+      <p class="mt-1 text-sm muted">{{#assignees}}Przypisane osoby: {{assignees}}{{/assignees}}{{^assignees}}Nikt nie jest przypisany, więc kroki odhaczy tylko administrator.{{/assignees}}</p>
+      {{#effect}}<p class="mt-1 text-sm muted">Ukończenie wszystkich kroków {{effect}}.</p>{{/effect}}
+    </div>
+    <ol class="grid list-decimal gap-1 pl-5 text-sm">
+      {{#steps}}<li class="break-words">{{text}}{{#effect}}<span class="block text-xs muted">Odhaczenie {{effect}}.</span>{{/effect}}</li>{{/steps}}
+    </ol>
+    {{#canManageTasks}}
+    <div class="mt-auto flex flex-wrap gap-2">
+      <a href="{{url}}" class="btn-flat btn-sm">Edytuj<span class="sr-only"> zadanie {{name}}</span></a>
+      <form method="post" action="{{url}}/archive">
+        {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+        <button type="submit" name="archived" value="true" class="btn-light btn-sm">Archiwizuj<span class="sr-only"> zadanie {{name}}</span></button>
+      </form>
+    </div>
+    {{/canManageTasks}}
+  </li>
+  {{/tasks}}
+</ul>
+{{^tasks.size}}<div class="card py-10 text-center text-sm muted">Organizacja nie ma jeszcze zadań.</div>{{/tasks.size}}
+{{#archivedTasks.size}}
+<details class="mt-6">
+  <summary class="cursor-pointer font-medium">Zarchiwizowane</summary>
+  <ul class="mt-3 grid gap-2">
+    {{#archivedTasks}}
+    <li class="card flex items-center justify-between gap-3 p-4">
+      <span class="min-w-0 break-words">{{name}}</span>
+      <form method="post" action="{{url}}/archive" class="shrink-0">
+        {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+        <button type="submit" name="archived" value="false" class="btn-light btn-sm">Przywróć<span class="sr-only"> zadanie {{name}}</span></button>
+      </form>
+    </li>
+    {{/archivedTasks}}
+  </ul>
+</details>
+{{/archivedTasks.size}}
+{{> layout/footer}}

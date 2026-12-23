@@ -1,0 +1,4 @@
+# Nadpisuje application.yml aplikacji tylko w testach.
+incydentariusz:
+  attachments:
+    dir: target/attachments

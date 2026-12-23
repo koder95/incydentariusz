@@ -8,6 +8,14 @@
       <div class="prose-md">{{{description}}}</div>
     </section>
 
+    {{#checklists.size}}
+    <section id="checklists" class="card" aria-labelledby="checklists-h">
+      <h2 id="checklists-h" class="mb-1">Zadania</h2>
+      <p class="mb-3 text-sm muted">Wspólna checklista przypisanych osób. Widzi ją tylko zespół i administrator.</p>
+      <div class="grid gap-3">{{> partials/checklists}}</div>
+    </section>
+    {{/checklists.size}}
+
     {{^detailsWithheld}}
     <section class="card" aria-labelledby="diag-h">
       <h2 id="diag-h" class="mb-4">Diagnoza</h2>

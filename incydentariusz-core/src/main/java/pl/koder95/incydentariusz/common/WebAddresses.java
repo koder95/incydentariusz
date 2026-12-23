@@ -15,6 +15,27 @@ public final class WebAddresses {
   private WebAddresses() {}
 
   /**
+   * Sprawdza adres instancji informatora. Składa się z niego dalsze adresy, więc nie może mieć
+   * danych logowania, zapytania ani fragmentu.
+   *
+   * @return adres bez ukośnika na końcu
+   * @throws RuleViolationException gdy to nie jest taki adres HTTPS
+   */
+  public static String instance(String raw) {
+    String address = optional(raw);
+    URI uri = address == null ? null : URI.create(address);
+    if (uri == null
+        || !"https".equalsIgnoreCase(uri.getScheme())
+        || uri.getRawUserInfo() != null
+        || uri.getRawQuery() != null
+        || uri.getRawFragment() != null) {
+      throw new RuleViolationException(
+          "Podaj adres instancji zaczynający się od https://, bez parametrów i danych logowania.");
+    }
+    return address.replaceAll("/+$", "");
+  }
+
+  /**
    * Sprawdza opcjonalny adres.
    *
    * @param raw adres wpisany przez użytkownika

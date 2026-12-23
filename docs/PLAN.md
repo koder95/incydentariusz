@@ -42,6 +42,8 @@ Podjęte:
 | D11 | Informator nie zapisuje cudzych incydentów w swojej bazie, tylko na bieżąco pyta API centrali. | R-FED-6 | 8.4 |
 | D12 | O żądaniach utworzenia incydentu informator dowiaduje się z nagłówka odpowiedzi podczas synchronizacji i sam je pobiera. Centrala nigdy nie łączy się z informatorem. | R-FED-4, R-FED-8 | 8.3, 8.5 |
 | D15 | O powiązaniach incydentu z obcą organizacją rozstrzyga centrala: potwierdza, ukrywa albo zrywa. Potwierdzonego organizacja nie odrzuci, ale może wnioskować o ukrycie. | R-INC-12, R-FED-10 | 7.4, 8.3 |
+| D16 | Klucz roboczy centrali unieważnia się przez wydanie nowego: informator odrzuca upoważnienie starsze od ostatnio widzianego. Przyjęte dla prostoty zamiast osobnej listy unieważnień. | R-FED-5 | 8.1, 8.3 |
+| D17 | Do informatora można przypisać tylko organizację bez incydentów w centrali, żeby numery się nie powtórzyły. Przyjęte dla bezpieczeństwa numeracji. | R-FED-11 | 8.2 |
 
 Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 
@@ -49,7 +51,7 @@ Otwarte. Jeśli nie będzie innej decyzji, prace idą według rekomendacji:
 |---|---|---|---|
 | D10 | Co powstaje u informatora po zgłoszeniu z centrali? | Szkic. Publikuje go zespół u informatora, a do centrali wraca zwykłą synchronizacją. Centrala trzyma treść żądania tylko do jego przyjęcia; potem zostaje numer i stan, a edycja odbywa się u informatora. | 8.5 |
 
-Poza decyzjami potrzebny jest **klucz główny Ed25519**: właściciel generuje go offline narzędziem z PR 8.1 i przekazuje do repozytorium tylko część publiczną. Bez niego centrala nie ruszy produkcyjnie, ale prace i testy mogą iść na kluczach testowych.
+**Klucz główny Ed25519** jest już wygenerowany przez właściciela, a jego część publiczna wbudowana w aplikację. Testy używają osobnych kluczy testowych.
 
 ## 3. Kamień milowy 7
 
@@ -81,18 +83,18 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Szablon pokazuje dziś „Powiązane incydenty” i „Historię zmian” także przy ukrytych szczegółach. Obie sekcje muszą znikać, a wspólne IoC liczą się tylko z incydentów o szczegółach widocznych dla oglądającego.
 - **Gotowe, gdy** szukanie po IoC nie zwraca osobie z zewnątrz incydentu o ukrytych szczegółach.
 
-### 7.5 Zależności projektów, R-DEP-1–3 (L)
+### 7.5 Zależności projektów, R-DEP-1–3 (L) ✅
 - Tabele `project_dependency` i `dependency_vulnerability`, reguła `canManageDependencies` w `AccessPolicy`.
 - Strona `/projects/{org}/{slug}/dependencies`. W konfiguracji bezpieczeństwa jej reguła musi stać **przed** publicznym `/projects/**`.
 - Podpowiedź zależności przy podpinaniu CVE do incydentu; odświeżanie CVE z NVD obejmuje też wpisy zależności.
 - **Gotowe, gdy** przechodzi druga część scenariusza 6: gość, czytelnik, zgłaszający i członek innej organizacji nie znajdą zależności w żadnym kanale z R-DEP-3.
 
-### 7.6 Atom i API, R-UI-6 (M)
+### 7.6 Atom i API, R-UI-6 (M) ✅
 - `/api/v1/incidents` (lista, szczegóły) i `/feeds/incidents.atom`, tylko `GET`. Dziś każdy nieznany adres wymaga logowania, więc potrzebne są osobne reguły.
 - Osobne typy odpowiedzi budowane z danych po usunięciu ukrytej treści.
 - **Gotowe, gdy** szkic daje 404, a ukryte pola nie występują w JSON ani w Atomie.
 
-### 7.7 Załączniki, R-INC-11 (L)
+### 7.7 Załączniki, R-INC-11 (L) ✅
 - Katalog na wolumenie ze zmiennej `INCYDENTARIUSZ_ATTACHMENTS_DIR`, wolumen w `compose.yaml` i prawa zapisu dla użytkownika `app` w obrazie. Brak możliwości zapisu zatrzymuje start z czytelnym komunikatem.
 - Nazwa na dysku jest losowa i nie pochodzi od użytkownika. Plik bez wpisu w bazie (przerwany zapis) usuwa zadanie cykliczne.
 - Panel załączników organizacji (`/orgs/{slug}/attachments`): lista z wyszukiwaniem, filtr po incydencie i pobieranie. Przycisk „Załączniki” na stronie incydentu otwiera panel z tym filtrem. Adres musi być chroniony **przed** publicznym `/orgs/**`.
@@ -100,7 +102,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Usunięcie szkicu usuwa też jego pliki.
 - **Gotowe, gdy** osoba spoza zespołu nie pobierze pliku ani nie dowie się o jego istnieniu, a załączniki przetrwają ponowne utworzenie kontenera.
 
-### 7.8 Zadania zespołu, R-TASK-1–5 (L)
+### 7.8 Zadania zespołu, R-TASK-1–5 (L) ✅
 - Tabele zadań, kroków, przypisań i odhaczeń (z treścią kroku, osobą i czasem). Reguły `canManageTasks` i `canCheckTask` w `AccessPolicy`.
 - Zakładka „Zadania” w panelu organizacji i sekcja checklist na stronie incydentu, obie poza publicznym `/orgs/**` i publicznym modelem incydentu.
 - Akcje wywołują istniejące `IncidentService.changeStatus` i `RemediationService.publish`, bez osobnej ścieżki zmiany statusu. Odhaczenie i akcja to jedna transakcja z blokadą incydentu, więc równoczesne kliknięcia nie wykonają akcji dwa razy.
@@ -112,22 +114,26 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 
 ## 4. Kamień milowy 8
 
-### 8.1 Tryby i klucze, R-FED-1, R-FED-5 (L)
+### 8.1 Tryby i klucze, R-FED-1, R-FED-5 (L) ✅
 - `incydentariusz.mode`, domyślnie `INFORMANT`: istniejące instalacje bez kluczy muszą dalej startować.
-- Podpisy Ed25519 z JDK, bez nowej biblioteki. Klucze robocze z terminem ważności i listą unieważnień.
+- Podpisy Ed25519 z JDK, bez nowej biblioteki. Klucze robocze z terminem ważności; nowsze upoważnienie unieważnia starsze (D16), więc nie ma osobnej listy.
 - Narzędzie offline do generowania klucza głównego i podpisywania kluczy roboczych.
 - Klucza publicznego nie da się podmienić konfiguracją; klucz testowy istnieje tylko w kodzie testów.
 - **Gotowe, gdy** centrala bez ważnego klucza nie startuje, a dane z kluczem obcym, unieważnionym albo przeterminowanym są odrzucane.
 
-### 8.2 Rejestr informatorów, R-FED-2, R-FED-3, R-ORG-4 (L)
+### 8.2 Rejestr informatorów, R-FED-2, R-FED-3, R-FED-11, R-ORG-4 (L) ✅
 - Kreator, przypisanie organizacji, zawieszanie, rotacja i unieważnianie tokenu.
 - Numery od `INF-0011` nadawane atomowo, pula `INF-0001`–`0010` tylko dla KDR.
 - Lokalne nadawanie numerów w centrali zablokowane dla organizacji przypisanych do informatora. Zgłaszanie ich incydentów w centrali dochodzi w 8.5.
 - Dane z bazy zastępują makiety informatorów.
+- **Gotowe, gdy** równoczesne rejestracje dostają różne numery bez luk, wycofany token nie działa, a incydentu przypisanej organizacji nie da się zgłosić w centrali.
 
 ### 8.3 Wysyłanie do centrali, R-FED-4, R-FED-7, R-FED-10 (L)
+- Token sprawdza `InformantService.authenticate`. Przyjęcie incydentu podnosi licznik numerów centrali, żeby po zdjęciu przypisania numery się nie powtórzyły.
+- Strona informatora pokazuje przekazane incydenty i czas ostatniej synchronizacji.
 - Decyzje centrali o powiązaniach wracają do informatora w odpowiedzi na synchronizację, a wnioski organizacji o ukrycie idą do centrali.
 - Osobny, bezstanowy łańcuch zabezpieczeń dla `/api/federation/v1` z tokenem `inf_…`.
+- Odpowiedzi podpisuje `CentralSigner`, a sprawdza `CentralTrust`. Informator zapamiętuje w bazie najnowsze upoważnienie, bo od tego zależy unieważnianie. Podpis obejmuje też losową wartość z żądania, żeby nie dało się podsunąć starej odpowiedzi.
 - Outbox i ponowienia na wzór `outbox_email`. Idempotencja po numerze rewizji z 7.4.
 - Wysyłany jest tylko opublikowany raport naprawczy, nie bieżący stan luk. Zależności, zadania i pliki załączników nie wychodzą z instancji.
 - Opcjonalna informacja, że incydent ma załączniki (R-FED-9): jedna wartość tak/nie, wysyłana ponownie po dodaniu pierwszego i usunięciu ostatniego. Adres panelu centrala składa sama z adresu instancji w rejestrze i identyfikatora incydentu, więc wysłane dane nie skierują nikogo na obcą stronę.

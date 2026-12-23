@@ -1,0 +1,11 @@
+{{! Wiersz kroku w formularzu zadania. Kontekst: id, text, actions. }}
+<li class="grid gap-2 rounded-xl border border-zinc-200 p-3 md:grid-cols-[1fr_18rem_auto] md:items-center dark:border-zinc-800" data-row>
+  <input type="hidden" name="stepId" value="{{id}}">
+  <input name="stepText" value="{{text}}" class="input" maxlength="500" aria-label="Treść kroku" placeholder="Co trzeba zrobić">
+  <select name="stepAction" class="select" aria-label="Akcja po odhaczeniu">{{#actions}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/actions}}</select>
+  <div class="flex gap-1" data-row-tools hidden>
+    <button type="button" class="btn-light btn-sm" data-row-move="up" aria-label="Przesuń krok wyżej">↑</button>
+    <button type="button" class="btn-light btn-sm" data-row-move="down" aria-label="Przesuń krok niżej">↓</button>
+    <button type="button" class="btn-light btn-sm text-danger" data-row-remove>Usuń<span class="sr-only"> krok</span></button>
+  </div>
+</li>

@@ -6,6 +6,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import pl.koder95.incydentariusz.access.AccessPolicy;
+import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatistics;
@@ -16,7 +18,6 @@ import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.vulnerability.CweEntry;
 import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.VulnerabilityCatalog;
-import pl.koder95.incydentariusz.web.mock.MockData;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
@@ -34,7 +35,8 @@ class HomeController {
   private final IncidentStatistics statistics;
   private final OrganizationService organizations;
   private final ViewMapper views;
-  private final MockData data;
+  private final InformantService informants;
+  private final AccessPolicy access;
   private final NotificationService notifications;
   private final CurrentAccount account;
   private final RemediationService remediation;
@@ -45,7 +47,8 @@ class HomeController {
       IncidentStatistics statistics,
       OrganizationService organizations,
       ViewMapper views,
-      MockData data,
+      InformantService informants,
+      AccessPolicy access,
       NotificationService notifications,
       CurrentAccount account,
       RemediationService remediation,
@@ -58,7 +61,8 @@ class HomeController {
     this.statistics = statistics;
     this.organizations = organizations;
     this.views = views;
-    this.data = data;
+    this.informants = informants;
+    this.access = access;
   }
 
   @GetMapping("/")
@@ -79,7 +83,9 @@ class HomeController {
     model.addAttribute(
         "totalIncidents", perSeverity.values().stream().mapToLong(Long::longValue).sum());
     model.addAttribute("totalOrgs", organizations.list().size());
-    model.addAttribute("totalInformants", data.informants().size());
+    model.addAttribute(
+        "totalInformants",
+        access.canManageInformants(account.get()) ? informants.list().size() : null);
     model.addAttribute(
         "topCwes",
         remediation.topPublishedCwes(4).stream()

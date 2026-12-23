@@ -5,9 +5,11 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.Year;
@@ -32,6 +34,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -42,6 +45,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
 import pl.koder95.incydentariusz.incident.IncidentId;
@@ -49,12 +53,16 @@ import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.notification.NotificationRepository;
+import pl.koder95.incydentariusz.organization.MemberRole;
+import pl.koder95.incydentariusz.organization.MembershipService;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.subscription.SubscriptionRepository;
 import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.subscription.SubscriptionTarget;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
+import pl.koder95.incydentariusz.vulnerability.RemediationService;
+import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
 /**
  * Renderuje strony na prawdziwej bazie z danymi demonstracyjnymi i sprawdza formularze. Kompilator
@@ -62,7 +70,6 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
  */
 @SpringBootTest(
     properties = {
-      "incydentariusz.mode=CENTRAL",
       "incydentariusz.demo-data=true",
       "incydentariusz.main-informant-email=informator@example.test",
       "incydentariusz.admin-password=haslo-testowe-1",
@@ -70,7 +77,7 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
       "incydentariusz.catalog.online=false"
     })
 @AutoConfigureMockMvc
-@Import(PagesIT.Postgres.class)
+@Import({PagesIT.Postgres.class, CentralTestConfiguration.class})
 @Testcontainers(disabledWithoutDocker = true)
 class PagesIT {
 
@@ -98,6 +105,9 @@ class PagesIT {
   @Autowired NotificationRepository notificationRepository;
   @Autowired SubscriptionService subscriptionService;
   @Autowired OrganizationService organizationService;
+  @Autowired MembershipService membershipService;
+  @Autowired RemediationService remediationService;
+  @Autowired InformantService informantService;
 
   static Stream<String> publicPages() {
     return Stream.of(
@@ -271,6 +281,67 @@ class PagesIT {
       })
   void protectedPagesRedirectAnonymousToLogin(String url) {
     assertThat(mvc.get().uri(url)).hasStatus3xxRedirection().redirectedUrl().endsWith("/login");
+  }
+
+  @Test
+  void apiListsPublishedIncidentsAndRejectsUnknownFilters() {
+    assertThat(mvc.get().uri("/api/v1/incidents?org=acme&project=shop&size=1"))
+        .hasStatusOk()
+        .hasContentTypeCompatibleWith("application/json")
+        .bodyJson()
+        .hasPathSatisfying("$.size", v -> v.assertThat().isEqualTo(1))
+        .hasPathSatisfying("$.items.length()", v -> v.assertThat().isEqualTo(1))
+        .hasPathSatisfying("$.items[0].organization.slug", v -> v.assertThat().isEqualTo("acme"));
+    assertThat(mvc.get().uri("/api/v1/incidents?size=100"))
+        .bodyText()
+        .contains(LOG4SHELL, PHISHING)
+        .doesNotContain(DRAFT, "INF-0193\"", "@incydentariusz.local");
+    for (String filter :
+        List.of("status=DRAFT", "severity=bzdura", "from=jutro", "project=shop", "page=x")) {
+      assertThat(mvc.get().uri("/api/v1/incidents?" + filter))
+          .as(filter)
+          .hasStatus(400)
+          .hasContentTypeCompatibleWith("application/problem+json");
+    }
+    assertThat(mvc.get().uri("/feeds/incidents.atom?status=DRAFT")).hasStatus(400);
+    for (String id : List.of(DRAFT, "INC-XXX-YYY-2026-0001", "nie-id")) {
+      assertThat(mvc.get().uri("/api/v1/incidents/" + id)).as(id).hasStatus(404);
+    }
+    assertThat(mvc.get().uri("/api/v1/nic")).hasStatus(404);
+    assertThat(mvc.head().uri("/feeds/incidents.atom")).hasStatusOk();
+  }
+
+  @Test
+  void apiShowsPublishedDetailsOnly() {
+    assertThat(mvc.get().uri("/api/v1/incidents/" + LOG4SHELL))
+        .hasStatusOk()
+        .bodyJson()
+        .hasPathSatisfying("$.incident.id", v -> v.assertThat().isEqualTo(LOG4SHELL))
+        .hasPathSatisfying(
+            "$.incident.detectedAt", v -> v.assertThat().asString().matches("\\d{4}-.*Z"))
+        .hasPathSatisfying(
+            "$.remediationReport.vulnerabilities[0].id",
+            v -> v.assertThat().isEqualTo("CVE-2021-44228"));
+    // CVE podpięte przed publikacją raportu nie są publiczne (R-VULN-4).
+    assertThat(mvc.get().uri("/api/v1/incidents/" + XZ))
+        .hasStatusOk()
+        .bodyText()
+        .contains("\"remediationReport\":null")
+        .doesNotContain("CVE-2024-3094", "CWE-506");
+  }
+
+  @Test
+  void feedSupportsConditionalRequests() {
+    MvcTestResult feed = mvc.get().uri("/feeds/incidents.atom?org=acme").exchange();
+    assertThat(feed)
+        .hasStatusOk()
+        .hasContentTypeCompatibleWith("application/atom+xml")
+        .bodyText()
+        .contains(LOG4SHELL, "/feeds/incidents.atom?org=acme</id>")
+        .doesNotContain(DRAFT, PHISHING);
+    String etag = feed.getResponse().getHeader("ETag");
+    assertThat(mvc.get().uri("/feeds/incidents.atom?org=acme").header("If-None-Match", etag))
+        .hasStatus(304);
   }
 
   @Test
@@ -693,6 +764,301 @@ class PagesIT {
       assertThat(mvc.get().uri("/cve/CVE-2099-0042").with(outsider))
           .bodyText()
           .contains(location.substring("/incidents/".length()), "Wpis ręczny", "8.1");
+    }
+
+    /** API i Atom pokazują widok gościa także zespołowi, a ukrycia nie zdradzają (R-INC-8). */
+    @Test
+    void apiAndFeedNeverContainHiddenDetails() throws Exception {
+      RequestPostProcessor self = user(ANALYST);
+      Map<String, String> form =
+          new java.util.HashMap<>(
+              Map.of(
+                  "target", "acme/web",
+                  "title", "Incydent do API",
+                  "summary", "Jawnepodsumowanie76",
+                  "description", "Opis76 **ważny**<script>x</script>",
+                  "impact", "Wplyw76",
+                  "severity", "HIGH",
+                  "detectedAt", "2026-12-01T10:00"));
+      String location = post("/incidents", self, form).getResponse().getRedirectedUrl();
+      String api = "/api/v1" + location;
+      String id = location.substring("/incidents/".length());
+      // Szkic jest niewidoczny nawet dla autora.
+      assertThat(mvc.get().uri(api)).hasStatus(404);
+      post(location + "/status", self, Map.of("status", "PUBLISHED"));
+      post(location + "/iocs", self, Map.of("type", "DOMAIN", "value", "api76.example"));
+      post(
+          location + "/timeline",
+          self,
+          Map.of("type", "DETECTION", "at", "2026-12-01T10:00", "text", "Wpis76"));
+      post(
+          location + "/vulnerabilities",
+          self,
+          Map.of("reference", "CWE-79", "status", "CONFIRMED"));
+      assertThat(mvc.get().uri(api))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Opis76 <strong>", "Wplyw76", "api76.example", "Wpis76")
+          // Autorzy wpisów i nieopublikowane CWE nie są częścią API.
+          .doesNotContain("<script>", "Anna Analityk", "CWE-79");
+      assertThat(mvc.get().uri("/api/v1/incidents?ioc=api76.example")).bodyText().contains(id);
+
+      form.put("hideDetails", "true");
+      post(location, self, form);
+      for (String url :
+          List.of(
+              api,
+              "/api/v1/incidents?q=Jawnepodsumowanie76",
+              "/feeds/incidents.atom?q=Jawnepodsumowanie76")) {
+        assertThat(mvc.get().uri(url))
+            .as(url)
+            .hasStatusOk()
+            .bodyText()
+            .contains(id, "Jawnepodsumowanie76")
+            .doesNotContain("Opis76", "Wplyw76", "api76.example", "Wpis76", "idden");
+      }
+      for (String search : List.of("ioc=api76.example", "q=Opis76", "q=Wplyw76")) {
+        assertThat(mvc.get().uri("/api/v1/incidents?" + search))
+            .as(search)
+            .bodyText()
+            .doesNotContain(id);
+        assertThat(mvc.get().uri("/feeds/incidents.atom?" + search))
+            .as(search)
+            .bodyText()
+            .doesNotContain(id);
+      }
+    }
+
+    @Test
+    void attachmentsStayInsideTheTeam() throws Exception {
+      String incident = "/incidents/" + LOG4SHELL;
+      String panel = "/orgs/acme/attachments";
+      String filtered = panel + "?incident=" + LOG4SHELL;
+      String button = "href=\"" + filtered.replace("=", "&#x3D;") + "\"";
+      RequestPostProcessor analyst = user(ANALYST);
+      List<RequestPostProcessor> outsiders =
+          List.of(user("czytelnik@example.test"), user(REPORTER), user(MANAGER));
+      String before = apiBody(incident);
+
+      // Bez załączników zespół nie widzi przycisku, tylko możliwość dodania.
+      assertThat(mvc.get().uri(incident))
+          .bodyText()
+          .contains("Dodaj załącznik")
+          .doesNotContain(button);
+      String secret = "zrzut-pamięci.txt";
+      assertThat(upload(incident, analyst, "zly.exe", "MZ"))
+          .hasRedirectedUrl(incident)
+          .flash()
+          .containsKey("flashError");
+      assertThat(upload(incident, analyst, secret, "<script>alert(1)</script>"))
+          .hasRedirectedUrl(filtered);
+      assertThat(mvc.get().uri(incident)).bodyText().contains(button);
+      assertThat(mvc.get().uri("/orgs/acme")).bodyText().contains(panel);
+      String page = mvc.get().uri(filtered).exchange().getResponse().getContentAsString();
+      assertThat(page).contains(secret, "25 B", LOG4SHELL, "Dodaj załącznik");
+      assertThat(mvc.get().uri(panel + "?q=nic-takiego")).bodyText().contains("nic-takiego");
+      String file = page.replaceAll("(?s).*?href=\"(" + panel + "/\\d+)\".*", "$1");
+      assertThat(file).matches(panel + "/\\d+");
+
+      MvcTestResult download = mvc.get().uri(file).exchange();
+      assertThat(download).hasStatusOk().bodyText().isEqualTo("<script>alert(1)</script>");
+      assertThat(download.getResponse().getContentType()).startsWith("text/plain");
+      assertThat(download.getResponse().getHeader("Content-Disposition"))
+          .startsWith("attachment;")
+          .contains("zrzut-pami%C4%99ci.txt");
+      assertThat(download.getResponse().getHeaders("X-Content-Type-Options"))
+          .containsOnly("nosniff");
+      assertThat(download.getResponse().getHeader("Cache-Control")).contains("no-store");
+
+      // Cudzy i nieistniejący incydent wyglądają tak samo.
+      for (String id : List.of(PHISHING, "INC-ACME-WEB-" + YEAR + "-9999", "bzdura")) {
+        assertThat(mvc.get().uri(panel + "?incident=" + id)).hasStatus(404);
+      }
+      assertThat(mvc.get().uri(panel + "/999999")).hasStatus(404);
+
+      for (String url : List.of(panel, filtered, file)) {
+        assertThat(mvc.get().uri(url).with(anonymous()))
+            .hasStatus3xxRedirection()
+            .redirectedUrl()
+            .endsWith("/login");
+      }
+      for (RequestPostProcessor as : outsiders) {
+        // Istniejący i nieistniejący załącznik dają tę samą odpowiedź.
+        for (String url : List.of(panel, filtered, file, panel + "/999999")) {
+          assertThat(mvc.get().uri(url).with(as)).hasStatus(403);
+        }
+        assertThat(post(file + "/delete", as, Map.of())).hasStatus(403);
+        assertThat(upload(incident, as, "a.txt", "x")).hasStatus(403);
+        assertThat(upload("/incidents/" + DRAFT, as, "a.txt", "x")).hasStatus(404);
+      }
+      List<RequestPostProcessor> everyone = new ArrayList<>(outsiders);
+      everyone.add(anonymous());
+      for (RequestPostProcessor as : everyone) {
+        for (String url :
+            List.of(incident, "/orgs/acme", "/incidents?q=zrzut", "/feeds/incidents.atom", "/")) {
+          assertThat(mvc.get().uri(url).with(as))
+              .hasStatusOk()
+              .bodyText()
+              .doesNotContain("ałącznik", "/attachments", "zrzut-pami");
+        }
+      }
+      assertThat(apiBody(incident)).isEqualTo(before);
+
+      assertThat(post(file + "/delete", analyst, Map.of())).hasRedirectedUrl(filtered);
+      assertThat(mvc.get().uri(file)).hasStatus(404);
+      assertThat(mvc.get().uri(incident)).bodyText().doesNotContain(button);
+    }
+
+    @Test
+    void tooLargeUploadIsRejectedBeforeCsrf() {
+      assertThat(
+              mvc.post()
+                  .uri("/incidents/" + LOG4SHELL + "/attachments")
+                  .contentType("multipart/form-data; boundary=x")
+                  .content(new byte[13 * 1024 * 1024]))
+          .hasStatus(413);
+    }
+
+    private String apiBody(String incident) throws Exception {
+      return mvc.get().uri("/api/v1" + incident).exchange().getResponse().getContentAsString();
+    }
+
+    private MvcTestResult upload(
+        String incident, RequestPostProcessor as, String name, String content) {
+      return mvc.post()
+          .uri(incident + "/attachments")
+          .multipart()
+          .file(new MockMultipartFile("file", name, null, content.getBytes(StandardCharsets.UTF_8)))
+          .with(as)
+          .with(csrf())
+          .exchange();
+    }
+
+    @Test
+    void dependenciesStayInsideTheTeam() throws Exception {
+      String base = "/projects/acme/api/dependencies";
+      String secret = "tajna-biblioteka";
+      RequestPostProcessor analyst = user(ANALYST);
+      assertThat(mvc.get().uri("/projects/acme/api")).bodyText().contains("href=\"" + base + "\"");
+      assertThat(mvc.get().uri(base))
+          .hasStatusOk()
+          .bodyText()
+          .contains("nie ma jeszcze zależności");
+      assertThat(post(base, analyst, Map.of("ecosystem", "BZDURA", "name", "x", "version", "1")))
+          .hasRedirectedUrl(base)
+          .flash()
+          .containsKey("flashError");
+      long notifications = notificationRepository.count();
+      String dependency =
+          post(
+                  base,
+                  analyst,
+                  Map.of(
+                      "ecosystem",
+                      "NPM",
+                      "name",
+                      secret,
+                      "version",
+                      "<b>1.0",
+                      "purl",
+                      "pkg:npm/" + secret + "@1.0"))
+              .getResponse()
+              .getRedirectedUrl();
+      assertThat(dependency).startsWith(base + "/");
+      post(
+          dependency + "/vulnerabilities",
+          analyst,
+          Map.of(
+              "reference", "CVE-2099-7777",
+              "status", "CONFIRMED",
+              "manualTitle", "Tajna luka",
+              "manualCvss", "7,7"));
+      post(
+          dependency + "/vulnerabilities",
+          analyst,
+          Map.of("reference", "CVE-2021-44228", "status", "SUSPECTED"));
+      post(dependency + "/vulnerabilities", analyst, Map.of("reference", "CWE-1188"));
+      assertThat(mvc.get().uri(dependency))
+          .hasStatusOk()
+          .bodyText()
+          .contains("CVE-2099-7777", "Tajna luka", "7.7", "&lt;b&gt;1.0", "/cve/CVE-2021-44228")
+          // CVE znanego tylko z zależności nie ma w katalogu, więc nie ma też odnośnika.
+          .doesNotContain("/cve/CVE-2099-7777", "<b>1.0");
+      assertThat(mvc.get().uri(base + "?q=TAJNA")).bodyText().contains(secret, "CVE-2099-7777");
+      assertThat(
+              mvc.get().uri("/projects/acme/shop/dependencies/" + dependency.replaceAll(".*/", "")))
+          .hasStatus(404);
+
+      // Zespół incydentu z tym samym CVE dostaje podpowiedź.
+      String vulnerabilities = "/incidents/" + LOG4SHELL + "/vulnerabilities";
+      assertThat(mvc.get().uri(vulnerabilities))
+          .bodyText()
+          .contains("Zależności z tym samym CVE", secret, dependency);
+
+      // Gość trafia na logowanie, a konta bez roli analityka w organizacji dostają 403.
+      for (String url : List.of(base, dependency)) {
+        assertThat(mvc.get().uri(url).with(anonymous()))
+            .hasStatus3xxRedirection()
+            .redirectedUrl()
+            .endsWith("/login");
+      }
+      List<RequestPostProcessor> outsiders =
+          List.of(user("czytelnik@example.test"), user(REPORTER), user(MANAGER));
+      for (RequestPostProcessor as : outsiders) {
+        assertThat(mvc.get().uri(base).with(as)).hasStatus(403);
+        assertThat(mvc.get().uri(dependency).with(as)).hasStatus(403);
+        assertThat(mvc.get().uri(base + "/999999").with(as)).hasStatus(403);
+        assertThat(post(dependency + "/delete", as, Map.of())).hasStatus(403);
+        assertThat(post(dependency + "/vulnerabilities", as, Map.of("reference", "CWE-79")))
+            .hasStatus(403);
+      }
+
+      // Zależności nie ma w żadnym publicznym kanale (R-DEP-3), także dla jej własnego zespołu.
+      List<RequestPostProcessor> everyone = new ArrayList<>(outsiders);
+      everyone.add(anonymous());
+      everyone.add(analyst);
+      for (RequestPostProcessor as : everyone) {
+        assertThat(mvc.get().uri("/cve/CVE-2099-7777").with(as)).hasStatus(404);
+        for (String url :
+            List.of(
+                "/",
+                "/orgs/acme",
+                "/projects/acme/api",
+                "/cve",
+                "/cwe/CWE-1188",
+                "/incidents?q=" + secret,
+                "/incidents/" + LOG4SHELL,
+                "/incidents/" + LOG4SHELL + "/remediation",
+                "/api/v1/incidents?q=" + secret,
+                "/api/v1/incidents/" + LOG4SHELL,
+                "/feeds/incidents.atom",
+                "/vulnerabilities/suggest?q=CVE-2099-7777")) {
+          var page = mvc.get().uri(url).with(as).exchange();
+          if (page.getResponse().getStatus() == 200) {
+            String body = page.getResponse().getContentAsString();
+            assertThat(
+                    url.contains("q=" + secret)
+                        ? body.replace("\"" + secret + "\"", "")
+                            .replace("q&#x3D;" + secret, "")
+                            .replace("?q=" + secret, "")
+                        : body)
+                .as(url)
+                .doesNotContain(secret, "Tajna luka", "CVE-2099-7777");
+          }
+        }
+        if (as != analyst) {
+          assertThat(mvc.get().uri(vulnerabilities).with(as))
+              .bodyText()
+              .doesNotContain(secret, "Zależności z tym samym CVE");
+          assertThat(mvc.get().uri("/projects/acme/api").with(as))
+              .bodyText()
+              .doesNotContain("/dependencies");
+        }
+      }
+      assertThat(notificationRepository.count()).isEqualTo(notifications);
+
+      assertThat(post(dependency + "/delete", analyst, Map.of())).hasRedirectedUrl(base);
+      assertThat(mvc.get().uri(dependency)).hasStatus(404);
     }
 
     @Test
@@ -1399,6 +1765,229 @@ class PagesIT {
     return mvc.post().uri(url).with(as).with(csrf()).params(form(params)).exchange();
   }
 
+  /** Scenariusz 8: wspólna checklista z akcją i „Moje zadania”, niewidoczne poza zespołem. */
+  @Test
+  void teamTaskGoesFromManagerToChecklist() throws Exception {
+    AppUser boss = confirmed("szef-zadan@example.test");
+    AppUser first = confirmed("pierwsza-zadan@example.test");
+    AppUser second = confirmed("druga-zadan@example.test");
+    AppUser unassigned = confirmed("wolna-zadan@example.test");
+    organizationService.create("zadaniowo", "Zadaniowo", boss);
+    organizationService.createGroup("zadaniowo", "web", "Web", null);
+    for (AppUser analyst : List.of(first, second, unassigned)) {
+      membershipService.add("zadaniowo", analyst.getEmail(), MemberRole.ANALYST);
+    }
+    IncidentId id =
+        incidentService
+            .create(
+                "zadaniowo",
+                "web",
+                new IncidentDetails(
+                    "Incydent z zadaniem",
+                    "Opis",
+                    null,
+                    Severity.HIGH,
+                    null,
+                    Instant.now(),
+                    null,
+                    Set.of()),
+                first)
+            .getIncidentId();
+    incidentService.changeStatus(id, IncidentStatus.PUBLISHED, first);
+    String incident = "/incidents/" + id.format();
+    String panel = "/orgs/zadaniowo/tasks";
+    RequestPostProcessor manager = user(boss.getEmail());
+    RequestPostProcessor analyst = user(first.getEmail());
+
+    // Zadanie z akcją tworzy tylko zarządca, a za niska rola wraca do formularza z treścią.
+    var task = new org.springframework.util.LinkedMultiValueMap<String, String>();
+    task.add("name", "Analiza <wstępna>");
+    task.add("role", "REPORTER");
+    task.addAll("stepId", List.of("", "", ""));
+    task.addAll("stepText", List.of("Zbierz-tajne-logi", "", "Zacznij analizę"));
+    task.addAll("stepAction", List.of("", "", "INVESTIGATE"));
+    task.addAll("assignee", List.of(first.getId().toString(), second.getId().toString()));
+    assertThat(mvc.post().uri(panel).with(manager).with(csrf()).params(task))
+        .hasStatusOk()
+        .bodyText()
+        .contains("co najmniej roli", "Zbierz-tajne-logi");
+    task.set("role", "ANALYST");
+    assertThat(mvc.post().uri(panel).with(analyst).with(csrf()).params(task)).hasStatus(403);
+    assertThat(mvc.post().uri(panel).with(manager).with(csrf()).params(task))
+        .hasRedirectedUrl(panel);
+    String list = page(panel, manager);
+    assertThat(list).contains("Analiza &lt;wstępna&gt;", "zmieni status na: W analizie");
+    String edit = list.replaceAll("(?s).*?href=\"(" + panel + "/\\d+)\".*", "$1");
+    assertThat(page(edit, manager)).contains("Zacznij analizę");
+    assertThat(page(panel, analyst)).contains("Zbierz-tajne-logi").doesNotContain("Archiwizuj");
+    assertThat(mvc.get().uri(edit).with(analyst)).hasStatus(403);
+    assertThat(post(edit + "/archive", analyst, Map.of("archived", "true"))).hasStatus(403);
+
+    // Skutek widać przed odhaczeniem; bez CWE reguła odmawia.
+    String mine = page("/account/tasks", analyst);
+    assertThat(mine)
+        .contains("Incydent z zadaniem", "Zbierz-tajne-logi", "zmieni status na: W analizie");
+    assertThat(page("/", analyst)).contains("href=\"/account/tasks\"");
+    List<String> steps =
+        java.util.regex.Pattern.compile("action=\"(" + incident + "/tasks/\\d+)\"")
+            .matcher(mine)
+            .results()
+            .map(m -> m.group(1))
+            .toList();
+    assertThat(steps).hasSize(2);
+    Map<String, String> check =
+        Map.of("checked", "true", "version", "INVESTIGATE/", "mine", "true", "org", "zadaniowo");
+    assertThat(post(steps.get(1), analyst, check))
+        .hasRedirectedUrl("/account/tasks?org=zadaniowo")
+        .flash()
+        .extractingByKey("flashError")
+        .asString()
+        .contains("CWE");
+    assertThat(incidentService.get(id).getStatus()).isEqualTo(IncidentStatus.PUBLISHED);
+    remediationService.link(id, "CWE-79", RemediationStatus.SUSPECTED, null, null, null);
+    assertThat(post(steps.get(1), analyst, check)).flash().containsKey("flash");
+    assertThat(incidentService.get(id).getStatus()).isEqualTo(IncidentStatus.INVESTIGATING);
+
+    // Druga przypisana osoba widzi odhaczony krok, ale już nie w „Moich zadaniach”.
+    RequestPostProcessor colleague = user(second.getEmail());
+    assertThat(page(incident, colleague)).contains("1 z 2", "Odhaczone:", "Cofnij");
+    assertThat(page("/account/tasks", colleague))
+        .contains("Zbierz-tajne-logi")
+        .doesNotContain("Zacznij analizę");
+    Map<String, String> plain = Map.of("checked", "true", "version", "/");
+    RequestPostProcessor free = user(unassigned.getEmail());
+    assertThat(page(incident, free)).contains("Zbierz-tajne-logi").doesNotContain(steps.get(0));
+    assertThat(page("/account/tasks", free)).doesNotContain("Zbierz-tajne-logi");
+    assertThat(post(steps.get(0), free, plain)).hasStatus(403);
+
+    // Poza zespołem zadania nie istnieją.
+    for (RequestPostProcessor as : List.of(anonymous(), user(MANAGER), user(ANALYST))) {
+      for (String url :
+          List.of(incident, "/orgs/zadaniowo", "/feeds/incidents.atom", "/api/v1" + incident)) {
+        assertThat(mvc.get().uri(url).with(as))
+            .hasStatusOk()
+            .bodyText()
+            .doesNotContain("Zbierz-tajne-logi", "Analiza &lt;", "checklists", panel);
+      }
+    }
+    for (String url : List.of(panel, edit, "/account/tasks")) {
+      assertThat(mvc.get().uri(url).with(anonymous()))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .endsWith("/login");
+    }
+    for (String url : List.of(panel, edit, panel + "/999999", panel + "/new")) {
+      assertThat(mvc.get().uri(url).with(user(ANALYST))).hasStatus(403);
+    }
+    assertThat(post(steps.get(0), user(ANALYST), plain)).hasStatus(403);
+    assertThat(post("/incidents/" + DRAFT + "/tasks/1", user(MANAGER), plain)).hasStatus(404);
+
+    // Osoba usunięta z zespołu traci zadania razem z pozycją w menu.
+    membershipService.remove("zadaniowo", second.getId());
+    assertThat(page("/account/tasks", colleague))
+        .contains("Nie masz przypisanych zadań")
+        .doesNotContain("Zbierz-tajne-logi");
+    assertThat(page("/", colleague)).doesNotContain("href=\"/account/tasks\"");
+    assertThat(post(steps.get(0), colleague, plain)).hasStatus(403);
+  }
+
+  /** Rejestracja informatora w centrali: grupa INF, numer i token, organizacje, zgłaszanie. */
+  @Test
+  void administratorRegistersInformant() throws Exception {
+    AppUser boss = confirmed("operator@example.test");
+    organizationService.create("operat", "Operator", boss);
+    organizationService.create("gmina", "Gmina", boss);
+    organizationService.createGroup("gmina", "web", "Web", null);
+    RequestPostProcessor admin = user(ADMIN).roles("ADMIN");
+    RequestPostProcessor manager = user(boss.getEmail());
+    String wizard = "/orgs/operat/informants";
+    Map<String, String> data = Map.of("name", "Instancja <1>", "baseUrl", "https://inf.example/");
+
+    // Zarządca nie zajmie slugu INF ani nie zarejestruje informatora.
+    assertThat(post("/orgs/operat/groups", manager, Map.of("slug", "INF", "name", "x")))
+        .flash()
+        .containsKey("flashError");
+    assertThat(post(wizard + "/group", manager, Map.of())).hasStatus(403);
+    assertThat(post(wizard, manager, data)).hasStatus(403);
+
+    assertThat(page(wizard + "/new", admin)).contains("Utwórz grupę INF").doesNotContain("i-url");
+    assertThat(post(wizard, admin, data)).hasStatusOk().bodyText().contains("nie ma grupy INF");
+    assertThat(post(wizard + "/group", admin, Map.of())).hasRedirectedUrl(wizard + "/new");
+    assertThat(page(wizard + "/new", admin)).contains("i-url").doesNotContain("pula KDR");
+    assertThat(post(wizard, admin, Map.of("name", "Zostaje", "baseUrl", "http://inf.example")))
+        .hasStatusOk()
+        .bodyText()
+        .contains("Zostaje", "https://");
+    assertThat(
+            post(wizard, admin, Map.of("name", "x", "baseUrl", "https://x.example", "number", "3")))
+        .hasStatusOk()
+        .bodyText()
+        .contains("zarezerwowane dla informatorów organizacji KDR");
+
+    MvcTestResult registered = post(wizard, admin, data);
+    String informant = registered.getResponse().getRedirectedUrl();
+    assertThat(informant).matches("/informants/INF-00\\d\\d");
+    String token = (String) registered.getMvcResult().getFlashMap().get("issuedToken");
+    assertThat(token).startsWith("inf_");
+    assertThat(mvc.get().uri(informant).with(admin).flashAttr("issuedToken", token))
+        .bodyText()
+        .contains(token);
+    assertThat(page(informant, admin))
+        .contains("Instancja &lt;1&gt;", "https://inf.example\"", "Oczekuje")
+        .doesNotContain("inf_", "Token dostępu");
+    assertThat(post(informant + "/status", admin, Map.of("active", "true")))
+        .hasRedirectedUrl(informant);
+    assertThat(informantService.authenticate(token)).isPresent();
+    assertThat(post(informant + "/token/revoke", admin, Map.of())).hasRedirectedUrl(informant);
+    assertThat(informantService.authenticate(token)).isEmpty();
+    assertThat(page(informant, admin)).contains("Unieważniony", "Zawieś");
+    assertThat(post(informant + "/token", admin, Map.of())).flash().containsKey("issuedToken");
+
+    assertThat(post(informant + "/organizations", admin, Map.of("organization", "acme")))
+        .flash()
+        .extractingByKey("flashError")
+        .asString()
+        .contains("ma już incydenty");
+    assertThat(page("/incidents/new", manager)).contains("INC-GMINA-WEB-");
+    assertThat(post(informant + "/organizations", admin, Map.of("organization", "gmina")))
+        .flash()
+        .containsKey("flash");
+    String code = informant.substring("/informants/".length());
+    assertThat(page("/informants", admin)).contains(code, "GMINA");
+    assertThat(page("/orgs/gmina", admin)).contains("prowadzona przez " + code);
+    assertThat(page("/orgs/operat", admin)).contains(informant);
+    // Zespół dowiaduje się, że tu nie zgłosi incydentu, ale nie, kto go prowadzi.
+    assertThat(page("/incidents/new", manager))
+        .contains("nie można ich tu zgłosić: Gmina")
+        .doesNotContain("INC-GMINA-WEB-", code);
+    for (RequestPostProcessor as : List.of(manager, anonymous())) {
+      for (String url : List.of("/", "/orgs", "/orgs/gmina", "/orgs/operat")) {
+        assertThat(page(url, as)).doesNotContain(code, "prowadzona przez", "/informants");
+      }
+    }
+    for (String action : List.of("", "/status", "/token", "/token/revoke", "/organizations")) {
+      assertThat(
+              post(
+                  informant + action,
+                  manager,
+                  Map.of("name", "x", "baseUrl", "x", "active", "true", "organization", "operat")))
+          .hasStatus(403);
+    }
+    assertThat(post(informant + "/organizations/gmina/remove", manager, Map.of())).hasStatus(403);
+    assertThat(post(informant + "/organizations/gmina/remove", admin, Map.of()))
+        .hasRedirectedUrl(informant);
+    assertThat(page("/incidents/new", manager)).contains("INC-GMINA-WEB-");
+    for (String url : List.of("/informants/INF-9999", "/informants/bzdura")) {
+      assertThat(mvc.get().uri(url).with(admin)).hasStatus(404);
+    }
+  }
+
+  private String page(String url, RequestPostProcessor as) throws Exception {
+    MvcTestResult result = mvc.get().uri(url).with(as).exchange();
+    assertThat(result).hasStatusOk();
+    return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+  }
+
   /** Konto bez zespołu: czyta, subskrybuje, ale nie zgłasza. */
   @Nested
   @WithMockUser(username = "czytelnik@example.test")
@@ -1493,9 +2082,9 @@ class PagesIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/informants", "/informants/INF-0193", "/orgs/kdr/informants/new"})
+    @ValueSource(strings = {"/informants", "/orgs/kdr/informants/new", "/orgs/acme/informants/new"})
     void informantPagesRenderForAdmin(String url) {
-      assertThat(mvc.get().uri(url)).hasStatusOk().bodyText().contains("INF-");
+      assertThat(mvc.get().uri(url)).hasStatusOk().bodyText().contains("Informator");
     }
 
     @Test

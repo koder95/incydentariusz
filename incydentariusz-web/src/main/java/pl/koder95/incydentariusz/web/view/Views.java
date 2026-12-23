@@ -19,6 +19,48 @@ public final class Views {
   /** Zakładka z adresem i stanem aktywności. */
   public record Tab(String label, String url, boolean active, Integer count) {}
 
+  /**
+   * Załącznik w panelu organizacji.
+   *
+   * @param url adres pobierania
+   * @param canDelete czy oglądający może go usunąć
+   */
+  public record AttachmentRow(
+      String url,
+      String name,
+      String format,
+      String size,
+      String sha256,
+      String author,
+      String at,
+      String incidentId,
+      boolean canDelete) {}
+
+  /**
+   * Checklista zadania w incydencie.
+   *
+   * @param effect skutek ukończenia; {@code null}, gdy nic się nie stanie
+   * @param progress np. „1 z 3”; {@code null} w „Moich zadaniach”, gdzie widać tylko nieodhaczone
+   */
+  public record ChecklistView(
+      String name,
+      String assignees,
+      String effect,
+      String progress,
+      boolean canCheck,
+      List<ChecklistStep> steps) {}
+
+  /**
+   * Krok checklisty.
+   *
+   * @param url adres odhaczania
+   * @param effect skutek odhaczenia; {@code null}, gdy nic się nie stanie
+   * @param version akcje widziane przez oglądającego
+   * @param info kto i kiedy odhaczył
+   */
+  public record ChecklistStep(
+      String url, String text, String effect, String version, boolean checked, String info) {}
+
   public record Org(
       String slug,
       String code,
@@ -243,14 +285,23 @@ public final class Views {
    */
   public record Pager(String prevUrl, String nextUrl, String label) {}
 
+  /** Organizacja prowadzona przez informatora. */
+  public record InformantOrg(String slug, String code, String name) {}
+
+  /**
+   * Informator w rejestrze centrali.
+   *
+   * @param tokenIssued kiedy wydano token; {@code null}, gdy go unieważniono
+   */
   public record Informant(
       String code,
       String name,
       String operatorSlug,
       String operatorName,
       Chip status,
-      List<String> organizations,
-      String lastSync,
+      List<InformantOrg> organizations,
+      String tokenIssued,
+      String created,
       String baseUrl,
       boolean reservedNumber) {}
 

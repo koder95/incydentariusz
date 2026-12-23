@@ -13,3 +13,5 @@ incydentariusz:
     enabled: false
   catalog:
     online: false
+  attachments:
+    dir: target/attachments

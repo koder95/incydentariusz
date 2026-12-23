@@ -39,6 +39,24 @@
 </section>
 {{/cweSuggestions.size}}
 
+{{#dependencyHints.size}}
+<section class="card mb-4" aria-labelledby="deps-h">
+  <h2 id="deps-h" class="mb-1">Zależności z tym samym CVE</h2>
+  <p class="mb-3 text-sm muted">Projekty organizacji używają tych zależności. Widzą to tylko analitycy i zarządcy organizacji oraz administrator.</p>
+  <ul class="grid gap-2">
+    {{#dependencyHints}}
+    <li class="surface-muted flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-sm">
+      <span class="mono">{{cve}}</span>
+      <a href="{{url}}" class="mono break-all font-medium hover:text-primary">{{name}} {{version}}</a>
+      <span class="muted">{{project}}</span>
+      {{#status}}{{> partials/chip}}{{/status}}
+      {{#fixedVersion}}<span class="muted">naprawa w {{fixedVersion}}</span>{{/fixedVersion}}
+    </li>
+    {{/dependencyHints}}
+  </ul>
+</section>
+{{/dependencyHints.size}}
+
 {{#vulnerabilities.size}}
 <ul class="grid gap-3 md:hidden">
   {{#vulnerabilities}}

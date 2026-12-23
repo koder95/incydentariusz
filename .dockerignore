@@ -5,3 +5,6 @@
 .vscode/
 *.iml
 .env
+**/root-private.key
+**/central-*.env
+**/data/attachments/
