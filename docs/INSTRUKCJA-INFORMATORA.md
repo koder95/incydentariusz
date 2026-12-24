@@ -2,7 +2,7 @@
 
 Dla osoby, która wdraża i prowadzi instancję informatora, oraz dla zespołów, które obsługują w niej incydenty. Prowadzenie centrali opisuje [osobna instrukcja](INSTRUKCJA-CENTRALI.md).
 
-**Skrót:** sekcje 1–5 są dla administracji instancji, a 6–8 dla zespołów organizacji.
+**Skrót:** sekcje 1–5 są dla administracji instancji, a 6–9 dla zespołów organizacji.
 
 ## Czym jest informator
 
@@ -223,7 +223,15 @@ Do publikacji raportu bieżący stan luk widzą tylko analitycy i zarządcy. Pot
 
 Organizację, grupę albo projekt można subskrybować, a pojedynczy incydent obserwować. W menu konta → „Subskrypcje” ustawisz próg ważności i sposób powiadamiania: tylko w aplikacji, e-mailem od razu albo raz dziennie o 7:00. Zmian w incydentach innych instancji nie da się obserwować tutaj, tylko w centrali.
 
-## 9. Utrzymanie
+## 9. Bezpieczeństwo konta
+
+W menu konta → „Bezpieczeństwo”:
+
+- **Weryfikacja kodem:** po haśle podajesz też kod z aplikacji, np. Google Authenticator. Włącz ją co najmniej na kontach administratorów i zarządców. Potwierdź hasło, zeskanuj kod QR i przepisz kod.
+- **Kody zapasowe:** zapisz je poza telefonem. Serwis pokazuje je tylko raz, a każdy działa raz.
+- **Hasło:** zmienisz je linkiem wysłanym na adres konta. Zmiana kończy wszystkie sesje.
+
+## 10. Utrzymanie
 
 ### Kopia zapasowa
 
@@ -236,7 +244,7 @@ docker compose run --rm -T --no-deps --entrypoint tar app -C /data/attachments -
 docker compose start app
 ```
 
-Osobno, w bezpiecznym miejscu, przechowuj kopię pliku `.env`.
+Osobno, w bezpiecznym miejscu, przechowuj kopię pliku `.env`. Kopię bazy też chroń: są w niej ukryte szczegóły incydentów i sekrety weryfikacji kodem.
 
 Odtworzenie zastępuje obecną zawartość bazy:
 
@@ -261,7 +269,7 @@ docker compose up -d
 
 Baza aktualizuje się sama przy starcie. Powrót do starszej wersji wymaga odtworzenia kopii sprzed aktualizacji.
 
-## 10. Problemy
+## 11. Problemy
 
 Stan połączenia i treść błędu pokazuje „Administracja” → „Synchronizacja”, a więcej szczegółów `docker compose logs app`. Brak połączenia nie przeszkadza w pracy: zmiany czekają w kolejce i wyślą się same.
 
@@ -277,4 +285,13 @@ Stan połączenia i treść błędu pokazuje „Administracja” → „Synchron
 | Logowanie kończy się błędem 403 | Otwórz serwis przez HTTPS, pod adresem z `INCYDENTARIUSZ_BASE_URL` |
 | Nie dochodzą e-maile | Sprawdź zmienne `MAIL_…` i dziennik |
 
-Serwis nie ma jeszcze zmiany ani odzyskiwania hasła w interfejsie. Hasło administratora ustawisz ponownie przez `INCYDENTARIUSZ_ADMIN_PASSWORD` i restart. Inna osoba musi założyć nowe konto, z innym adresem e-mail.
+### Hasła i konta
+
+- **Zapomniane hasło:** „Nie pamiętasz hasła?” na stronie logowania. Link przychodzi e-mailem i działa godzinę.
+- **Utracony telefon i kody zapasowe:** w „Administracja” → „Moderacja” wybierz przy koncie „Wyłącz weryfikację kodem”. Najpierw upewnij się innym kanałem, że prosi właściwa osoba.
+- **Administrator bez dostępu do poczty:** ustaw hasło przez `INCYDENTARIUSZ_ADMIN_PASSWORD` i uruchom serwis ponownie. Potem usuń tę linię, bo przy każdym starcie nadpisywałaby hasło zmienione w serwisie.
+- **Administrator bez telefonu i kodów zapasowych**, gdy nie ma drugiego administratora:
+
+  ```bash
+  docker compose exec postgres psql -U incydentariusz -c "delete from user_totp where user_id = (select id from app_user where email = 'administracja@example.org')"
+  ```

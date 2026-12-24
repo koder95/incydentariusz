@@ -3,6 +3,7 @@ package pl.koder95.incydentariusz.web;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -33,6 +34,7 @@ import pl.koder95.incydentariusz.user.AccountService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
+import pl.koder95.incydentariusz.user.TotpService;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
 import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
@@ -59,6 +61,7 @@ class AdminController {
   private final CentralOutbox centralOutbox;
   private final SyncProperties syncProperties;
   private final AccountService accounts;
+  private final TotpService totp;
   private final AccessPolicy access;
   private final CurrentAccount account;
   private final AffectedService affected;
@@ -74,11 +77,13 @@ class AdminController {
       CentralOutbox centralOutbox,
       SyncProperties syncProperties,
       AccountService accounts,
+      TotpService totp,
       AccessPolicy access,
       CurrentAccount account,
       AffectedService affected) {
     this.affected = affected;
     this.accounts = accounts;
+    this.totp = totp;
     this.access = access;
     this.account = account;
     this.incidents = incidents;
@@ -274,6 +279,20 @@ class AdminController {
     return "redirect:/admin";
   }
 
+  /** Wyłącza kody osobie, która straciła telefon i kody zapasowe (R-AUTH-12). */
+  @PostMapping("/users/{id}/codes/disable")
+  String disableCodes(@PathVariable long id, RedirectAttributes redirect) {
+    AppUser admin = account.get();
+    AccessPolicy.require(access.isAdmin(admin));
+    try {
+      redirect.addFlashAttribute(
+          "flash", "Wyłączono weryfikację kodem: " + totp.disableFor(id, admin).getEmail());
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/admin";
+  }
+
   private List<ModerationItem> queue() {
     return incidents
         .search(
@@ -290,10 +309,13 @@ class AdminController {
 
   private List<User> users() {
     AppUser viewer = account.get();
-    return users.findAll(Sort.by("createdAt", "id")).stream().map(u -> user(u, viewer)).toList();
+    Set<Long> withCodes = totp.enabledAccounts();
+    return users.findAll(Sort.by("createdAt", "id")).stream()
+        .map(u -> user(u, viewer, withCodes.contains(u.getId())))
+        .toList();
   }
 
-  private User user(AppUser user, AppUser viewer) {
+  private User user(AppUser user, AppUser viewer, boolean codes) {
     String role = user.getRole() == Role.ADMIN ? "Administrator" : "Czytelnik";
     if (user.isServiceOwner()) {
       role = "Właściciel serwisu";
@@ -308,6 +330,7 @@ class AdminController {
         role,
         views.display(user.getCreatedAt()),
         user.isEnabled(),
+        codes && !self,
         !self && !user.isServiceOwner());
   }
 

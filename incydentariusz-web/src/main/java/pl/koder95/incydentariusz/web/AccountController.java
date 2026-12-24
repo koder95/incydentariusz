@@ -48,6 +48,9 @@ class AccountController {
     if (SecondFactor.awaitsPasskey(auth)) {
       return "redirect:/login/passkey";
     }
+    if (SecondFactor.awaitsCode(auth)) {
+      return "redirect:/login/code";
+    }
     model.addAttribute("pageTitle", "Logowanie");
     model.addAttribute("loginError", error != null);
     model.addAttribute("loggedOut", logout != null);

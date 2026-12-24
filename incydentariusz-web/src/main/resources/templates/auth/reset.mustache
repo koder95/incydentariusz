@@ -1,0 +1,20 @@
+{{> layout/header}}
+<div class="mx-auto w-full max-w-sm py-6 sm:py-12">
+  <div class="mb-6 text-center">
+    <img src="/img/logo.svg" alt="" class="mx-auto size-12">
+    <h1 class="mt-4">{{pageTitle}}</h1>
+    <p class="mt-1 text-sm muted">Zmiana hasła zakończy wszystkie sesje tego konta.</p>
+  </div>
+  {{#resetError}}<div class="alert-danger mb-4" role="alert">{{.}}</div>{{/resetError}}
+  <form method="post" action="/password/reset" class="card grid gap-4">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <input type="hidden" name="token" value="{{resetToken}}">
+    <div class="field">
+      <label for="p-new" class="label">Nowe hasło</label>
+      <input id="p-new" name="password" type="password" class="input" autocomplete="new-password" minlength="12" aria-describedby="p-hint" required autofocus>
+      <p id="p-hint" class="hint">{{passwordHint}}</p>
+    </div>
+    <button type="submit" class="btn-primary w-full">Ustaw hasło</button>
+  </form>
+</div>
+{{> layout/footer}}

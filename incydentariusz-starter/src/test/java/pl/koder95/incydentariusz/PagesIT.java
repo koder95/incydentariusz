@@ -1,7 +1,9 @@
 package pl.koder95.incydentariusz;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
@@ -38,10 +40,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -65,6 +69,8 @@ import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.subscription.SubscriptionTarget;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
+import pl.koder95.incydentariusz.user.Role;
+import pl.koder95.incydentariusz.user.TestTotp;
 import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
@@ -113,6 +119,7 @@ class PagesIT {
   @Autowired MembershipService membershipService;
   @Autowired RemediationService remediationService;
   @Autowired InformantService informantService;
+  @Autowired PasswordEncoder encoder;
 
   static Stream<String> publicPages() {
     return Stream.of(
@@ -147,7 +154,8 @@ class PagesIT {
         "/taxonomy",
         "/login",
         "/login?error",
-        "/register");
+        "/register",
+        "/password/forgot");
   }
 
   @ParameterizedTest
@@ -2353,6 +2361,264 @@ class PagesIT {
                               new SimpleGrantedAuthority("ROLE_ADMIN"),
                               FactorGrantedAuthority.fromAuthority(PASSWORD_AUTHORITY))))
           .hasStatusOk();
+    }
+  }
+
+  /** Odzyskiwanie hasła i weryfikacja kodem (R-AUTH-11, R-AUTH-12). */
+  @Nested
+  class AccountSecurity {
+
+    static final String PASSWORD = "haslo-osoby-testowej";
+    static final String SECURITY = "/account/security";
+
+    @Test
+    void forgottenPasswordIsReplacedByMailedLink() {
+      AppUser user = account("reset");
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      assertThat(mvc.get().uri(SECURITY).session(session)).hasStatusOk();
+      assertThat(mvc.get().uri("/login")).bodyText().contains("href=\"/password/forgot\"");
+
+      // Odpowiedź dla nieznanego adresu jest taka sama.
+      for (String email : List.of("nikt@example.test", user.getEmail())) {
+        assertThat(post("/password/forgot", null, "email", email))
+            .hasRedirectedUrl("/password/forgot?sent=1");
+      }
+      assertThat(mvc.get().uri("/password/forgot?sent=1")).bodyText().contains("Jeśli podany");
+      String link = mailedLink(user);
+      String token = link.substring(link.indexOf("token=") + 6);
+      assertThat(mvc.get().uri("/password/reset?token=" + token))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Ustaw nowe hasło");
+      assertThat(post("/password/reset", null, "token", token, "password", "krotkie"))
+          .hasStatusOk()
+          .bodyText()
+          .contains("co najmniej 12 znaków", token);
+      assertThat(post("/password/reset", null, "token", token, "password", "nowe-haslo-osoby"))
+          .hasRedirectedUrl("/login");
+
+      // Trwająca sesja przestaje działać, a link nie działa drugi raz.
+      assertThat(mvc.get().uri(SECURITY).session(session))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .contains("/login");
+      assertThat(mvc.get().uri("/password/reset?token=" + token))
+          .hasRedirectedUrl("/password/forgot");
+      assertThat(login(user.getEmail(), PASSWORD)).hasRedirectedUrl("/login?error");
+      assertThat(mvc.get().uri(SECURITY).session(signIn(user, "nowe-haslo-osoby", "/")))
+          .hasStatusOk();
+    }
+
+    @Test
+    void passwordRequestsAreLimitedPerAddress() {
+      for (int i = 0; i < 5; i++) {
+        assertThat(forgotFrom("203.0.113.7")).hasRedirectedUrl("/password/forgot?sent=1");
+      }
+      assertThat(forgotFrom("203.0.113.7"))
+          .hasRedirectedUrl("/password/forgot")
+          .flash()
+          .containsKey("flashError");
+      assertThat(forgotFrom("203.0.113.8")).hasRedirectedUrl("/password/forgot?sent=1");
+    }
+
+    private MvcTestResult forgotFrom(String address) {
+      return mvc.post()
+          .uri("/password/forgot")
+          .with(csrf())
+          .with(request -> {
+            request.setRemoteAddr(address);
+            return request;
+          })
+          .param("email", "nikt@example.test")
+          .exchange();
+    }
+
+    @Test
+    void codeIsRequiredAfterPassword() {
+      AppUser user = account("kod");
+      user.makeAdministrator();
+      users.save(user);
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      assertThat(post(SECURITY + "/codes", session, "password", "zle-haslo-osoby"))
+          .hasRedirectedUrl(SECURITY);
+      assertThat(mvc.get().uri(SECURITY).session(session))
+          .bodyText()
+          .contains("Nieprawidłowe hasło", "Wyłączona");
+      assertThat(mvc.get().uri(SECURITY + "/codes").session(session)).hasRedirectedUrl(SECURITY);
+      String secret = startCodes(session);
+      assertThat(post(SECURITY + "/codes/confirm", session, "code", "abc"))
+          .hasRedirectedUrl(SECURITY + "/codes");
+      MvcTestResult enabled =
+          post(SECURITY + "/codes/confirm", session, "code", TestTotp.code(secret));
+      assertThat(enabled).hasRedirectedUrl(SECURITY);
+      @SuppressWarnings("unchecked")
+      List<String> recovery =
+          (List<String>) enabled.getMvcResult().getFlashMap().get("recoveryCodes");
+      assertThat(mvc.get().uri(SECURITY).session(session))
+          .bodyText()
+          .contains(recovery.get(0), "Pokazujemy je tylko raz", "Włączona");
+      assertThat(mvc.get().uri(SECURITY).session(session))
+          .bodyText()
+          .doesNotContain(recovery.get(0), secret);
+
+      // Samo hasło nie daje żadnych uprawnień.
+      MockHttpSession halfway = signIn(user, PASSWORD, "/login/code");
+      assertThat(mvc.get().uri("/login/code").session(halfway))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Podaj kod", user.getEmail())
+          .doesNotContain("Zalogowano jako");
+      assertThat(mvc.get().uri("/login").session(halfway)).hasRedirectedUrl("/login/code");
+      assertThat(mvc.get().uri("/incidents/" + DRAFT).session(halfway)).hasStatus(404);
+      assertThat(mvc.get().uri("/orgs/acme/members").session(halfway)).hasStatus(403);
+      for (String page : List.of(SECURITY, "/admin", "/incidents/new", "/orgs/acme/tasks")) {
+        assertThat(mvc.get().uri(page).session(halfway))
+            .hasStatus3xxRedirection()
+            .redirectedUrl()
+            .contains("/login/code");
+      }
+      for (String action :
+          List.of(SECURITY + "/codes/disable", "/webauthn/register", "/account/preferences")) {
+        MvcTestResult refused = post(action, halfway, "code", recovery.get(9));
+        assertThat(refused.getResponse().getStatus()).as(action).isIn(302, 403);
+        assertThat(String.valueOf(refused.getResponse().getRedirectedUrl()))
+            .as(action)
+            .doesNotEndWith(SECURITY);
+      }
+
+      assertThat(post("/login/code", halfway, "code", "zly-kod"))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Kod nie pasuje");
+      assertThat(mvc.get().uri("/admin/sync").session(halfway)).hasStatus3xxRedirection();
+      // Po kodzie wraca na stronę, od której zaczęło się logowanie.
+      assertThat(post("/login/code", halfway, "code", recovery.get(0)))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .contains("/admin/sync");
+      assertThat(mvc.get().uri("/admin").session(halfway)).hasStatusOk();
+      assertThat(mvc.get().uri("/login/code").session(halfway)).hasRedirectedUrl("/");
+
+      // Nowe hasło nie omija kodu.
+      assertThat(post(SECURITY + "/password", halfway)).hasRedirectedUrl(SECURITY);
+      String link = mailedLink(user);
+      assertThat(
+              post(
+                  "/password/reset",
+                  null,
+                  "token",
+                  link.substring(link.indexOf("token=") + 6),
+                  "password",
+                  "nowe-haslo-osoby"))
+          .hasRedirectedUrl("/login");
+      MockHttpSession again = signIn(user, "nowe-haslo-osoby", "/login/code");
+      assertThat(post("/login/code", again, "code", recovery.get(0)))
+          .bodyText()
+          .contains("Kod nie pasuje");
+      assertThat(post("/login/code", again, "code", recovery.get(1))).hasRedirectedUrl("/");
+      assertThat(post(SECURITY + "/codes/disable", again, "code", recovery.get(2)))
+          .hasRedirectedUrl(SECURITY);
+      signIn(user, "nowe-haslo-osoby", "/");
+    }
+
+    @Test
+    void codeAttemptsAreLimitedEvenAfterNewLogin() {
+      AppUser user = account("limit");
+      List<String> recovery = enableCodes(user);
+      for (int i = 0; i < 5; i++) {
+        // Ponowne zalogowanie hasłem nie zeruje licznika kodów.
+        assertThat(post("/login/code", signIn(user, PASSWORD, "/login/code"), "code", "zly" + i))
+            .bodyText()
+            .contains("Kod nie pasuje");
+      }
+      assertThat(
+              post("/login/code", signIn(user, PASSWORD, "/login/code"), "code", recovery.get(0)))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Za dużo prób");
+    }
+
+    @Test
+    void administratorHelpsAfterLostPhone() {
+      AppUser user = account("telefon");
+      enableCodes(user);
+      String action = "/admin/users/" + user.getId() + "/codes/disable";
+      assertThat(mvc.post().uri(action).with(csrf()).with(user(ANALYST).roles("READER")))
+          .hasStatus(403);
+      signIn(user, PASSWORD, "/login/code");
+      assertThat(mvc.get().uri("/admin").with(user(ADMIN).roles("ADMIN")))
+          .bodyText()
+          .contains(action);
+      MockHttpSession halfway = signIn(user, PASSWORD, "/login/code");
+      assertThat(mvc.post().uri(action).with(csrf()).with(user(ADMIN).roles("ADMIN")))
+          .hasRedirectedUrl("/admin");
+      assertThat(post("/login/code", halfway, "code", "123456")).hasRedirectedUrl("/login");
+      signIn(user, PASSWORD, "/");
+    }
+
+    private AppUser account(String name) {
+      AppUser user =
+          new AppUser(name + "@bezpieczenstwo.test", "Osoba " + name, Role.READER, Instant.now());
+      user.changePasswordHash(encoder.encode(PASSWORD));
+      user.verifyEmail(Instant.now());
+      return users.save(user);
+    }
+
+    private MockHttpSession signIn(AppUser user, String password, String next) {
+      MvcTestResult result = login(user.getEmail(), password);
+      assertThat(result).hasRedirectedUrl(next);
+      return (MockHttpSession) result.getRequest().getSession(false);
+    }
+
+    private String startCodes(MockHttpSession session) {
+      assertThat(post(SECURITY + "/codes", session, "password", PASSWORD))
+          .hasRedirectedUrl(SECURITY + "/codes");
+      MvcTestResult page = mvc.get().uri(SECURITY + "/codes").session(session).exchange();
+      assertThat(page).hasStatusOk().bodyText().contains("src=\"data:image/svg+xml;base64,");
+      assertThat(page.getResponse().getHeader("Cache-Control")).contains("no-store");
+      return page.getMvcResult().getModelAndView().getModel().get("secret").toString();
+    }
+
+    private List<String> enableCodes(AppUser user) {
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      String secret = startCodes(session);
+      @SuppressWarnings("unchecked")
+      List<String> codes =
+          (List<String>)
+              post(SECURITY + "/codes/confirm", session, "code", TestTotp.code(secret))
+                  .getMvcResult()
+                  .getFlashMap()
+                  .get("recoveryCodes");
+      return codes;
+    }
+
+    private MvcTestResult post(String uri, MockHttpSession session, String... params) {
+      var request = mvc.post().uri(uri).with(csrf());
+      if (session != null) {
+        request = request.session(session);
+      }
+      for (int i = 0; i < params.length; i += 2) {
+        request = request.param(params[i], params[i + 1]);
+      }
+      return request.exchange();
+    }
+
+    private String mailedLink(AppUser user) {
+      ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
+      verify(mailSender, timeout(5000).atLeastOnce())
+          .send(
+              argThat((SimpleMailMessage m) ->
+                  m != null
+                      && m.getTo()[0].equals(user.getEmail())
+                      && m.getText().contains("/password/reset?token=")));
+      verify(mailSender, atLeastOnce()).send(mail.capture());
+      return mail.getAllValues().stream()
+          .filter(m -> m.getTo()[0].equals(user.getEmail()))
+          .flatMap(m -> m.getText().lines())
+          .filter(l -> l.contains("/password/reset?token="))
+          .reduce((a, b) -> b)
+          .orElseThrow()
+          .strip();
     }
   }
 

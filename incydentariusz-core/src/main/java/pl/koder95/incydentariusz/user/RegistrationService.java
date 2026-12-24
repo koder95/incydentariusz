@@ -1,14 +1,8 @@
 package pl.koder95.incydentariusz.user;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -37,7 +31,6 @@ public class RegistrationService {
   static final Duration RESEND_INTERVAL = Duration.ofMinutes(5);
 
   private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
-  private static final SecureRandom RANDOM = new SecureRandom();
 
   private final AppUserRepository users;
   private final EmailVerificationRepository verifications;
@@ -100,7 +93,8 @@ public class RegistrationService {
     if (token == null || token.isBlank() || token.length() > 100) {
       return Optional.empty();
     }
-    Optional<EmailVerification> verification = verifications.findByTokenHash(hash(token));
+    Optional<EmailVerification> verification =
+        verifications.findByTokenHash(OneTimeTokens.hash(token));
     if (verification.isEmpty() || verification.get().getExpiresAt().isBefore(clock.instant())) {
       return Optional.empty();
     }
@@ -118,26 +112,15 @@ public class RegistrationService {
   }
 
   private void sendLink(AppUser user) {
-    byte[] bytes = new byte[32];
-    RANDOM.nextBytes(bytes);
-    String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    String token = OneTimeTokens.create();
     Instant now = clock.instant();
     verifications.deleteByUserId(user.getId());
-    verifications.save(new EmailVerification(hash(token), user, now, now.plus(LINK_VALIDITY)));
+    verifications.save(
+        new EmailVerification(OneTimeTokens.hash(token), user, now, now.plus(LINK_VALIDITY)));
     events.publishEvent(
         new VerificationMailRequested(
             user.getEmail(),
             user.getDisplayName(),
             properties.baseUrl() + "/register/confirm?token=" + token));
-  }
-
-  static String hash(String token) {
-    try {
-      return HexFormat.of()
-          .formatHex(
-              MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException(e);
-    }
   }
 }

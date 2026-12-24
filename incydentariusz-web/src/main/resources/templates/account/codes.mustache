@@ -1,0 +1,27 @@
+{{! Włączanie weryfikacji kodem: kod QR i potwierdzenie (R-AUTH-12). }}
+{{> layout/header}}
+<div class="mx-auto w-full max-w-md">
+  <h1>{{pageTitle}}</h1>
+  <div class="card mt-6 grid gap-5">
+    <div class="grid gap-3">
+      <h2>1. Dodaj konto w aplikacji</h2>
+      <p class="text-sm muted">Otwórz aplikację uwierzytelniającą na telefonie i zeskanuj kod.</p>
+      <img src="{{qr}}" alt="Kod QR dla aplikacji uwierzytelniającej" width="224" height="224" class="mx-auto size-56 rounded-medium">
+      <details class="text-sm">
+        <summary class="cursor-pointer">Nie możesz zeskanować?</summary>
+        <p class="mt-2 muted">Wpisz w aplikacji ten klucz i wybierz kody zależne od czasu:</p>
+        <p class="mt-1 font-mono break-words">{{secret}}</p>
+      </details>
+    </div>
+    <form method="post" action="/account/security/codes/confirm" class="grid gap-3">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <h2>2. Przepisz kod</h2>
+      <div class="field"><label for="c-code" class="label">Kod z aplikacji</label><input id="c-code" name="code" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <a href="/account/security" class="btn-light">Anuluj</a>
+        <button type="submit" class="btn-primary">Włącz</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{> layout/footer}}

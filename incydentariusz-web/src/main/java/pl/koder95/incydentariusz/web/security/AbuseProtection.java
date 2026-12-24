@@ -7,8 +7,9 @@ import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 /**
- * Limity prób: logowanie (5 nieudanych w 15 minut na adres e-mail i 20 na adres IP) oraz
- * rejestracja (5 na godzinę z jednego adresu IP).
+ * Limity prób: logowanie (5 nieudanych w 15 minut na adres e-mail i 20 na adres IP), kody drugiego
+ * składnika (5 w 15 minut na konto) oraz rejestracja i prośby o hasło (po 5 na godzinę z jednego
+ * adresu IP).
  */
 @Component
 public class AbuseProtection {
@@ -16,16 +17,25 @@ public class AbuseProtection {
   static final int FAILURES_PER_ACCOUNT = 5;
   static final int FAILURES_PER_ADDRESS = 20;
   static final int REGISTRATIONS_PER_ADDRESS = 5;
+  static final int RESETS_PER_ADDRESS = 5;
+  static final int CODES_PER_ACCOUNT = 5;
+
+  /** Komunikat po wyczerpaniu prób kodu. */
+  public static final String CODES_BLOCKED = "Za dużo prób. Spróbuj ponownie za 15 minut.";
 
   private final RequestThrottle accountFailures;
   private final RequestThrottle addressFailures;
   private final RequestThrottle registrations;
+  private final RequestThrottle resets;
+  private final RequestThrottle codes;
 
   AbuseProtection(Clock clock) {
     Duration quarter = Duration.ofMinutes(15);
     this.accountFailures = new RequestThrottle(FAILURES_PER_ACCOUNT, quarter, clock);
     this.addressFailures = new RequestThrottle(FAILURES_PER_ADDRESS, quarter, clock);
     this.registrations = new RequestThrottle(REGISTRATIONS_PER_ADDRESS, Duration.ofHours(1), clock);
+    this.resets = new RequestThrottle(RESETS_PER_ADDRESS, Duration.ofHours(1), clock);
+    this.codes = new RequestThrottle(CODES_PER_ACCOUNT, quarter, clock);
   }
 
   /** Czy logowanie na to konto lub z tego adresu jest chwilowo wstrzymane. */
@@ -60,6 +70,29 @@ public class AbuseProtection {
     }
     registrations.record(address);
     return true;
+  }
+
+  /** Czy z tego adresu można jeszcze prosić o hasło; wywołanie liczy się jako próba. */
+  public boolean tryPasswordReset(HttpServletRequest request) {
+    return resets.tryRecord(request.getRemoteAddr());
+  }
+
+  /** Nowe hasło zdejmuje blokadę logowania po nieudanych próbach. */
+  public void passwordChanged(String email) {
+    accountFailures.reset(email);
+  }
+
+  /**
+   * Czy konto może jeszcze podać kod; wywołanie liczy się jako próba. Licznik jest osobny od haseł,
+   * bo ten, kto zna hasło, zerowałby go logowaniem.
+   */
+  public boolean tryCode(String email) {
+    return codes.tryRecord(email);
+  }
+
+  /** Poprawny kod zeruje licznik. */
+  public void codeAccepted(String email) {
+    codes.reset(email);
   }
 
   private static String account(HttpServletRequest request) {

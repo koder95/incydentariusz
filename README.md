@@ -56,6 +56,8 @@ Nowe konta zakłada się na `/register`; link aktywacyjny trafia do Mailpit (htt
 
 Konto właściciela serwisu (`kontakt@koder95.pl`) loguje się hasłem i kluczem dostępu (WebAuthn: klucz sprzętowy, Windows Hello, Touch ID, telefon). Przy pierwszym logowaniu hasłem serwis prosi o dodanie klucza; od tej pory bez niego konto nie ma żadnych uprawnień. Klucze są związane z domeną z `INCYDENTARIUSZ_BASE_URL`, więc ten adres musi się zgadzać z adresem, pod którym otwierany jest serwis.
 
+Pozostałe konta mogą włączyć kod z aplikacji uwierzytelniającej w menu konta → „Bezpieczeństwo”. Zapomniane hasło ustawia się linkiem z e-maila („Nie pamiętasz hasła?”).
+
 ## API i kanał Atom
 
 Tylko do odczytu, bez logowania. Zawsze zwracają to, co widzi gość.

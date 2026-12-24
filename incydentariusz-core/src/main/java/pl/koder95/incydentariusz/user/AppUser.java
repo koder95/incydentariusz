@@ -52,6 +52,10 @@ public class AppUser {
   @Column(nullable = false)
   private boolean enabled = true;
 
+  /** Sesje rozpoczęte przed tą chwilą są nieważne. */
+  @Column(name = "credentials_changed_at")
+  private Instant credentialsChangedAt;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -80,6 +84,15 @@ public class AppUser {
   /** Ustawia skrót hasła (nigdy hasło jawne). */
   public void changePasswordHash(String passwordHash) {
     this.passwordHash = Objects.requireNonNull(passwordHash);
+  }
+
+  /** Unieważnia sesje rozpoczęte przed podaną chwilą. */
+  void endSessions(Instant now) {
+    this.credentialsChangedAt = Objects.requireNonNull(now);
+  }
+
+  public Instant getCredentialsChangedAt() {
+    return credentialsChangedAt;
   }
 
   /** Nadaje kontu rolę administratora instancji. */

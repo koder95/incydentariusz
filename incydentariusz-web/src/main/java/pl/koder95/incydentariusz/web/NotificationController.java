@@ -26,7 +26,6 @@ import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views;
 import pl.koder95.incydentariusz.web.view.Views.Option;
-import pl.koder95.incydentariusz.web.view.Views.Tab;
 
 /** Skrzynka powiadomień i ustawienia subskrypcji zalogowanego konta. */
 @Controller
@@ -38,12 +37,15 @@ class NotificationController {
   private final SubscriptionService subscriptions;
   private final CurrentAccount account;
   private final ViewMapper views;
+  private final AccountTabs tabs;
 
   NotificationController(
       NotificationService notifications,
       SubscriptionService subscriptions,
       CurrentAccount account,
-      ViewMapper views) {
+      ViewMapper views,
+      AccountTabs tabs) {
+    this.tabs = tabs;
     this.notifications = notifications;
     this.subscriptions = subscriptions;
     this.account = account;
@@ -60,7 +62,7 @@ class NotificationController {
     model.addAttribute("hasUnread", notifications.unreadCount(user) > 0);
     model.addAttribute("newerPage", found.hasPrevious() ? found.getNumber() - 1 : null);
     model.addAttribute("olderPage", found.hasNext() ? found.getNumber() + 1 : null);
-    tabs(user, model, false);
+    tabs.add(user, model, AccountTabs.NOTIFICATIONS);
     return "account/notifications";
   }
 
@@ -85,7 +87,7 @@ class NotificationController {
         "subscriptions",
         subscriptions.list(user).stream().map(NotificationController::view).toList());
     model.addAttribute("channels", channels(user.getNotificationChannel()));
-    tabs(user, model, true);
+    tabs.add(user, model, AccountTabs.SUBSCRIPTIONS);
     return "account/subscriptions";
   }
 
@@ -159,22 +161,6 @@ class NotificationController {
     return Arrays.stream(NotificationChannel.values())
         .map(c -> new Option(c.name(), c.label(), c == selected))
         .toList();
-  }
-
-  private void tabs(AppUser user, Model model, boolean subscriptionsActive) {
-    model.addAttribute(
-        "tabs",
-        List.of(
-            new Tab(
-                "Powiadomienia",
-                "/account/notifications",
-                !subscriptionsActive,
-                (int) notifications.unreadCount(user)),
-            new Tab(
-                "Subskrypcje",
-                "/account/subscriptions",
-                subscriptionsActive,
-                subscriptions.list(user).size())));
   }
 
   private static NotificationChannel channel(String value) {

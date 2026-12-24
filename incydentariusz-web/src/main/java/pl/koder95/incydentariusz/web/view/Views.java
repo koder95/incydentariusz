@@ -371,7 +371,12 @@ public final class Views {
 
   public record ModerationItem(String publicId, String title, String author, String submittedAt) {}
 
-  /** Konto w panelu; {@code changeable}: czy można je wyłączyć lub włączyć. */
+  /**
+   * Konto w panelu.
+   *
+   * @param codes czy administrator może wyłączyć temu kontu weryfikację kodem
+   * @param changeable czy można je wyłączyć lub włączyć
+   */
   public record User(
       long id,
       String name,
@@ -379,6 +384,7 @@ public final class Views {
       String role,
       String since,
       boolean enabled,
+      boolean codes,
       boolean changeable) {}
 
   public record SeverityStat(Chip severity, int count) {}

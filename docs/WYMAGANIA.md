@@ -64,9 +64,11 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 - **R-AUTH-5** ✅ Limity prób:
   - 5 nieudanych logowań na konto w 15 min;
   - 20 nieudanych logowań na adres IP w 15 min;
-  - 5 rejestracji na adres IP na godzinę.
+  - 5 rejestracji na adres IP na godzinę;
+  - 5 próśb o nowe hasło na adres IP na godzinę;
+  - 5 prób kodu (R-AUTH-12) na konto w 15 min.
 
-  Udane logowanie zeruje licznik konta. Stan limitów jest w pamięci jednej instancji.
+  Udane logowanie i ustawienie nowego hasła zerują licznik konta. Licznik kodów jest osobny i zeruje go tylko poprawny kod. Stan limitów jest w pamięci jednej instancji.
 - **R-AUTH-6** ✅ Właściciel serwisu ma stały adres `kontakt@koder95.pl`, którego nie da się skonfigurować. Konto powstaje przy starcie z potwierdzonym adresem.
 - **R-AUTH-7** ✅ `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL` zakłada przy starcie konto administratora instancji. To konto nie ma praw do slugów ACME/KDR.
 - **R-AUTH-8** ✅ `INCYDENTARIUSZ_ADMIN_PASSWORD` ustawia hasło przy każdym starcie: głównemu informatorowi, a gdy go nie wskazano (centrala), właścicielowi serwisu.
@@ -75,8 +77,22 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 - **R-AUTH-9** ✅ Właściciel serwisu loguje się **hasłem i kluczem dostępu (WebAuthn)** w tej samej sesji.
   - Po samym haśle trafia na `/login/passkey` i nie ma żadnych uprawnień (także na stronach publicznych jest traktowany jak gość).
   - Pierwszy klucz można dodać po samym haśle. Każdy kolejny tylko po potwierdzeniu istniejącym kluczem.
-  - Pozostałe konta nie wymagają drugiego składnika.
+  - Pozostałe konta mogą włączyć weryfikację kodem (R-AUTH-12), ale nie muszą.
 - **R-AUTH-10** ✅ Klucze WebAuthn są związane z domeną i źródłem z `INCYDENTARIUSZ_BASE_URL`.
+- **R-AUTH-11** ✅ **Odzyskiwanie hasła** jednorazowym linkiem z e-maila („Nie pamiętasz hasła?” przy logowaniu). Tym samym linkiem zmienia się znane hasło („Bezpieczeństwo” w ustawieniach konta).
+  - Link jest ważny godzinę, a kolejny można wysłać po 5 minutach i unieważnia on poprzedni. W bazie jest tylko skrót SHA-256 tokenu.
+  - Odpowiedź jest zawsze taka sama, więc nie zdradza, czy konto istnieje. Wiadomość wychodzi w tle.
+  - Nowe hasło kończy wszystkie sesje konta i potwierdza adres e-mail. Osoba dostaje wiadomość o zmianie.
+  - Nie omija drugiego składnika: klucz dostępu i kod są nadal wymagane.
+  - Konto wyłączone i konto bez hasła nie dostają linku. Dzięki temu właściciel serwisu nie może w ten sposób wejść do instancji informatora.
+- **R-AUTH-12** ✅ **Weryfikacja kodem z aplikacji uwierzytelniającej** (TOTP, np. Google Authenticator) jest dobrowolna i włącza ją każda osoba na swoim koncie (`/account/security`).
+  - Włączenie wymaga hasła i kodu z aplikacji. Kod QR powstaje na serwerze; obok jest klucz do wpisania ręcznie.
+  - Po samym haśle konto nie ma żadnych uprawnień, także na stronach publicznych, i trafia na `/login/code`.
+  - Każdy kod działa raz. Serwis przyjmuje też kod z sąsiedniego okna 30 s.
+  - Przy włączeniu powstaje 10 jednorazowych kodów zapasowych, pokazywanych raz (w bazie tylko skróty). Można utworzyć nowe, co unieważnia dawne.
+  - Wyłączenie i nowe kody zapasowe wymagają kodu. Osobie, która straciła telefon i kody zapasowe, weryfikację wyłącza administrator; swojej tą drogą nie wyłączy.
+  - O włączeniu i wyłączeniu osoba dostaje e-mail.
+  - Konto właściciela serwisu używa klucza dostępu (R-AUTH-9), więc kodów nie włącza.
 
 ## 5. Role i uprawnienia
 
@@ -394,7 +410,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
   Skrypty JS tylko jako pliki statyczne.
 - **R-SEC-3** ✅ Sekrety tylko w zmiennych środowiskowych, nigdy w repozytorium. `.env` jest w `.gitignore`.
-- **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, w przyszłości informatorów), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji.
+- **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, nowe hasło, kody zapasowe, informatorzy), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji. Drugi wyjątek: sekret TOTP (R-AUTH-12), bo serwis liczy z niego kody. Kopia bazy zawiera więc te sekrety i trzeba ją chronić.
 - **R-SEC-5** ✅ Treść od użytkowników jest zawsze escapowana albo sanityzowana (R-INC-5). Żaden szablon nie wstawia niesanityzowanego HTML.
 
 ## 14. Wymagania techniczne
@@ -438,3 +454,4 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 6. (KM 7) Analityk próbuje przenieść opublikowany incydent do „W analizie” bez CWE i dostaje odmowę. Po podpięciu ogólnego CWE-20 przejście się udaje. Zależność projektu z podpiętym CVE widzi analityk organizacji, a gość i członek innej organizacji nie znajdą jej ani na stronach, ani w katalogu `/cve`.
 7. (KM 8) Incydent organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Szczegóły ukryte u informatora nie docierają do centrali. Incydent tej organizacji zgłoszony w centrali dostaje numer od informatora. Instancja z obcym kluczem centrali jest odrzucana.
 8. (KM 7) Zarządca tworzy zadanie „Analiza” z krokiem zmieniającym status na „W analizie” i przypisuje dwie osoby z rolą analityka. Jedna odhacza krok bez podpiętego CWE i dostaje odmowę, a po podpięciu CWE status się zmienia. Druga widzi krok jako odhaczony, a w jej widoku „Moje zadania” już go nie ma. Analityk bez przypisania nie może go odhaczyć, a gość nie widzi checklisty.
+9. Osoba, która nie pamięta hasła, ustawia nowe linkiem z e-maila, a jej otwarte sesje się kończą. Włącza weryfikację kodem i od tej pory po samym haśle nie widzi szkiców ani ustawień, dopóki nie poda kodu z aplikacji albo kodu zapasowego.

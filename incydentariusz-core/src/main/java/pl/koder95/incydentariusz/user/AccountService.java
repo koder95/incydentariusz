@@ -1,6 +1,7 @@
 package pl.koder95.incydentariusz.user;
 
 import java.util.Objects;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
@@ -12,9 +13,11 @@ import pl.koder95.incydentariusz.common.RuleViolationException;
 public class AccountService {
 
   private final AppUserRepository users;
+  private final PasswordEncoder passwordEncoder;
 
-  AccountService(AppUserRepository users) {
+  AccountService(AppUserRepository users, PasswordEncoder passwordEncoder) {
     this.users = users;
+    this.passwordEncoder = passwordEncoder;
   }
 
   /**
@@ -40,5 +43,13 @@ public class AccountService {
     }
     user.changeEnabled(enabled);
     return user;
+  }
+
+  /** Czy to hasło konta: potwierdza, że zmianę robi jego osoba, a nie ktoś przy otwartej sesji. */
+  @Transactional(readOnly = true)
+  public boolean isPassword(AppUser user, String password) {
+    return password != null
+        && user.getPasswordHash() != null
+        && passwordEncoder.matches(password, user.getPasswordHash());
   }
 }

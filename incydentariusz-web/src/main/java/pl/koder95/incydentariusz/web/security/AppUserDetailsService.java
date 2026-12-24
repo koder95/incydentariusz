@@ -6,7 +6,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
+import pl.koder95.incydentariusz.user.TotpService;
 
 /**
  * Logowanie adresem e-mail na konta z bazy. Konto bez hasła nie może się zalogować.
@@ -19,9 +21,11 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
 class AppUserDetailsService implements UserDetailsService {
 
   private final AppUserRepository users;
+  private final TotpService totp;
 
-  AppUserDetailsService(AppUserRepository users) {
+  AppUserDetailsService(AppUserRepository users, TotpService totp) {
     this.users = users;
+    this.totp = totp;
   }
 
   @Override
@@ -32,10 +36,17 @@ class AppUserDetailsService implements UserDetailsService {
         .map(user ->
             User.withUsername(user.getEmail())
                 .password(user.getPasswordHash())
-                .roles(user.getRole().name())
+                .authorities(authorities(user))
                 .disabled(!user.isEnabled())
                 .credentialsExpired(!user.isEmailVerified())
                 .build())
         .orElseThrow(() -> new UsernameNotFoundException("Nie ma konta z hasłem dla tego adresu."));
+  }
+
+  private String[] authorities(AppUser user) {
+    String role = "ROLE_" + user.getRole().name();
+    return totp.isEnabled(user)
+        ? new String[] {role, SecondFactor.CODE_REQUIRED}
+        : new String[] {role};
   }
 }

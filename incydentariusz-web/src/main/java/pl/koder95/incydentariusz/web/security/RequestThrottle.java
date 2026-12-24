@@ -52,6 +52,27 @@ class RequestThrottle {
     }
   }
 
+  /**
+   * Zapisuje zdarzenie, jeśli limit na to pozwala. Sprawdzenie i zapis są jedną operacją, więc
+   * równoczesne żądania nie przekroczą limitu.
+   *
+   * @return czy zdarzenie mieści się w limicie
+   */
+  boolean tryRecord(String key) {
+    if (events.size() > MAX_KEYS) {
+      events.values().removeIf(this::pruneAndCheckEmpty);
+    }
+    Deque<Instant> recent = events.computeIfAbsent(key, k -> new ArrayDeque<>());
+    synchronized (recent) {
+      prune(recent);
+      if (recent.size() >= limit) {
+        return false;
+      }
+      recent.addLast(clock.instant());
+      return true;
+    }
+  }
+
   /** Zapomina zdarzenia klucza (np. po udanym logowaniu). */
   void reset(String key) {
     events.remove(key);

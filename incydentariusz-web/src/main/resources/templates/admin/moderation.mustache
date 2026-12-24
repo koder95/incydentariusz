@@ -41,6 +41,12 @@
         <div class="flex shrink-0 flex-wrap items-center gap-2">
           <span class="chip-default">{{role}}</span>
           {{^enabled}}<span class="chip-danger">Wyłączone</span>{{/enabled}}
+          {{#codes}}
+          <form method="post" action="/admin/users/{{id}}/codes/disable">
+            {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+            <button type="submit" class="btn-light btn-sm" title="Dla osoby, która straciła telefon i kody zapasowe. Najpierw upewnij się, że to ona.">Wyłącz weryfikację kodem<span class="sr-only"> konta {{email}}</span></button>
+          </form>
+          {{/codes}}
           {{#changeable}}
           <form method="post" action="/admin/users/{{id}}/enabled">
             {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}

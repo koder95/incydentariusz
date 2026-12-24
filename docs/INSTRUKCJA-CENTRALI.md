@@ -202,7 +202,7 @@ Informator pobiera te decyzje przy synchronizacji i stosuje je u siebie.
 
 Panel otwiera menu konta → „Moderacja”.
 
-- **Moderacja:** szkice czekające na publikację oraz włączanie i wyłączanie kont. Wyłączone konto od razu traci dostęp.
+- **Moderacja:** szkice czekające na publikację oraz włączanie i wyłączanie kont. Wyłączone konto od razu traci dostęp. Tu też wyłączysz weryfikację kodem osobie, która straciła telefon.
 - **Zastrzeżone slugi:** nazwy, których nikt inny nie może użyć. `acme` i `kdr` są zastrzeżone na stałe.
 - **Kategorie:** wspólny słownik. Centrala rozpoznaje kategorie informatorów po slugu, a nieznane pomija, więc warto ustalić z informatorami te same slugi.
 - **Weryfikacja:** znacznik „Zweryfikowana” nadajesz na stronie organizacji.
@@ -233,7 +233,7 @@ docker compose run --rm -T --no-deps --entrypoint tar app -C /data/attachments -
 docker compose start app
 ```
 
-Osobno, w bezpiecznym miejscu, przechowuj kopię pliku `.env`.
+Osobno, w bezpiecznym miejscu, przechowuj kopię pliku `.env`. Kopię bazy też chroń: są w niej sekrety weryfikacji kodem.
 
 Odtworzenie zastępuje obecną zawartość bazy:
 
@@ -276,4 +276,8 @@ Usunięcie kluczy dostępu właściciela:
 docker compose exec postgres psql -U incydentariusz -c 'delete from user_credentials'
 ```
 
-Serwis nie ma jeszcze zmiany ani odzyskiwania hasła w interfejsie. Zapomniane hasło właściciela ustawisz ponownie przez `INCYDENTARIUSZ_ADMIN_PASSWORD` i restart.
+### Hasła i konta
+
+- **Zapomniane hasło:** „Nie pamiętasz hasła?” na stronie logowania. Link przychodzi e-mailem i działa godzinę. Klucz dostępu właściciela jest nadal potrzebny.
+- **Właściciel bez dostępu do poczty:** ustaw hasło przez `INCYDENTARIUSZ_ADMIN_PASSWORD` i uruchom serwis ponownie. Potem usuń tę linię, bo przy każdym starcie nadpisywałaby hasło zmienione w serwisie.
+- **Utracony telefon i kody zapasowe:** osoby inne niż właściciel mogą chronić konto kodem z aplikacji. Gdy stracą do niego dostęp, wybierz przy koncie „Wyłącz weryfikację kodem” w „Administracja” → „Moderacja”. Najpierw upewnij się innym kanałem, że prosi właściwa osoba.
