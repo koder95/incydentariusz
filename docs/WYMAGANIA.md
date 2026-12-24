@@ -77,6 +77,7 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 - **R-AUTH-9** ✅ Właściciel serwisu loguje się **hasłem i kluczem dostępu (WebAuthn)** w tej samej sesji.
   - Po samym haśle trafia na `/login/passkey` i nie ma żadnych uprawnień (także na stronach publicznych jest traktowany jak gość).
   - Pierwszy klucz można dodać po samym haśle. Każdy kolejny tylko po potwierdzeniu istniejącym kluczem.
+  - Zapasowe klucze dodaje się i usuwa w „Bezpieczeństwo” (`/account/security`). Ostatniego nie da się usunąć.
   - Pozostałe konta mogą włączyć weryfikację kodem (R-AUTH-12), ale nie muszą.
 - **R-AUTH-10** ✅ Klucze WebAuthn są związane z domeną i źródłem z `INCYDENTARIUSZ_BASE_URL`.
 - **R-AUTH-11** ✅ **Odzyskiwanie hasła** jednorazowym linkiem z e-maila („Nie pamiętasz hasła?” przy logowaniu). Tym samym linkiem zmienia się znane hasło („Bezpieczeństwo” w ustawieniach konta).
@@ -92,6 +93,7 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
   - Przy włączeniu powstaje 10 jednorazowych kodów zapasowych, pokazywanych raz (w bazie tylko skróty). Można utworzyć nowe, co unieważnia dawne.
   - Wyłączenie i nowe kody zapasowe wymagają kodu. Osobie, która straciła telefon i kody zapasowe, weryfikację wyłącza administrator; swojej tą drogą nie wyłączy.
   - O włączeniu i wyłączeniu osoba dostaje e-mail.
+  - Sekret jest w bazie zaszyfrowany (AES-256-GCM) kluczem `INCYDENTARIUSZ_SECRETS_KEY`. Bez tego klucza nie da się włączyć weryfikacji. Po jego utracie lub zmianie działają tylko kody zapasowe, a serwis zgłasza to w dzienniku przy starcie.
   - Konto właściciela serwisu używa klucza dostępu (R-AUTH-9), więc kodów nie włącza.
 
 ## 5. Role i uprawnienia
@@ -243,7 +245,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 8. Diagnoza (KM 7)
 
-- **R-DIAG-1** ✅ Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma datę (nie z przyszłości), opcjonalną godzinę, treść w Markdownie (do 10 000 znaków) i autora. Wpisy są pogrupowane według dat, a pod datą ułożone według godzin; wpisy bez godziny są na początku dnia.
+- **R-DIAG-1** ✅ Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma datę (nie z przyszłości), opcjonalną godzinę, treść w Markdownie (do 10 000 znaków) i autora, którego widzi tylko zespół. Wpisy są pogrupowane według dat, a pod datą ułożone według godzin; wpisy bez godziny są na początku dnia.
 - **R-DIAG-2** ✅ IoC typów `IP`, `DOMAIN`, `URL`, `FILE_HASH`, `IDENTITY`, `FILE`, `OTHER`, z wartością i notatką (wymaganą dla `OTHER`).
   - Wartość jest sprawdzana i normalizowana według typu, także z zapisu rozbrojonego (`hxxps://zly[.]example`), więc ten sam wskaźnik ma zawsze tę samą postać. W incydencie może wystąpić raz.
   - Sekcja IoC krótko wyjaśnia, czym są wskaźniki, co oznaczają ich rodzaje i jak z nich skorzystać.
@@ -410,7 +412,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
   Skrypty JS tylko jako pliki statyczne.
 - **R-SEC-3** ✅ Sekrety tylko w zmiennych środowiskowych, nigdy w repozytorium. `.env` jest w `.gitignore`.
-- **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, nowe hasło, kody zapasowe, informatorzy), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji. Drugi wyjątek: sekret TOTP (R-AUTH-12), bo serwis liczy z niego kody. Kopia bazy zawiera więc te sekrety i trzeba ją chronić.
+- **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, nowe hasło, kody zapasowe, informatorzy), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji. Sekret TOTP (R-AUTH-12) musi dać się odczytać, więc jest zaszyfrowany kluczem spoza bazy.
 - **R-SEC-5** ✅ Treść od użytkowników jest zawsze escapowana albo sanityzowana (R-INC-5). Żaden szablon nie wstawia niesanityzowanego HTML.
 
 ## 14. Wymagania techniczne
@@ -429,7 +431,8 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - stron w MockMvc (`PagesIT`).
 
   Każda nowa reguła dostępu ma test przypadku dozwolonego i zabronionego.
-- **R-TECH-5** ✅ Formatowanie google-java-format (Spotless); CI uruchamia `./mvnw -B verify` i build obrazu Dockera.
+- **R-TECH-5** ✅ Formatowanie google-java-format (Spotless); CI uruchamia `./mvnw -B verify` i build obrazu Dockera. Tag `vX.Y.Z` publikuje obraz w `ghcr.io/koder95/incydentariusz`.
+- **R-TECH-6** ✅ Licencja Apache 2.0 (`LICENSE`, `NOTICE`).
 
 ## 15. Kamienie milowe
 

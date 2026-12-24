@@ -1,5 +1,6 @@
 package pl.koder95.incydentariusz.web.security;
 
+import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.HEAD;
 import static org.springframework.http.HttpMethod.POST;
@@ -104,6 +105,9 @@ public class WebSecurityConfiguration {
                 .access(AuthenticatedAuthorizationManager.authenticated())
                 .requestMatchers("/login/code")
                 .access(AuthenticatedAuthorizationManager.authenticated())
+                // Usuwanie kluczy ma własny formularz, który chroni ostatni z nich.
+                .requestMatchers(DELETE, "/webauthn/register/*")
+                .denyAll()
                 .requestMatchers(POST, "/webauthn/register")
                 .access(firstPasskeyOrSecondFactor(passkeys))
                 .anyRequest()

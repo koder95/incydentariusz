@@ -8,7 +8,8 @@ Stan na 24.12.2026.
 
 - Wszystkie wymagania mają stan ✅, a scenariusz 7 (centrala i informator) ma własny test całości.
 - Odzyskiwanie hasła i weryfikacja kodem z aplikacji (R-AUTH-11, R-AUTH-12).
-- Instrukcje [dla centrali](INSTRUKCJA-CENTRALI.md) i [dla informatora](INSTRUKCJA-INFORMATORA.md). Przykład informatora sprawdzony w profilu `prod`: HTTPS, poczta przez STARTTLS, kopia i odtworzenie.
+- Instrukcja [dla programistów](INSTRUKCJA-PROGRAMISTY.md) z przykładowym informatorem, sprawdzonym na własnej centrali.
+- Instrukcje [dla centrali](INSTRUKCJA-CENTRALI.md) i [dla informatora](INSTRUKCJA-INFORMATORA.md). Obraz z `Dockerfile` buduje się i startuje w profilu `prod`. Przykład informatora sprawdzony w tym profilu: HTTPS, poczta przez STARTTLS, kopia i odtworzenie.
 
 ## 2. Do zrobienia
 
@@ -52,19 +53,27 @@ Dotąd migracje były sprawdzane głównie na pustej bazie i danych demonstracyj
 ### 2.6 Wydanie (S)
 
 1. Wersja `1.0.0` w plikach `pom.xml` i lista zmian w `CHANGELOG.md`.
-2. Podpisany tag `v1.0.0` i wydanie na GitHubie.
+2. Podpisany tag `v1.0.0`, który publikuje obraz, i wydanie na GitHubie. Po pierwszej publikacji sprawdź, czy pakiet jest publiczny, i w razie potrzeby zmień to w jego ustawieniach.
 3. Wdrożenie centrali pod `https://incydenty.koder95.pl` i podłączenie pierwszego informatora.
 4. Kopia zapasowa centrali odtworzona na próbę na innym serwerze.
 
 ## 3. Decyzje właściciela
 
+Podjęte 24.12.2026 i zrobione:
+
+| # | Decyzja |
+|---|---|
+| W1 | Licencja Apache 2.0 |
+| W2 | Tag wersji publikuje obraz `ghcr.io/koder95/incydentariusz` |
+| W3 | Zapasowe klucze dostępu właściciela dodaje się i usuwa w ustawieniach konta |
+| W4 | Sekrety weryfikacji kodem są w bazie zaszyfrowane |
+| W5 | Autorów wpisów osi czasu widzi tylko zespół |
+
+Otwarta:
+
 | # | Pytanie | Rekomendacja |
 |---|---|---|
-| W1 | Na jakiej licencji jest projekt? W repozytorium nie ma pliku `LICENSE`, więc inni nie mogą legalnie uruchomić swojego informatora. | Wybrać licencję przed 1.0 |
-| W2 | Czy publikować gotowy obraz Dockera? Dziś każdy buduje go sam. | Tak, w rejestrze GitHuba, z tagiem wersji |
-| W3 | Czy właściciel ma móc dodać zapasowy klucz dostępu w interfejsie? Dziś utrata klucza wymaga polecenia w bazie. | Tak, przed 1.0 |
-| W4 | Czy szyfrować sekrety weryfikacji kodem w bazie? Wymaga to nowego sekretu w środowisku, a jego utrata wyłączyłaby kody wszystkim. | Po 1.0; do tego czasu chronić kopie bazy |
-| W5 | Czy osoby spoza zespołu mają widzieć autorów wpisów osi czasu? API i centrala ich nie podają, a strona incydentu tak. | Ukryć |
+| W6 | Czy goście mają nadal widzieć na stronie incydentu, kto go zgłosił („Zgłosił”)? API i centrala tego nie podają. | Ukryć, jak w W5 |
 
 ## 4. Po wydaniu
 
@@ -74,7 +83,7 @@ Dotąd migracje były sprawdzane głównie na pustej bazie i danych demonstracyj
 
 ## 5. Zasady dla każdego PR
 
-- Zmiana schematu to nowy changeset, od `026` wzwyż.
+- Zmiana schematu to nowy changeset, od `027` wzwyż.
 - Test przypadku dozwolonego i zabronionego dla każdej reguły dostępu.
 - Aktualizacja `WYMAGANIA.md`, a dla nowych zmiennych także README i `compose.yaml`.
 - `./mvnw -B verify` z działającym Dockerem, bez testów „Skipped”.

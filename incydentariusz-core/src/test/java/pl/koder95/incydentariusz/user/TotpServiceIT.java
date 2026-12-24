@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -24,6 +25,7 @@ import pl.koder95.incydentariusz.common.RuleViolationException;
 class TotpServiceIT {
 
   @Autowired TotpService totp;
+  @Autowired TotpSecrets secrets;
   @Autowired AppUserRepository users;
   @Autowired JdbcClient jdbc;
 
@@ -110,6 +112,34 @@ class TotpServiceIT {
     assertThat(totp.enabledAccounts()).contains(user.getId()).doesNotContain(admin.getId());
     totp.disableFor(user.getId(), admin);
     assertThat(totp.isEnabled(user)).isFalse();
+  }
+
+  @Test
+  void databaseCopyDoesNotRevealSecret() {
+    AppUser user = account();
+    AppUser other = account();
+    String secret = enable(user);
+    String stored =
+        jdbc.sql("select encrypted_secret from user_totp where user_id = :id")
+            .param("id", user.getId())
+            .query(String.class)
+            .single();
+    assertThat(stored).doesNotContain(secret);
+    assertThat(secrets.decrypt(user.getId(), stored)).contains(secret);
+    // Wiersza przepisanego na inne konto nie da się użyć.
+    assertThat(secrets.decrypt(other.getId(), stored)).isEmpty();
+    assertThat(secrets.decrypt(user.getId(), "uszkodzony")).isEmpty();
+
+    // Inny klucz i brak klucza: start serwisu to zauważy.
+    assertThat(secrets.unreadable()).isZero();
+    for (String key : List.of("", Base64.getEncoder().encodeToString(new byte[32]))) {
+      TotpSecrets changed = new TotpSecrets(key, jdbc);
+      assertThat(changed.decrypt(user.getId(), stored)).isEmpty();
+      assertThat(changed.unreadable()).isPositive();
+    }
+    assertThatThrownBy(() -> new TotpSecrets("za-krotki", jdbc))
+        .hasMessageContaining("32 bajty")
+        .hasMessageNotContaining("za-krotki");
   }
 
   @Test

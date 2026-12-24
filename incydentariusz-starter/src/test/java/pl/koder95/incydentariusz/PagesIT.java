@@ -954,6 +954,19 @@ class PagesIT {
           // Autorzy wpisów i nieopublikowane CWE nie są częścią API.
           .doesNotContain("<script>", "Anna Analityk", "CWE-79");
       assertThat(mvc.get().uri("/api/v1/incidents?ioc=api76.example")).bodyText().contains(id);
+      // Na stronie autora wpisu widzi zespół, a goście i osoby spoza zespołu nie (R-DIAG-1).
+      String author = "<p class=\"text-xs muted\">Anna Analityk</p>";
+      assertThat(mvc.get().uri(location).with(self)).bodyText().contains("Wpis76", author);
+      assertThat(mvc.get().uri(location).with(anonymous()))
+          .bodyText()
+          .contains("Wpis76")
+          .doesNotContain(author);
+      AppUser outsider =
+          users.save(new AppUser("obca76@example.test", "Osoba", Role.READER, Instant.now()));
+      assertThat(mvc.get().uri(location).with(user(outsider.getEmail())))
+          .bodyText()
+          .contains("Wpis76")
+          .doesNotContain(author);
 
       form.put("hideDetails", "true");
       post(location, self, form);
@@ -2348,6 +2361,65 @@ class PagesIT {
       assertThat(mvc.get().uri("/admin").with(full)).hasStatusOk();
       assertThat(mvc.get().uri("/orgs/acme/members").with(full)).hasStatusOk();
       assertThat(mvc.get().uri("/login/passkey").with(full)).hasRedirectedUrl("/");
+    }
+
+    @Test
+    void sparePasskeyIsManagedButLastOneStays() {
+      String page = "/account/security";
+      RequestPostProcessor full = owner(PASSWORD_AUTHORITY, WEBAUTHN_AUTHORITY);
+      jdbcTemplate.update("delete from user_entities where name = ?", OWNER);
+      jdbcTemplate.update(
+          "insert into user_entities (id, name, display_name) values ('b3du', ?, 'x')", OWNER);
+      try {
+        addPasskey("a2V5MQ", "Laptop");
+        assertThat(mvc.get().uri(page).with(full))
+            .bodyText()
+            .contains("Laptop", "Dodaj klucz dostępu", "/js/passkeys.js")
+            .doesNotContain("passkeys/delete", "Weryfikacja kodem");
+        assertThat(delete("a2V5MQ", full)).flash().containsKey("flashError");
+
+        addPasskey("a2V5Mg", "Klucz w sejfie");
+        assertThat(mvc.get().uri(page).with(full))
+            .bodyText()
+            .contains("Klucz w sejfie", "passkeys/delete");
+        // Samo hasło, inne konto i wbudowany adres Spring Security nie usuwają kluczy.
+        assertThat(delete("a2V5MQ", owner(PASSWORD_AUTHORITY))).hasStatus3xxRedirection();
+        delete("a2V5MQ", user(ADMIN).roles("ADMIN"));
+        assertThat(mvc.delete().uri("/webauthn/register/a2V5MQ").with(full).with(csrf()))
+            .hasStatus(403);
+        assertThat(passkeys()).isEqualTo(2);
+
+        assertThat(delete("a2V5MQ", full)).hasRedirectedUrl(page).flash().containsKey("flash");
+        assertThat(delete("a2V5Mg", full)).flash().containsKey("flashError");
+        assertThat(passkeys()).isEqualTo(1);
+      } finally {
+        jdbcTemplate.update("delete from user_entities where id = 'b3du'");
+      }
+    }
+
+    private void addPasskey(String id, String label) {
+      jdbcTemplate.update(
+          """
+          insert into user_credentials (credential_id, user_entity_user_id, public_key,
+            signature_count, uv_initialized, backup_eligible, authenticator_transports,
+            public_key_credential_type, backup_state, created, last_used, label)
+          values (?, 'b3du', '\\x01', 0, true, false, '', 'public-key', false, now(), now(), ?)
+          """,
+          id,
+          label);
+    }
+
+    private MvcTestResult delete(String id, RequestPostProcessor who) {
+      return mvc.post()
+          .uri("/account/security/passkeys/delete")
+          .with(who)
+          .with(csrf())
+          .param("id", id)
+          .exchange();
+    }
+
+    private int passkeys() {
+      return jdbcTemplate.queryForObject("select count(*) from user_credentials", Integer.class);
     }
 
     @Test

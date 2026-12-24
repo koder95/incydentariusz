@@ -42,6 +42,8 @@ docker build -t incydentariusz:local incydentariusz
 mkdir wdrozenie && cd wdrozenie
 ```
 
+Od wersji 1.0 budowanie nie jest potrzebne: użyj w `compose.yaml` obrazu `ghcr.io/koder95/incydentariusz:1.0.0` zamiast `incydentariusz:local`.
+
 W katalogu `wdrozenie` utwórz trzy pliki. Plik `compose.yaml` z repozytorium służy tylko do pracy lokalnej: ma jawne hasła i dane demonstracyjne.
 
 **`compose.yaml`**
@@ -108,6 +110,9 @@ INCYDENTARIUSZ_CENTRAL_AUTHORIZATION=
 # Hasło konta kontakt@koder95.pl, od 12 znaków; po pierwszym logowaniu usuń tę linię
 INCYDENTARIUSZ_ADMIN_PASSWORD=
 
+# Szyfruje sekrety weryfikacji kodem; utwórz raz: openssl rand -base64 32
+INCYDENTARIUSZ_SECRETS_KEY=
+
 DB_URL=jdbc:postgresql://postgres:5432/incydentariusz
 DB_USER=incydentariusz
 DB_PASSWORD=
@@ -120,7 +125,7 @@ MAIL_PASSWORD=haslo-do-poczty
 SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true
 ```
 
-Hasła utwórz poleceniem `openssl rand -hex 24`. Wartości ze znakiem `$` ujmij w pojedyncze cudzysłowy. Plik zawiera sekrety: ogranicz do niego dostęp (`chmod 600 .env`) i nie dodawaj go do repozytorium.
+Hasła utwórz poleceniem `openssl rand -hex 24`. Klucza `INCYDENTARIUSZ_SECRETS_KEY` potem nie zmieniaj: kody z aplikacji przestałyby działać i zostałyby tylko kody zapasowe. Wartości ze znakiem `$` ujmij w pojedyncze cudzysłowy. Plik zawiera sekrety: ogranicz do niego dostęp (`chmod 600 .env`) i nie dodawaj go do repozytorium.
 
 Port 587 wymaga zwykle `STARTTLS`, jak w przykładzie. Dla portu 465 zastąp tę linię przez `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=true`.
 
@@ -233,7 +238,7 @@ docker compose run --rm -T --no-deps --entrypoint tar app -C /data/attachments -
 docker compose start app
 ```
 
-Osobno, w bezpiecznym miejscu, przechowuj kopię pliku `.env`. Kopię bazy też chroń: są w niej sekrety weryfikacji kodem.
+Osobno, w bezpiecznym miejscu, przechowuj kopię pliku `.env`.
 
 Odtworzenie zastępuje obecną zawartość bazy:
 
@@ -256,7 +261,7 @@ docker build -t incydentariusz:local ../incydentariusz
 docker compose up -d
 ```
 
-Baza aktualizuje się sama przy starcie. Powrót do starszej wersji wymaga odtworzenia kopii sprzed aktualizacji.
+Z gotowym obrazem zamiast dwóch pierwszych poleceń zmień jego wersję w `compose.yaml`. Baza aktualizuje się sama przy starcie. Powrót do starszej wersji wymaga odtworzenia kopii sprzed aktualizacji.
 
 ## 9. Problemy
 
@@ -265,12 +270,12 @@ Baza aktualizuje się sama przy starcie. Powrót do starszej wersji wymaga odtwo
 | Serwis nie startuje: „Tryb CENTRAL wymaga ważnego klucza roboczego i upoważnienia” | Dalsza część komunikatu mówi, czego brakuje. Sprawdź, czy obie zmienne pochodzą z tego samego pliku i czy termin nie minął |
 | Serwis nie startuje: „INCYDENTARIUSZ_ADMIN_PASSWORD” | Hasło musi mieć od 12 znaków do 72 bajtów |
 | Klucz dostępu nie działa | Adres w przeglądarce musi być dokładnie taki jak `INCYDENTARIUSZ_BASE_URL` |
-| Klucz dostępu zgubiono albo zmieniono domenę | Usuń klucze poleceniem poniżej, zaloguj się hasłem i od razu dodaj nowy |
+| Zgubiono wszystkie klucze dostępu albo zmieniono domenę | Usuń je poleceniem poniżej, zaloguj się hasłem i od razu dodaj nowy |
 | Informator widnieje jako „Jeszcze nie” połączony | Sprawdź, czy jest aktywny i ma ważny token. Przyczynę widać u informatora, w „Administracja” → „Synchronizacja” |
 | Nie można przypisać organizacji | Ma już incydenty w centrali albo prowadzi ją inny informator |
 | Nie dochodzą e-maile | Sprawdź zmienne `MAIL_…` i dziennik. Nieudaną wysyłkę powiadomień serwis ponawia kilka razy |
 
-Usunięcie kluczy dostępu właściciela:
+Zapasowy klucz dostępu chroni przed blokadą konta. Dodasz go w menu konta → „Bezpieczeństwo”, najlepiej na innym urządzeniu. Tam też usuniesz utracony klucz. Gdy przepadły wszystkie, usuń je w bazie:
 
 ```bash
 docker compose exec postgres psql -U incydentariusz -c 'delete from user_credentials'

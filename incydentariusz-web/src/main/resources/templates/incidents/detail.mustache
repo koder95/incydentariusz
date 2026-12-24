@@ -38,7 +38,7 @@
               <span class="timeline-dot" aria-hidden="true"></span>
               <div class="flex flex-wrap items-center gap-2">{{#at}}<time class="text-sm font-medium">{{at}}</time>{{/at}}{{#type}}{{> partials/chip}}{{/type}}{{#canEdit}}<button type="button" class="btn-light btn-sm ml-auto" data-dialog-open="{{formKey}}">Edytuj<span class="sr-only"> wpis z {{date}} {{at}}</span></button>{{/canEdit}}</div>
               <div class="prose-md mt-1">{{{text}}}</div>
-              <p class="text-xs muted">{{author}}</p>
+              {{#author}}<p class="text-xs muted">{{.}}</p>{{/author}}
             </li>
             {{/entries}}
           </ol>

@@ -10,20 +10,45 @@
 </section>
 {{/recoveryCodes.size}}
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+  {{#usesPasskey}}
+  <section class="card grid gap-4" aria-labelledby="keys-h" data-passkey data-csrf-header="{{#csrf}}{{headerName}}{{/csrf}}" data-csrf-token="{{#csrf}}{{token}}{{/csrf}}">
+    <h2 id="keys-h">Klucze dostępu</h2>
+    <p class="text-sm muted">To konto loguje się hasłem i kluczem dostępu. Dodaj zapasowy klucz na innym urządzeniu, żeby utrata jednego nie zablokowała konta.</p>
+    <ul class="grid gap-2">
+      {{#passkeys}}
+      <li class="surface-muted flex items-center justify-between gap-3 p-3">
+        <div class="min-w-0"><p class="break-words text-sm font-medium">{{label}}</p><p class="text-xs muted">Dodany {{created}}, ostatnio użyty {{lastUsed}}</p></div>
+        {{#canRemovePasskey}}
+        <form method="post" action="/account/security/passkeys/delete">
+          {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+          <input type="hidden" name="id" value="{{id}}">
+          <button type="submit" class="btn-light btn-sm text-danger">Usuń<span class="sr-only"> klucz {{label}}</span></button>
+        </form>
+        {{/canRemovePasskey}}
+      </li>
+      {{/passkeys}}
+    </ul>
+    <div class="field"><label for="passkey-label" class="label">Nazwa nowego klucza</label><input id="passkey-label" class="input" maxlength="100" value="Klucz zapasowy" required data-passkey-label></div>
+    <button type="button" class="btn-primary" data-passkey-register="reload">Dodaj klucz dostępu</button>
+    <p class="hidden alert-danger" role="alert" data-passkey-error></p>
+  </section>
+  {{/usesPasskey}}
+  {{^usesPasskey}}
   <section class="card grid gap-4" aria-labelledby="codes-h">
     <div class="flex items-center justify-between gap-2">
       <h2 id="codes-h">Weryfikacja kodem</h2>
-      {{^usesPasskey}}{{#codesEnabled}}<span class="chip-success">Włączona</span>{{/codesEnabled}}{{^codesEnabled}}<span class="chip-default">Wyłączona</span>{{/codesEnabled}}{{/usesPasskey}}
+      {{#codesEnabled}}<span class="chip-success">Włączona</span>{{/codesEnabled}}{{^codesEnabled}}<span class="chip-default">Wyłączona</span>{{/codesEnabled}}
     </div>
-    {{#usesPasskey}}<p class="text-sm">Konto właściciela serwisu loguje się hasłem i kluczem dostępu, więc kod nie jest potrzebny.</p>{{/usesPasskey}}
-    {{^usesPasskey}}
     <p class="text-sm muted">Po haśle podajesz kod z aplikacji uwierzytelniającej, np. Google Authenticator, Microsoft Authenticator albo Aegis. Samo hasło nie wystarczy wtedy do zalogowania.</p>
     {{^codesEnabled}}
+    {{^codesAvailable}}<p class="text-sm">Weryfikacja kodem nie jest tu jeszcze dostępna: administracja serwisu musi ustawić klucz szyfrujący.</p>{{/codesAvailable}}
+    {{#codesAvailable}}
     <form method="post" action="/account/security/codes" class="grid gap-3">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
       <div class="field"><label for="s-pass" class="label">Potwierdź hasłem</label><input id="s-pass" name="password" type="password" class="input" autocomplete="current-password" required></div>
       <button type="submit" class="btn-primary">Włącz weryfikację kodem</button>
     </form>
+    {{/codesAvailable}}
     {{/codesEnabled}}
     {{#codesEnabled}}
     <p class="text-sm">Niewykorzystane kody zapasowe: <strong>{{recoveryLeft}}</strong>.</p>
@@ -36,8 +61,8 @@
       </div>
     </form>
     {{/codesEnabled}}
-    {{/usesPasskey}}
   </section>
+  {{/usesPasskey}}
   <section class="card grid gap-4" aria-labelledby="pass-h">
     <h2 id="pass-h">Hasło</h2>
     <p class="text-sm muted">Wyślemy na {{accountEmail}} link do ustawienia nowego hasła. Zmiana zakończy wszystkie sesje, także tę.</p>
@@ -47,4 +72,5 @@
     </form>
   </section>
 </div>
+{{#usesPasskey}}<script src="/js/passkeys.js" defer></script>{{/usesPasskey}}
 {{> layout/footer}}

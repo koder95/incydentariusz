@@ -144,7 +144,8 @@ public class ViewMapper {
    * @param diagnosis oś czasu, IoC i źródła
    * @param vulnerabilities CVE/CWE widoczne dla oglądającego (zob. {@link RemediationViews})
    * @param remediation raport naprawczy widoczny dla oglądającego
-   * @param team czy oglądający jest w zespole; tylko on widzi niepotwierdzone podmioty
+   * @param team czy oglądający jest w zespole; tylko on widzi niepotwierdzone podmioty i autorów
+   *     wpisów osi czasu
    * @param related powiązane incydenty
    * @param revisions historia zmian widoczna dla oglądającego
    * @return model strony szczegółów
@@ -180,7 +181,8 @@ public class ViewMapper {
                     e.isDateOnly() ? "" : time(e.getOccurredAt()).toString(),
                     Chip.of(e.getType()),
                     markdown.render(e.getTextMd()),
-                    e.getAuthor() == null ? "" : e.getAuthor().getDisplayName())),
+                    // Goście widzą tylko przebieg, bez nazwisk zespołu (R-DIAG-1).
+                    !team || e.getAuthor() == null ? "" : e.getAuthor().getDisplayName())),
         diagnosis.iocs().stream()
             .map(x ->
                 new Views.Ioc(

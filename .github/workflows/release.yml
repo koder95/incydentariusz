@@ -1,0 +1,49 @@
+# Wydanie: podpisany tag vX.Y.Z publikuje obraz ghcr.io/koder95/incydentariusz.
+name: Wydanie
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Tag musi zgadzać się z wersją w pom.xml
+        run: |
+          version=$(./mvnw -q -N help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG nie pasuje do wersji $version z pom.xml."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build, format, testy
+        run: ./mvnw -B verify
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - name: Logowanie do rejestru
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Obraz dla amd64 i arm64
+        run: |
+          tags=(--tag "$IMAGE:$VERSION")
+          # Wersje próbne, np. 1.0.0-rc1, nie zastępują najnowszej.
+          case "$VERSION" in *-*) ;; *) tags+=(--tag "$IMAGE:latest") ;; esac
+          docker buildx build --platform linux/amd64,linux/arm64 --push \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            "${tags[@]}" .

@@ -4,7 +4,7 @@ Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeńst
 
 **Stos:** Spring Boot 4 · Mustache · PostgreSQL 17 · Liquibase · Tailwind CSS v4 · Docker
 
-Instrukcje: [dla centrali](docs/INSTRUKCJA-CENTRALI.md) · [dla informatora](docs/INSTRUKCJA-INFORMATORA.md)
+Instrukcje: [dla centrali](docs/INSTRUKCJA-CENTRALI.md) · [dla informatora](docs/INSTRUKCJA-INFORMATORA.md) · [dla programistów](docs/INSTRUKCJA-PROGRAMISTY.md)
 
 Wymagania i reguły domeny: [docs/WYMAGANIA.md](docs/WYMAGANIA.md) · zasady pracy w repozytorium (także dla agentów AI): [AGENTS.md](AGENTS.md)
 
@@ -56,6 +56,8 @@ Nowe konta zakłada się na `/register`; link aktywacyjny trafia do Mailpit (htt
 
 Konto właściciela serwisu (`kontakt@koder95.pl`) loguje się hasłem i kluczem dostępu (WebAuthn: klucz sprzętowy, Windows Hello, Touch ID, telefon). Przy pierwszym logowaniu hasłem serwis prosi o dodanie klucza; od tej pory bez niego konto nie ma żadnych uprawnień. Klucze są związane z domeną z `INCYDENTARIUSZ_BASE_URL`, więc ten adres musi się zgadzać z adresem, pod którym otwierany jest serwis.
 
+Zapasowy klucz dodaje się w menu konta → „Bezpieczeństwo”.
+
 Pozostałe konta mogą włączyć kod z aplikacji uwierzytelniającej w menu konta → „Bezpieczeństwo”. Zapomniane hasło ustawia się linkiem z e-maila („Nie pamiętasz hasła?”).
 
 ## API i kanał Atom
@@ -106,6 +108,7 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL` | — | e-mail głównego informatora; przy starcie powstaje dla niego konto administratora tej instancji|
 | `INCYDENTARIUSZ_ADMIN_PASSWORD` | — | hasło administratora (12 znaków do 72 bajtów): głównego informatora, a gdy go nie wskazano (centrala), właściciela serwisu `kontakt@koder95.pl`. Ustawiane przy każdym starcie; puste nie zmienia hasła |
 | `INCYDENTARIUSZ_RESERVED_SLUGS` | `acme,kdr` | slugi organizacji zastrzeżone dla właściciela serwisu |
+| `INCYDENTARIUSZ_SECRETS_KEY` | — | klucz (sekret, 32 bajty w Base64: `openssl rand -base64 32`), którym serwis szyfruje w bazie sekrety weryfikacji kodem; bez niego nie da się jej włączyć. Po zmianie klucza działają tylko kody zapasowe |
 | `INCYDENTARIUSZ_BASE_URL` | `http://localhost:8080` | publiczny adres serwisu: linki aktywacyjne w e-mailach i domena kluczy dostępu (WebAuthn) |
 | `INCYDENTARIUSZ_MAIL_FROM` | `Incydentariusz <no-reply@incydentariusz.local>` | nadawca wiadomości (aktywacja konta, powiadomienia) |
 | `INCYDENTARIUSZ_MAIL_OUTBOX_INTERVAL` | `PT30S` | przerwa między przebiegami wysyłki kolejki e-maili (ISO-8601) |
@@ -157,3 +160,11 @@ java -jar incydentariusz.jar central-keys issue ./klucze/root-private.key ./kluc
 Powstaje `central-RRRR-MM-DD.env` z dwiema zmiennymi do środowiska serwera centrali. Po ich dodaniu uruchom centralę ponownie i usuń plik. Na 14 dni przed końcem ważności centrala codziennie ostrzega w dzienniku, a po terminie przestaje podpisywać.
 
 **Unieważnienie:** gdy klucz roboczy wycieknie, wydaj nowy. Nowsze upoważnienie unieważnia wszystkie starsze u informatorów, którzy je zobaczyli; pozostałych chroni termin ważności, więc nie wydawaj kluczy na dłużej, niż trzeba. Data wydania pochodzi z zegara komputera, na którym działa narzędzie, więc musi być poprawna.
+
+## Wydanie
+
+Podpisany tag `vX.Y.Z`, zgodny z wersją w `pom.xml`, uruchamia testy i publikuje obraz `ghcr.io/koder95/incydentariusz` dla amd64 i arm64 (`.github/workflows/release.yml`).
+
+## Licencja
+
+[Apache License 2.0](LICENSE). Copyright 2026 koder95.

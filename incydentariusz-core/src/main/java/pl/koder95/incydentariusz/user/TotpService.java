@@ -35,6 +35,7 @@ public class TotpService {
 
   private final AppUserRepository users;
   private final JdbcClient jdbc;
+  private final TotpSecrets secrets;
   private final ApplicationEventPublisher events;
   private final IncydentariuszProperties properties;
   private final Clock clock;
@@ -42,14 +43,21 @@ public class TotpService {
   TotpService(
       AppUserRepository users,
       JdbcClient jdbc,
+      TotpSecrets secrets,
       ApplicationEventPublisher events,
       IncydentariuszProperties properties,
       Clock clock) {
     this.users = users;
     this.jdbc = jdbc;
+    this.secrets = secrets;
     this.events = events;
     this.properties = properties;
     this.clock = clock;
+  }
+
+  /** Czy serwis ma klucz do szyfrowania sekretów; bez niego nie da się włączyć kodów. */
+  public boolean isAvailable() {
+    return secrets.isAvailable();
   }
 
   @Transactional(readOnly = true)
@@ -108,6 +116,9 @@ public class TotpService {
     if (user.isServiceOwner()) {
       throw new RuleViolationException("Konto właściciela serwisu używa klucza dostępu.");
     }
+    if (!isAvailable()) {
+      throw new RuleViolationException("Ten serwis nie ma jeszcze klucza do weryfikacji kodem.");
+    }
     OptionalLong step =
         TotpCodes.matchingStep(TotpCodes.fromBase32(secret), normalize(code), clock.instant());
     if (step.isEmpty()) {
@@ -116,11 +127,11 @@ public class TotpService {
     int added =
         jdbc.sql(
                 """
-                insert into user_totp (user_id, secret, last_used_step, created_at)
+                insert into user_totp (user_id, encrypted_secret, last_used_step, created_at)
                 values (:id, :secret, :step, :now) on conflict (user_id) do nothing
                 """)
             .param("id", user.getId())
-            .param("secret", secret)
+            .param("secret", secrets.encrypt(user.getId(), secret))
             .param("step", step.getAsLong())
             .param("now", Timestamp.from(clock.instant()))
             .update();
@@ -146,10 +157,11 @@ public class TotpService {
           == 1;
     }
     OptionalLong step =
-        jdbc.sql("select secret from user_totp where user_id = :id")
+        jdbc.sql("select encrypted_secret from user_totp where user_id = :id")
             .param("id", user.getId())
             .query(String.class)
             .optional()
+            .flatMap(s -> secrets.decrypt(user.getId(), s))
             .map(s -> TotpCodes.matchingStep(TotpCodes.fromBase32(s), given, clock.instant()))
             .orElse(OptionalLong.empty());
     // Warunek w bazie, żeby dwa równoczesne żądania nie użyły tego samego kodu.

@@ -17,6 +17,7 @@ import pl.koder95.incydentariusz.user.PasswordResetService;
 import pl.koder95.incydentariusz.user.TotpService;
 import pl.koder95.incydentariusz.web.security.AbuseProtection;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
+import pl.koder95.incydentariusz.web.security.Passkeys;
 import pl.koder95.incydentariusz.web.view.QrCode;
 
 /** Bezpieczeństwo konta: hasło i weryfikacja kodem z aplikacji (R-AUTH-11, R-AUTH-12). */
@@ -35,6 +36,7 @@ class AccountSecurityController {
   private final TotpService totp;
   private final AbuseProtection protection;
   private final AccountTabs tabs;
+  private final Passkeys passkeys;
 
   AccountSecurityController(
       CurrentAccount account,
@@ -42,13 +44,15 @@ class AccountSecurityController {
       PasswordResetService resets,
       TotpService totp,
       AbuseProtection protection,
-      AccountTabs tabs) {
+      AccountTabs tabs,
+      Passkeys passkeys) {
     this.account = account;
     this.accounts = accounts;
     this.resets = resets;
     this.totp = totp;
     this.protection = protection;
     this.tabs = tabs;
+    this.passkeys = passkeys;
   }
 
   @GetMapping
@@ -57,6 +61,10 @@ class AccountSecurityController {
     model.addAttribute("pageTitle", "Bezpieczeństwo konta");
     model.addAttribute("accountEmail", user.getEmail());
     model.addAttribute("usesPasskey", user.isServiceOwner());
+    List<Passkeys.Entry> keys = user.isServiceOwner() ? passkeys.of(user.getEmail()) : List.of();
+    model.addAttribute("passkeys", keys);
+    model.addAttribute("canRemovePasskey", keys.size() > 1);
+    model.addAttribute("codesAvailable", totp.isAvailable());
     model.addAttribute("codesEnabled", totp.isEnabled(user));
     model.addAttribute("recoveryLeft", totp.remainingRecoveryCodes(user));
     if (!model.containsAttribute("recoveryCodes")) {
@@ -86,7 +94,7 @@ class AccountSecurityController {
       HttpSession session,
       RedirectAttributes redirect) {
     AppUser user = account.get();
-    if (user.isServiceOwner() || totp.isEnabled(user)) {
+    if (user.isServiceOwner() || totp.isEnabled(user) || !totp.isAvailable()) {
       return REDIRECT;
     }
     try {
@@ -159,6 +167,19 @@ class AccountSecurityController {
       totp.disable(user, code);
       protection.codeAccepted(user.getEmail());
       redirect.addFlashAttribute("flash", "Weryfikacja kodem jest wyłączona.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return REDIRECT;
+  }
+
+  /** Usuwa klucz dostępu właściciela serwisu. Ostatniego nie da się usunąć (R-AUTH-9). */
+  @PostMapping("/passkeys/delete")
+  String deletePasskey(@RequestParam String id, RedirectAttributes redirect) {
+    AppUser user = account.get();
+    try {
+      passkeys.remove(user.getEmail(), id);
+      redirect.addFlashAttribute("flash", "Usunięto klucz dostępu.");
     } catch (DomainException e) {
       redirect.addFlashAttribute("flashError", e.getMessage());
     }

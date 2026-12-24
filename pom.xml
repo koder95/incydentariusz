@@ -20,6 +20,13 @@
     <description>Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeństwa</description>
     <url>https://github.com/koder95/incydentariusz</url>
 
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+
     <modules>
         <module>incydentariusz-core</module>
         <module>incydentariusz-web</module>

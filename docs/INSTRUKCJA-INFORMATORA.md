@@ -1,6 +1,6 @@
 # Instrukcja dla informatora
 
-Dla osoby, która wdraża i prowadzi instancję informatora, oraz dla zespołów, które obsługują w niej incydenty. Prowadzenie centrali opisuje [osobna instrukcja](INSTRUKCJA-CENTRALI.md).
+Dla osoby, która wdraża i prowadzi instancję informatora, oraz dla zespołów, które obsługują w niej incydenty. Prowadzenie centrali opisuje [osobna instrukcja](INSTRUKCJA-CENTRALI.md), a własne programy [instrukcja dla programistów](INSTRUKCJA-PROGRAMISTY.md).
 
 **Skrót:** sekcje 1–5 są dla administracji instancji, a 6–9 dla zespołów organizacji.
 
@@ -22,6 +22,8 @@ git clone https://github.com/koder95/incydentariusz.git
 docker build -t incydentariusz:local incydentariusz
 mkdir wdrozenie && cd wdrozenie
 ```
+
+Od wersji 1.0 budowanie nie jest potrzebne: użyj w `compose.yaml` obrazu `ghcr.io/koder95/incydentariusz:1.0.0` zamiast `incydentariusz:local`.
 
 W katalogu `wdrozenie` utwórz trzy pliki. Plik `compose.yaml` z repozytorium służy tylko do pracy lokalnej: ma jawne hasła i dane demonstracyjne.
 
@@ -92,6 +94,9 @@ INCYDENTARIUSZ_ADMIN_PASSWORD=
 # Token od centrali; do czasu rejestracji zostaw pusty
 INCYDENTARIUSZ_INFORMANT_TOKEN=
 
+# Szyfruje sekrety weryfikacji kodem; utwórz raz: openssl rand -base64 32
+INCYDENTARIUSZ_SECRETS_KEY=
+
 DB_URL=jdbc:postgresql://postgres:5432/incydentariusz
 DB_USER=incydentariusz
 DB_PASSWORD=
@@ -104,7 +109,7 @@ MAIL_PASSWORD=haslo-do-poczty
 SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true
 ```
 
-Hasła utwórz poleceniem `openssl rand -hex 24`. Wartości ze znakiem `$` ujmij w pojedyncze cudzysłowy. Plik zawiera sekrety: ogranicz do niego dostęp (`chmod 600 .env`) i nie dodawaj go do repozytorium.
+Hasła utwórz poleceniem `openssl rand -hex 24`. Klucza `INCYDENTARIUSZ_SECRETS_KEY` potem nie zmieniaj: kody z aplikacji przestałyby działać i zostałyby tylko kody zapasowe. Wartości ze znakiem `$` ujmij w pojedyncze cudzysłowy. Plik zawiera sekrety: ogranicz do niego dostęp (`chmod 600 .env`) i nie dodawaj go do repozytorium.
 
 Port 587 wymaga zwykle `STARTTLS`, jak w przykładzie. Dla portu 465 zastąp tę linię przez `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=true`. Pozostałe zmienne opisuje [README](../README.md#konfiguracja).
 
@@ -244,7 +249,7 @@ docker compose run --rm -T --no-deps --entrypoint tar app -C /data/attachments -
 docker compose start app
 ```
 
-Osobno, w bezpiecznym miejscu, przechowuj kopię pliku `.env`. Kopię bazy też chroń: są w niej ukryte szczegóły incydentów i sekrety weryfikacji kodem.
+Osobno, w bezpiecznym miejscu, przechowuj kopię pliku `.env`. Kopię bazy też chroń: są w niej ukryte szczegóły incydentów.
 
 Odtworzenie zastępuje obecną zawartość bazy:
 
@@ -267,7 +272,7 @@ docker build -t incydentariusz:local ../incydentariusz
 docker compose up -d
 ```
 
-Baza aktualizuje się sama przy starcie. Powrót do starszej wersji wymaga odtworzenia kopii sprzed aktualizacji.
+Z gotowym obrazem zamiast dwóch pierwszych poleceń zmień jego wersję w `compose.yaml`. Baza aktualizuje się sama przy starcie. Powrót do starszej wersji wymaga odtworzenia kopii sprzed aktualizacji.
 
 ## 11. Problemy
 
