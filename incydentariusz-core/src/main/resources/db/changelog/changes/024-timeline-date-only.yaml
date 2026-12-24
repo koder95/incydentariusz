@@ -1,0 +1,10 @@
+# Wpis osi czasu bez znanej godziny.
+databaseChangeLog:
+  - changeSet:
+      id: 024-timeline-date-only
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: timeline_entry
+            columns:
+              - column: { name: date_only, type: boolean, defaultValueBoolean: false, remarks: "Znany jest tylko dzień; occurred_at wskazuje wtedy jego południe.", constraints: { nullable: false } }

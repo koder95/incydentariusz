@@ -227,7 +227,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 8. Diagnoza (KM 7)
 
-- **R-DIAG-1** ✅ Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma czas (nie z przyszłości), treść w Markdownie (do 10 000 znaków) i autora. Wpisy są ułożone według czasu zdarzenia.
+- **R-DIAG-1** ✅ Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma datę (nie z przyszłości), opcjonalną godzinę, treść w Markdownie (do 10 000 znaków) i autora. Wpisy są pogrupowane według dat, a pod datą ułożone według godzin; wpisy bez godziny są na początku dnia.
 - **R-DIAG-2** ✅ IoC typów `IP`, `DOMAIN`, `URL`, `FILE_HASH`, `IDENTITY`, `FILE`, `OTHER`, z wartością i notatką (wymaganą dla `OTHER`).
   - Wartość jest sprawdzana i normalizowana według typu, także z zapisu rozbrojonego (`hxxps://zly[.]example`), więc ten sam wskaźnik ma zawsze tę samą postać. W incydencie może wystąpić raz.
   - Sekcja IoC krótko wyjaśnia, czym są wskaźniki, co oznaczają ich rodzaje i jak z nich skorzystać.

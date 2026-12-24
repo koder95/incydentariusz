@@ -1,13 +1,13 @@
 // Interakcje bez frameworka (zgodne z CSP: brak inline JS i eval).
 //  - [data-menu-toggle="id"]  pokazuje/ukrywa element (menu mobilne)
-//  - [data-dialog-open="id"]  otwiera <dialog id="id"> jako modal
+//  - [data-dialog-open="id"]  otwiera <dialog id="id"> jako modal; data-dialog-date="…"
+//                             ustawia jego datę (pusta przywraca początkową)
 //  - <dialog data-dialog-auto> otwiera się po wczytaniu strony (odrzucony formularz)
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
 //  - form[data-incident-form] podgląd identyfikatora, filtr projektów wybranej organizacji i
 //                             rodzaj danych przy kategorii wycieku
 //  - [data-row-add="id"]     dodaje wiersz z <template id="id-template">; przyciski wiersza
 //                             przesuwają go i usuwają
-//  - [data-clear="id"]       czyści pole; widoczny, gdy pole ma wartość
 //  - input[data-max-bytes]   za duży plik jest zgłaszany przed wysłaniem
 //  - input[data-suggest="url"] podpowiedzi z ?q= do powiązanej <datalist> (JSON: id, title)
 (function () {
@@ -25,6 +25,10 @@
     var opener = event.target.closest("[data-dialog-open]");
     if (opener) {
       var dialog = document.getElementById(opener.getAttribute("data-dialog-open"));
+      if (dialog && opener.hasAttribute("data-dialog-date")) {
+        var date = dialog.querySelector("input[type=date]");
+        date.value = opener.getAttribute("data-dialog-date") || date.defaultValue;
+      }
       if (dialog && dialog.showModal) dialog.showModal();
       return;
     }
@@ -76,21 +80,6 @@
       if (event.target.matches("[data-id-target]")) syncIncidentForm(form);
       if (event.target.name === "categories") syncLeakedData(form);
     });
-  });
-
-  document.querySelectorAll("[data-clear]").forEach(function (button) {
-    var input = document.getElementById(button.getAttribute("data-clear"));
-    function sync() {
-      // Niedokończona godzina ma pustą wartość, ale blokuje wysłanie formularza.
-      button.hidden = input.value === "" && !input.validity.badInput;
-    }
-    input.addEventListener("input", sync);
-    button.addEventListener("click", function () {
-      input.value = "";
-      sync();
-      input.focus();
-    });
-    sync();
   });
 
   var autoDialog = document.querySelector("dialog[data-dialog-auto]");

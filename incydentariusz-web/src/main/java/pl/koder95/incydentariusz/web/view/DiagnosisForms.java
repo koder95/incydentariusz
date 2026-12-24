@@ -61,7 +61,8 @@ public class DiagnosisForms {
       boolean isNew,
       String error,
       List<Option> options,
-      String at,
+      String on,
+      String time,
       String text,
       String value,
       String note,
@@ -75,7 +76,7 @@ public class DiagnosisForms {
             publicId,
             TIMELINE,
             null,
-            Map.of("type", "ANALYSIS", "at", views.input(clock.instant())),
+            Map.of("type", "ANALYSIS", "on", views.day(clock.instant()).toString()),
             rejected));
     diagnosis
         .timeline()
@@ -87,7 +88,8 @@ public class DiagnosisForms {
                     e.getId(),
                     Map.of(
                         "type", e.getType().name(),
-                        "at", views.input(e.getOccurredAt()),
+                        "on", views.day(e.getOccurredAt()).toString(),
+                        "time", e.isDateOnly() ? "" : views.time(e.getOccurredAt()).toString(),
                         "text", e.getTextMd()),
                     rejected)));
     return forms;
@@ -150,7 +152,8 @@ public class DiagnosisForms {
                   .toList();
           default -> List.of();
         },
-        v.getOrDefault("at", ""),
+        v.getOrDefault("on", ""),
+        v.getOrDefault("time", ""),
         v.getOrDefault("text", ""),
         v.getOrDefault("value", ""),
         v.getOrDefault("note", ""),

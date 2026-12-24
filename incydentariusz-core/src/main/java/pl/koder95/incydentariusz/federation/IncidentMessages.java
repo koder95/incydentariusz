@@ -108,7 +108,9 @@ class IncidentMessages {
         details ? i.getLeakedData().stream().sorted().toList() : List.of(),
         details ? i.getLeakedDataNote() : null,
         d.timeline().stream()
-            .map(e -> new IncidentMessage.Event(e.getType(), e.getOccurredAt(), e.getTextMd()))
+            .map(e ->
+                new IncidentMessage.Event(
+                    e.getType(), e.getOccurredAt(), e.isDateOnly(), e.getTextMd()))
             .toList(),
         d.iocs().stream()
             .map(x -> new IncidentMessage.Ioc(x.getType(), x.getValue(), x.getNote()))

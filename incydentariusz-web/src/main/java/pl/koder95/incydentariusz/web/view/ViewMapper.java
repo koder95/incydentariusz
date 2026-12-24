@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
@@ -23,6 +25,7 @@ import pl.koder95.incydentariusz.incident.IncidentAffected;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.RelatedIncidents.Related;
+import pl.koder95.incydentariusz.incident.TimelineEntry;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.taxonomy.Category;
@@ -44,9 +47,6 @@ public class ViewMapper {
   private static final DateTimeFormatter DISPLAY = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
   private static final DateTimeFormatter DISPLAY_DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-
-  /** Format pola {@code <input type="datetime-local">}. */
-  private static final DateTimeFormatter INPUT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
   private final IncydentariuszProperties properties;
   private final MarkdownRenderer markdown;
@@ -171,15 +171,16 @@ public class ViewMapper {
         markdown.render(incident.getImpact()),
         markdown.render(incident.getRootCause()),
         markdown.render(incident.getRecommendations()),
-        diagnosis.timeline().stream()
-            .map(e ->
+        days(
+            diagnosis.timeline(),
+            TimelineEntry::getOccurredAt,
+            e ->
                 new Views.TimelineEntry(
                     DiagnosisForms.key(DiagnosisForms.TIMELINE, e.getId()),
-                    display(e.getOccurredAt()),
+                    e.isDateOnly() ? "" : time(e.getOccurredAt()).toString(),
                     Chip.of(e.getType()),
                     markdown.render(e.getTextMd()),
-                    e.getAuthor() == null ? "" : e.getAuthor().getDisplayName()))
-            .toList(),
+                    e.getAuthor() == null ? "" : e.getAuthor().getDisplayName())),
         diagnosis.iocs().stream()
             .map(x ->
                 new Views.Ioc(
@@ -309,6 +310,20 @@ public class ViewMapper {
         : DISPLAY_DAY.format(instant.atZone(properties.timeZone()));
   }
 
+  /** Wpisy osi czasu pogrupowane według dni w strefie serwisu. */
+  private <T> List<Views.TimelineDay> days(
+      List<T> events, Function<T, Instant> at, Function<T, Views.TimelineEntry> entry) {
+    Map<LocalDate, List<Views.TimelineEntry>> days = new TreeMap<>();
+    for (T event : events) {
+      days.computeIfAbsent(day(at.apply(event)), d -> new ArrayList<>()).add(entry.apply(event));
+    }
+    return days.entrySet().stream()
+        .map(d ->
+            new Views.TimelineDay(
+                DISPLAY_DAY.format(d.getKey()), d.getKey().toString(), d.getValue()))
+        .toList();
+  }
+
   /** Dzień chwili w strefie serwisu. */
   public LocalDate day(Instant instant) {
     return instant == null ? null : LocalDate.ofInstant(instant, properties.timeZone());
@@ -327,17 +342,7 @@ public class ViewMapper {
   }
 
   /**
-   * Chwila w formacie pola {@code datetime-local}, w strefie serwisu.
-   *
-   * @param instant chwila albo {@code null}
-   * @return np. {@code 2026-11-28T09:14} albo pusty tekst
-   */
-  public String input(Instant instant) {
-    return instant == null ? "" : INPUT.format(instant.atZone(properties.timeZone()));
-  }
-
-  /**
-   * Wartość pola {@code datetime-local} jako chwila w strefie serwisu.
+   * Data i godzina jako chwila w strefie serwisu.
    *
    * @param local wartość pola albo {@code null}
    * @return chwila albo {@code null}
@@ -370,15 +375,16 @@ public class ViewMapper {
         markdown.render(i.impact()),
         markdown.render(i.rootCause()),
         markdown.render(i.recommendations()),
-        i.timeline().stream()
-            .map(e ->
+        days(
+            i.timeline(),
+            IncidentMessage.Event::occurredAt,
+            e ->
                 new Views.TimelineEntry(
                     null,
-                    display(e.occurredAt()),
+                    Boolean.TRUE.equals(e.dateOnly()) ? "" : time(e.occurredAt()).toString(),
                     Chip.of(e.type()),
                     markdown.render(e.text()),
-                    ""))
-            .toList(),
+                    "")),
         i.iocs().stream()
             .map(x ->
                 new Views.Ioc(

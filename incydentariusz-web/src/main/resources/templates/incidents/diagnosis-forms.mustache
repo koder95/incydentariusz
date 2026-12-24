@@ -6,9 +6,10 @@
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
       <h2 id="{{key}}-h">{{#isNew}}Nowy wpis osi czasu{{/isNew}}{{^isNew}}Wpis osi czasu{{/isNew}}</h2>
       {{#error}}<div class="alert-danger" role="alert">{{error}}</div>{{/error}}
+      <div class="field"><label for="{{key}}-type" class="label">Faza</label><select id="{{key}}-type" name="type" class="select" required>{{#options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/options}}</select></div>
       <div class="grid gap-4 sm:grid-cols-2">
-        <div class="field"><label for="{{key}}-type" class="label">Faza</label><select id="{{key}}-type" name="type" class="select" required>{{#options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/options}}</select></div>
-        <div class="field"><label for="{{key}}-at" class="label">Data i godzina</label><input id="{{key}}-at" name="at" type="datetime-local" class="input" value="{{at}}" required></div>
+        <div class="field"><label for="{{key}}-on" class="label">Data</label><input id="{{key}}-on" name="on" type="date" class="input" value="{{on}}" required></div>
+        <div class="field"><label for="{{key}}-time" class="label">Godzina <span class="font-normal muted">(opcjonalnie)</span></label><input id="{{key}}-time" name="time" type="time" class="input" value="{{time}}"></div>
       </div>
       <div class="field">
         <label for="{{key}}-text" class="label">Treść</label>

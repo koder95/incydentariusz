@@ -557,6 +557,10 @@ class PagesIT {
                   "occurredOn", YEAR + "-03-07",
                   "occurredTime", "23:10"));
       String location = post("/incidents", self, fields).getResponse().getRedirectedUrl();
+      assertThat(mvc.get().uri("/incidents/new"))
+          .bodyText()
+          .containsPattern("name=\"detectedTime\"[^>]*value=\"\"")
+          .doesNotContain("Usuń godzinę");
       assertThat(location).startsWith("/incidents/INC-ACME-");
       assertThat(mvc.get().uri(location))
           .bodyText()
@@ -930,7 +934,7 @@ class PagesIT {
       post(
           location + "/timeline",
           self,
-          Map.of("type", "DETECTION", "at", "2026-12-01T10:00", "text", "Wpis76"));
+          Map.of("type", "DETECTION", "on", "2026-12-01", "time", "10:00", "text", "Wpis76"));
       post(
           location + "/vulnerabilities",
           self,
@@ -1304,9 +1308,14 @@ class PagesIT {
                   location + "/timeline",
                   self,
                   Map.of(
-                      "type", "DETECTION",
-                      "at", "2026-12-01T10:05",
-                      "text", "**Alarm** osiczasu77 <script>alert(1)</script>")))
+                      "type",
+                      "DETECTION",
+                      "on",
+                      "2026-12-01",
+                      "time",
+                      "10:05",
+                      "text",
+                      "**Alarm** osiczasu77 <script>alert(1)</script>")))
           .hasRedirectedUrl(location + "#timeline");
       post(location + "/iocs", self, Map.of("type", "URL", "value", "hxxps://ioc77[.]example/A"));
       post(
@@ -1332,13 +1341,43 @@ class PagesIT {
               "timeline-new",
               "Usuń wpis");
 
+      // Godziny są podane pod datą, a wpis bez godziny jest pierwszy w swoim dniu (R-DIAG-1).
+      post(
+          location + "/timeline",
+          self,
+          Map.of("type", "NOTE", "on", "2026-12-01", "time", "", "text", "Bezgodziny77"));
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .containsOnlyOnce(">01.12.2026</time>")
+          .contains(">10:05</time>")
+          .doesNotContain(">12:00</time>")
+          .containsSubsequence(">01.12.2026</time>", "Bezgodziny77", "osiczasu77");
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("data-dialog-date=\"2026-12-01\"")
+          .containsPattern("name=\"time\"[^>]*value=\"10:05\"");
+      assertThat(
+              post(
+                  location + "/timeline",
+                  self,
+                  Map.of("type", "NOTE", "on", "", "time", "10:00", "text", "x")))
+          .flash()
+          .containsEntry("flashError", "Podaj datę wpisu.");
+
       // Odrzucony formularz wraca z wpisaną treścią i powodem.
       MvcTestResult rejected =
           post(
               location + "/timeline",
               self,
               Map.of(
-                  "type", "NOTE", "at", "2999-01-01T00:00", "text", "Długa treść do zachowania"));
+                  "type",
+                  "NOTE",
+                  "on",
+                  "2999-01-01",
+                  "time",
+                  "00:00",
+                  "text",
+                  "Długa treść do zachowania"));
       assertThat(rejected).flash().containsKeys("flashError", "rejected");
       assertThat(
               mvc.get()

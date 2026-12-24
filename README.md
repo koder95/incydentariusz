@@ -68,7 +68,7 @@ Tylko do odczytu, bez logowania. Zawsze zwracają to, co widzi gość.
 - Lista przyjmuje też `page` (od 0) i `size` (domyślnie 20, najwyżej 100).
 - Niepoprawny filtr daje 400 z opisem w polu `detail`, a nieznany incydent i szkic 404.
 - `summary` incydentu to zwykły tekst. `description`, `impact`, `rootCause`, `recommendations`, treść wpisów osi czasu i `summary` raportu to sanityzowany HTML.
-- Daty są w UTC (ISO 8601). `detectedDateOnly: true` oznacza, że znany jest tylko dzień wykrycia; `detectedAt` wskazuje wtedy jego południe w strefie serwisu.
+- Daty są w UTC (ISO 8601). `detectedDateOnly: true` oznacza, że znany jest tylko dzień wykrycia; `detectedAt` wskazuje wtedy jego południe w strefie serwisu. Tak samo działa `dateOnly` przy wpisach osi czasu.
 
 ```bash
 curl 'http://localhost:8080/api/v1/incidents?org=acme&severity=CRITICAL'

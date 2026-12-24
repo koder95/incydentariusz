@@ -50,6 +50,7 @@ import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.IocType;
 import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Severity;
+import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.organization.OrganizationService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
@@ -127,6 +128,13 @@ class FederationIT {
     DiagnosisService there = remote.getBean(DiagnosisService.class);
     IncidentId id = published("gmina", "Opis **publiczny**", false, Set.of());
     there.addIoc(id, IocType.DOMAIN, "zly.example", null);
+    there.addEntry(
+        id,
+        TimelineEntryType.NOTE,
+        Instant.parse("2026-01-07T11:00:00Z"),
+        true,
+        "Bez godziny",
+        local);
     IncidentId hidden = published("gmina", "TAJNE", true, Set.of());
     IncidentId foreign = published("inna", "Nieprzypisana", false, Set.of());
     IncidentId draft = draft("gmina", "SZKIC", false, Set.of());
@@ -137,6 +145,9 @@ class FederationIT {
     assertThat(received.getProject().getName()).isEqualTo("Portal");
     assertThat(received.getGroup().getName()).isEqualTo("Strony");
     assertThat(diagnosis.of(received).iocs()).hasSize(1);
+    assertThat(diagnosis.of(received).timeline())
+        .singleElement()
+        .satisfies(e -> assertThat(e.isDateOnly()).isTrue());
     assertThat(incidents.get(hidden).getDescriptionMd()).isNull();
     assertThat(incidents.get(hidden).isDetailsHidden()).isFalse();
     assertThat(incidents.find(foreign)).isEmpty();

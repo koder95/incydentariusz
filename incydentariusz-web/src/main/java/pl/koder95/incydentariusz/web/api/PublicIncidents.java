@@ -116,8 +116,12 @@ class PublicIncidents {
   /** Dodatkowy podmiot; {@code reference} to slug organizacji albo {@code organizacja/projekt}. */
   record Affected(String reference, String name) {}
 
-  /** Wpis osi czasu; {@code text} to bezpieczny HTML. */
-  record Event(Instant at, TimelineEntryType type, String text) {}
+  /**
+   * Wpis osi czasu; {@code text} to bezpieczny HTML.
+   *
+   * @param dateOnly czy znany jest tylko dzień; {@code at} wskazuje wtedy jego południe
+   */
+  record Event(Instant at, boolean dateOnly, TimelineEntryType type, String text) {}
 
   record Ioc(IocType type, String value, String note) {}
 
@@ -199,7 +203,8 @@ class PublicIncidents {
             .sorted(java.util.Comparator.comparing(Affected::reference))
             .toList(),
         d.timeline().stream()
-            .map(e -> new Event(e.getOccurredAt(), e.getType(), html(e.getTextMd())))
+            .map(
+                e -> new Event(e.getOccurredAt(), e.isDateOnly(), e.getType(), html(e.getTextMd())))
             .toList(),
         d.iocs().stream().map(x -> new Ioc(x.getType(), x.getValue(), x.getNote())).toList(),
         d.references().stream().map(r -> new Reference(r.getLabel(), r.getUrl())).toList(),

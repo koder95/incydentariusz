@@ -76,8 +76,20 @@ public record IncidentMessage(
   /** Grupa albo projekt. */
   public record Named(String slug, String name) {}
 
-  /** Wpis osi czasu; treść w Markdownie. */
-  public record Event(TimelineEntryType type, Instant occurredAt, String text) {}
+  /**
+   * Wpis osi czasu; treść w Markdownie.
+   *
+   * @param dateOnly {@code true}, gdy znany jest tylko dzień; inaczej pomijane
+   */
+  public record Event(
+      TimelineEntryType type,
+      Instant occurredAt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean dateOnly,
+      String text) {
+    public Event {
+      dateOnly = Boolean.TRUE.equals(dateOnly) ? true : null;
+    }
+  }
 
   public record Ioc(IocType type, String value, String note) {}
 

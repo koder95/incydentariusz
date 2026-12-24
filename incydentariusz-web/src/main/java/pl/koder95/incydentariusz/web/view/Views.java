@@ -102,7 +102,18 @@ public final class Views {
       int vulnerabilityCount,
       String origin) {}
 
-  /** Wpis osi czasu; {@code text} to bezpieczny HTML, {@code formKey} wskazuje okno edycji. */
+  /**
+   * Dzień osi czasu z wpisami.
+   *
+   * @param date dzień do pokazania
+   * @param dateInput ten sam dzień jako wartość pola daty
+   */
+  public record TimelineDay(String date, String dateInput, List<TimelineEntry> entries) {}
+
+  /**
+   * Wpis osi czasu; {@code at} to godzina, pusta, gdy nie jest znana; {@code text} to bezpieczny
+   * HTML, {@code formKey} wskazuje okno edycji.
+   */
   public record TimelineEntry(String formKey, String at, Chip type, String text, String author) {}
 
   /**
@@ -174,7 +185,7 @@ public final class Views {
       String impact,
       String rootCause,
       String recommendations,
-      List<TimelineEntry> timeline,
+      List<TimelineDay> timeline,
       List<Ioc> iocs,
       List<Reference> references,
       List<VulnerabilityLink> vulnerabilities,
@@ -441,7 +452,7 @@ public final class Views {
       String impact,
       String rootCause,
       String recommendations,
-      List<TimelineEntry> timeline,
+      List<TimelineDay> timeline,
       List<Ioc> iocs,
       List<Reference> references,
       CentralReport report,

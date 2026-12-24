@@ -34,6 +34,9 @@ public class TimelineEntry {
   @Column(name = "occurred_at", nullable = false)
   private Instant occurredAt;
 
+  @Column(name = "date_only", nullable = false)
+  private boolean dateOnly;
+
   @Column(name = "text_md", nullable = false)
   private String textMd;
 
@@ -55,7 +58,9 @@ public class TimelineEntry {
     this.createdAt = now;
   }
 
-  void describe(TimelineEntryType type, Instant occurredAt, String textMd, Instant now) {
+  void describe(
+      TimelineEntryType type, Instant occurredAt, boolean dateOnly, String textMd, Instant now) {
+    this.dateOnly = dateOnly;
     this.type = type;
     this.occurredAt = occurredAt;
     this.textMd = textMd;
@@ -72,6 +77,11 @@ public class TimelineEntry {
 
   public Instant getOccurredAt() {
     return occurredAt;
+  }
+
+  /** Czy znany jest tylko dzień; {@link #getOccurredAt()} wskazuje wtedy jego południe. */
+  public boolean isDateOnly() {
+    return dateOnly;
   }
 
   /** Treść w Markdownie. */

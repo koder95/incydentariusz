@@ -63,17 +63,15 @@
           <legend class="label mb-1.5">Wystąpienie</legend>
           <div class="flex gap-2">
             <input name="occurredOn" type="date" class="input min-w-0 flex-1" aria-label="Data: wystąpienie" value="{{occurredOn}}">
-            <input id="occurred-time" name="occurredTime" type="time" class="input w-32 shrink-0" aria-label="Godzina: wystąpienie (opcjonalnie)" value="{{occurredTime}}">
+            <input name="occurredTime" type="time" class="input w-32 shrink-0" aria-label="Godzina: wystąpienie (opcjonalnie)" value="{{occurredTime}}">
           </div>
-          <button type="button" class="btn-flat btn-sm mt-1 self-start" data-clear="occurred-time" hidden>Usuń godzinę</button>
         </fieldset>
         <fieldset class="field">
           <legend class="label mb-1.5">Wykrycie</legend>
           <div class="flex gap-2">
             <input name="detectedOn" type="date" class="input min-w-0 flex-1" aria-label="Data: wykrycie" required value="{{detectedOn}}">
-            <input id="detected-time" name="detectedTime" type="time" class="input w-32 shrink-0" aria-label="Godzina: wykrycie (opcjonalnie)" value="{{detectedTime}}">
+            <input name="detectedTime" type="time" class="input w-32 shrink-0" aria-label="Godzina: wykrycie (opcjonalnie)" value="{{detectedTime}}">
           </div>
-          <button type="button" class="btn-flat btn-sm mt-1 self-start" data-clear="detected-time" hidden>Usuń godzinę</button>
         </fieldset>
       </div>
       <p class="hint">Godzinę zostaw pustą, jeśli jej nie znasz. Incydent pokaże wtedy samą datę.</p>

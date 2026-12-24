@@ -3,6 +3,8 @@ package pl.koder95.incydentariusz.incident;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -10,6 +12,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.WebAddresses;
@@ -36,6 +39,7 @@ public class DiagnosisService {
   private final IncidentReferenceRepository references;
   private final ApplicationEventPublisher events;
   private final Clock clock;
+  private final IncydentariuszProperties properties;
 
   DiagnosisService(
       IncidentService incidents,
@@ -43,7 +47,9 @@ public class DiagnosisService {
       IncidentIocRepository iocs,
       IncidentReferenceRepository references,
       ApplicationEventPublisher events,
-      Clock clock) {
+      Clock clock,
+      IncydentariuszProperties properties) {
+    this.properties = properties;
     this.incidents = incidents;
     this.timeline = timeline;
     this.iocs = iocs;
@@ -57,7 +63,13 @@ public class DiagnosisService {
   public Diagnosis of(Incident incident) {
     Long id = incident.getId();
     return new Diagnosis(
-        timeline.findByIncidentIdOrderByOccurredAtAscIdAsc(id),
+        // W obrębie dnia najpierw wpisy bez godziny, potem według godzin.
+        timeline.findByIncidentIdOrderByIdAsc(id).stream()
+            .sorted(
+                Comparator.comparing((TimelineEntry e) -> day(e.getOccurredAt()))
+                    .thenComparing(e -> !e.isDateOnly())
+                    .thenComparing(e -> e.isDateOnly() ? Instant.EPOCH : e.getOccurredAt()))
+            .toList(),
         iocs.findByIncidentIdOrderByTypeAscValueAsc(id),
         references.findByIncidentIdOrderByIdAsc(id));
   }
@@ -68,25 +80,42 @@ public class DiagnosisService {
    * @param id incydent
    * @param type faza
    * @param occurredAt kiedy to się stało; nie może być w przyszłości
+   * @param dateOnly czy znany jest tylko dzień; {@code occurredAt} wskazuje wtedy jego południe
    * @param textMd treść w Markdownie
    * @param actor osoba dodająca wpis
    */
   public TimelineEntry addEntry(
-      IncidentId id, TimelineEntryType type, Instant occurredAt, String textMd, AppUser actor) {
+      IncidentId id,
+      TimelineEntryType type,
+      Instant occurredAt,
+      boolean dateOnly,
+      String textMd,
+      AppUser actor) {
     Incident incident = change(id);
     TimelineEntry entry = new TimelineEntry(incident, actor, clock.instant());
-    describe(entry, type, occurredAt, textMd);
+    describe(entry, type, occurredAt, dateOnly, textMd, latest(dateOnly));
     timeline.save(entry);
     events.publishEvent(
         new TimelineEntryAdded(incident.getId(), actor == null ? null : actor.getId()));
     return entry;
   }
 
+  /** Dodaje wpis osi czasu ze znaną godziną. */
+  public TimelineEntry addEntry(
+      IncidentId id, TimelineEntryType type, Instant occurredAt, String textMd, AppUser actor) {
+    return addEntry(id, type, occurredAt, false, textMd, actor);
+  }
+
   /** Poprawia wpis osi czasu. Autor zostaje ten sam, a subskrybenci nie dostają powiadomienia. */
   public TimelineEntry changeEntry(
-      IncidentId id, long entryId, TimelineEntryType type, Instant occurredAt, String textMd) {
+      IncidentId id,
+      long entryId,
+      TimelineEntryType type,
+      Instant occurredAt,
+      boolean dateOnly,
+      String textMd) {
     TimelineEntry entry = found(timeline.findByIdAndIncidentId(entryId, change(id).getId()));
-    describe(entry, type, occurredAt, textMd);
+    describe(entry, type, occurredAt, dateOnly, textMd, latest(dateOnly));
     return entry;
   }
 
@@ -156,13 +185,18 @@ public class DiagnosisService {
     Instant now = clock.instant();
     List<IncidentMessage.Event> before =
         current.timeline().stream()
-            .map(e -> new IncidentMessage.Event(e.getType(), e.getOccurredAt(), e.getTextMd()))
+            .map(e ->
+                new IncidentMessage.Event(
+                    e.getType(), e.getOccurredAt(), e.isDateOnly(), e.getTextMd()))
             .toList();
     if (!before.equals(events)) {
       timeline.deleteAll(current.timeline());
       for (IncidentMessage.Event e : events) {
         TimelineEntry entry = new TimelineEntry(incident, null, now);
-        describe(entry, e.type(), e.occurredAt(), e.text());
+        boolean dateOnly = Boolean.TRUE.equals(e.dateOnly());
+        // Informator w innej strefie czasowej może mieć już następny dzień.
+        Instant latest = dateOnly ? now.plus(Duration.ofDays(1)) : latest(false);
+        describe(entry, e.type(), e.occurredAt(), dateOnly, e.text(), latest);
         timeline.save(entry);
       }
     }
@@ -202,19 +236,40 @@ public class DiagnosisService {
     return incident;
   }
 
+  private LocalDate day(Instant instant) {
+    return LocalDate.ofInstant(instant, properties.timeZone());
+  }
+
+  /** Najpóźniejsza chwila wpisu; bez godziny można podać także dzisiejszy dzień. */
+  private Instant latest(boolean dateOnly) {
+    Instant now = clock.instant();
+    return dateOnly
+        ? day(now).plusDays(1).atStartOfDay(properties.timeZone()).toInstant()
+        : now.plus(CLOCK_SKEW);
+  }
+
   private void describe(
-      TimelineEntry entry, TimelineEntryType type, Instant occurredAt, String textMd) {
+      TimelineEntry entry,
+      TimelineEntryType type,
+      Instant occurredAt,
+      boolean dateOnly,
+      String textMd,
+      Instant latest) {
     if (type == null) {
       throw new RuleViolationException("Wybierz fazę wpisu.");
     }
     if (occurredAt == null) {
-      throw new RuleViolationException("Podaj datę i godzinę wpisu.");
+      throw new RuleViolationException("Podaj datę wpisu.");
     }
-    Instant now = clock.instant();
-    if (occurredAt.isAfter(now.plus(CLOCK_SKEW))) {
+    if (occurredAt.isAfter(latest)) {
       throw new RuleViolationException("Wpis osi czasu nie może dotyczyć przyszłości.");
     }
-    entry.describe(type, occurredAt, required(textMd, MAX_ENTRY_LENGTH, "treść wpisu"), now);
+    entry.describe(
+        type,
+        occurredAt,
+        dateOnly,
+        required(textMd, MAX_ENTRY_LENGTH, "treść wpisu"),
+        clock.instant());
   }
 
   private void describe(

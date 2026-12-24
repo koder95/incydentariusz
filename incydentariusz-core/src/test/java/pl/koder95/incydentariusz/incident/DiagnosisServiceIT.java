@@ -6,6 +6,8 @@ import static pl.koder95.incydentariusz.TestData.uniqueSlug;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,12 +61,36 @@ class DiagnosisServiceIT {
         .containsExactly("Pierwszy", "Drugi");
     assertThat(current().timeline().getLast().getAuthor().getId()).isEqualTo(analyst.getId());
 
-    diagnosis.changeEntry(id, first, TimelineEntryType.NOTE, now.plusSeconds(1), "Zmieniony");
+    diagnosis.changeEntry(
+        id, first, TimelineEntryType.NOTE, now.plusSeconds(1), false, "Zmieniony");
     assertThat(current().timeline())
         .extracting(TimelineEntry::getTextMd)
         .containsExactly("Drugi", "Zmieniony");
     diagnosis.removeEntry(id, first);
     assertThat(current().timeline()).hasSize(1);
+  }
+
+  @Test
+  void entriesWithoutTimeComeFirstInTheirDay() {
+    Instant noon = Instant.parse("2026-03-07T11:00:00Z");
+    diagnosis.addEntry(id, TimelineEntryType.NOTE, noon.minusSeconds(7200), "Rano", analyst);
+    diagnosis.addEntry(id, TimelineEntryType.NOTE, noon, true, "Kiedyś", analyst);
+    diagnosis.addEntry(id, TimelineEntryType.NOTE, noon.minusSeconds(50_000), "Wczoraj", analyst);
+    assertThat(current().timeline())
+        .extracting(TimelineEntry::getTextMd)
+        .containsExactly("Wczoraj", "Kiedyś", "Rano");
+
+    // Dzisiejszy dzień można podać o każdej porze, jutrzejszego nie.
+    Instant today =
+        LocalDate.now(ZoneId.of("Europe/Warsaw"))
+            .atTime(12, 0)
+            .atZone(ZoneId.of("Europe/Warsaw"))
+            .toInstant();
+    diagnosis.addEntry(id, TimelineEntryType.NOTE, today, true, "Dziś", analyst);
+    Instant tomorrow = today.plus(Duration.ofDays(1));
+    assertThatThrownBy(
+            () -> diagnosis.addEntry(id, TimelineEntryType.NOTE, tomorrow, true, "Jutro", analyst))
+        .hasMessageContaining("przyszłości");
   }
 
   @Test
