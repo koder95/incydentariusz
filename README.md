@@ -4,6 +4,8 @@ Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeńst
 
 **Stos:** Spring Boot 4 · Mustache · PostgreSQL 17 · Liquibase · Tailwind CSS v4 · Docker
 
+Instrukcje: [dla centrali](docs/INSTRUKCJA-CENTRALI.md) · [dla informatora](docs/INSTRUKCJA-INFORMATORA.md)
+
 Wymagania i reguły domeny: [docs/WYMAGANIA.md](docs/WYMAGANIA.md) · zasady pracy w repozytorium (także dla agentów AI): [AGENTS.md](AGENTS.md)
 
 ## Moduły
@@ -90,6 +92,7 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `DB_URL` | `jdbc:postgresql://localhost:5432/incydentariusz` | adres bazy |
 | `DB_USER` / `DB_PASSWORD` | `incydentariusz` / — | dane dostępowe do bazy |
 | `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` | serwer SMTP |
+| `MAIL_USER` / `MAIL_PASSWORD` | — | dane logowania do serwera SMTP (hasło to sekret) |
 | `INCYDENTARIUSZ_MODE` | `INFORMANT` | tryb instancji: `CENTRAL` (centralny rejestr, wymaga [kluczy](#klucze-centrali)) albo `INFORMANT`; administrator centrali rozstrzyga o powiązaniach incydentów z organizacjami |
 | `INCYDENTARIUSZ_CENTRAL_KEY` | — | prywatny klucz roboczy centrali (sekret), tylko w trybie `CENTRAL` |
 | `INCYDENTARIUSZ_CENTRAL_AUTHORIZATION` | — | upoważnienie klucza roboczego podpisane kluczem głównym, tylko w trybie `CENTRAL` |

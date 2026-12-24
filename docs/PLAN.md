@@ -172,7 +172,7 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 2. Przegląd bezpieczeństwa: ukryte szczegóły i zależności we wszystkich kanałach, federacja, załączniki.
 3. Sprawdzenie widoków na 375, 768 i 1280 px w obu motywach.
 4. Migracja z bazy po KM 6 z danymi, nie tylko z pustej.
-5. Instrukcja wdrożenia: HTTPS, kopia i odtworzenie bazy razem z wolumenem załączników, klucze centrali. Potem wersja 1.0.0.
+5. ✅ Instrukcja wdrożenia: HTTPS, kopia i odtworzenie bazy razem z wolumenem załączników, klucze centrali ([centrala](INSTRUKCJA-CENTRALI.md), [informator](INSTRUKCJA-INFORMATORA.md)). Potem wersja 1.0.0.
 
 ## 6. Zasady dla każdego PR
 
