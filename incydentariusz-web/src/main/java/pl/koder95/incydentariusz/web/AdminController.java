@@ -25,10 +25,16 @@ import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.federation.SyncProperties;
 import pl.koder95.incydentariusz.incident.AffectedDecision;
 import pl.koder95.incydentariusz.incident.AffectedService;
+import pl.koder95.incydentariusz.incident.ErasableField;
 import pl.koder95.incydentariusz.incident.HideRequest;
+import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.moderation.ContentModeration;
+import pl.koder95.incydentariusz.moderation.ContentReport;
+import pl.koder95.incydentariusz.moderation.ContentReportService;
+import pl.koder95.incydentariusz.moderation.ReportDecision;
 import pl.koder95.incydentariusz.organization.ReservedSlugService;
 import pl.koder95.incydentariusz.user.AccountService;
 import pl.koder95.incydentariusz.user.AppUser;
@@ -66,6 +72,8 @@ class AdminController {
   private final CurrentAccount account;
   private final AffectedService affected;
   private final AccountDataService accountData;
+  private final ContentReportService contentReports;
+  private final ContentModeration moderation;
 
   AdminController(
       IncidentService incidents,
@@ -82,7 +90,11 @@ class AdminController {
       AccessPolicy access,
       CurrentAccount account,
       AffectedService affected,
-      AccountDataService accountData) {
+      AccountDataService accountData,
+      ContentReportService contentReports,
+      ContentModeration moderation) {
+    this.contentReports = contentReports;
+    this.moderation = moderation;
     this.accountData = accountData;
     this.affected = affected;
     this.accounts = accounts;
@@ -231,6 +243,140 @@ class AdminController {
       boolean hideRequested,
       String reason) {}
 
+  /** Zgłoszenia treści (R-LAW-6) i zablokowane incydenty (R-LAW-7). */
+  @GetMapping("/reports")
+  String reports(Model model) {
+    AccessPolicy.require(access.canModerateContent(account.get()));
+    model.addAttribute("pageTitle", "Zgłoszenia treści");
+    List<Report> all = contentReports.list().stream().map(this::report).toList();
+    model.addAttribute("open", all.stream().filter(r -> r.decision() == null).toList());
+    model.addAttribute("decided", all.stream().filter(r -> r.decision() != null).toList());
+    model.addAttribute(
+        "blocked",
+        incidents
+            .search(
+                IncidentQuery.builder().onlyBlocked(true).build(),
+                PageRequest.of(0, IncidentController.PAGE_SIZE))
+            .map(i ->
+                new BlockedIncident(
+                    i.getPublicId(),
+                    i.getTitle(),
+                    views.display(i.getBlockedAt()),
+                    i.getBlockReason()))
+            .getContent());
+    tabs(model, "reports");
+    return "admin/reports";
+  }
+
+  @PostMapping("/reports/{id}")
+  String decideReport(
+      @PathVariable long id,
+      @RequestParam ReportDecision decision,
+      @RequestParam(defaultValue = "") String justification,
+      RedirectAttributes redirect) {
+    AccessPolicy.require(access.canModerateContent(account.get()));
+    return moderate(
+        () -> contentReports.decide(id, decision, justification),
+        "Rozpatrzono zgłoszenie nr " + id + ".",
+        "/admin/reports",
+        redirect);
+  }
+
+  @PostMapping("/incidents/{publicId}/{action:block|unblock}")
+  String block(
+      @PathVariable String publicId,
+      @PathVariable String action,
+      @RequestParam(defaultValue = "") String justification,
+      RedirectAttributes redirect) {
+    AccessPolicy.require(access.canModerateContent(account.get()));
+    IncidentId id = incidentId(publicId);
+    boolean block = "block".equals(action);
+    return moderate(
+        () -> {
+          if (block) {
+            moderation.block(id, justification);
+          } else {
+            moderation.unblock(id, justification);
+          }
+        },
+        block ? "Zablokowano incydent." : "Zdjęto blokadę incydentu.",
+        "/incidents/" + id.format(),
+        redirect);
+  }
+
+  /** Usuwa treść wskazanych pól, także z historii zmian. */
+  @PostMapping("/incidents/{publicId}/erase")
+  String erase(
+      @PathVariable String publicId,
+      @RequestParam(required = false) Set<ErasableField> fields,
+      @RequestParam(defaultValue = "") String justification,
+      RedirectAttributes redirect) {
+    AppUser admin = account.get();
+    AccessPolicy.require(access.canModerateContent(admin));
+    IncidentId id = incidentId(publicId);
+    return moderate(
+        () -> moderation.erase(id, fields == null ? Set.of() : fields, justification, admin),
+        "Usunięto treść wskazanych pól, także z historii zmian.",
+        "/incidents/" + id.format(),
+        redirect);
+  }
+
+  private static IncidentId incidentId(String publicId) {
+    return IncidentId.tryParse(publicId)
+        .orElseThrow(() -> new ResourceNotFoundException("Nie ma incydentu " + publicId + "."));
+  }
+
+  private static String moderate(
+      Runnable action, String done, String back, RedirectAttributes redirect) {
+    try {
+      action.run();
+      redirect.addFlashAttribute("flash", done);
+    } catch (ResourceNotFoundException e) {
+      throw e;
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:" + back;
+  }
+
+  private Report report(ContentReport r) {
+    return new Report(
+        r.id(),
+        r.path(),
+        r.incident(),
+        r.incidentPublic(),
+        r.reason().label(),
+        r.explanation(),
+        r.reporterName() == null ? "bez podpisu" : r.reporterName(),
+        r.reporterEmail(),
+        views.display(r.createdAt()),
+        r.decision() == null ? null : r.decision().label(),
+        r.justification(),
+        r.decidedAt() == null ? null : views.display(r.decidedAt()));
+  }
+
+  /**
+   * Zgłoszenie treści.
+   *
+   * @param blockable czy można zablokować wskazany incydent
+   * @param decision {@code null}, dopóki czeka
+   */
+  record Report(
+      long id,
+      String path,
+      String incident,
+      boolean blockable,
+      String reason,
+      String explanation,
+      String reporter,
+      String email,
+      String at,
+      String decision,
+      String justification,
+      String decidedAt) {}
+
+  record BlockedIncident(String publicId, String title, String since, String reason) {}
+
   @GetMapping("/reserved-slugs")
   String reservedSlugs(Model model) {
     model.addAttribute("pageTitle", "Zastrzeżone slugi");
@@ -369,6 +515,11 @@ class AdminController {
         "tabs",
         Stream.of(
                 new Tab("Moderacja", "/admin", "moderation".equals(active), queue().size()),
+                new Tab(
+                    "Zgłoszenia treści",
+                    "/admin/reports",
+                    "reports".equals(active),
+                    contentReports.countOpen()),
                 affected.isModerated()
                     ? new Tab(
                         "Powiązania",

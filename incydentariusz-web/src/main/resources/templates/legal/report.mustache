@@ -1,0 +1,26 @@
+{{! Zgłoszenie treści bezprawnej albo sprzecznej z regulaminem (R-LAW-6). }}
+{{> layout/header}}
+<div class="mx-auto w-full max-w-2xl">
+  <h1>Zgłoś treść</h1>
+  <p class="mt-2 muted">Tu zgłosisz stronę tego serwisu, która według Ciebie łamie prawo albo <a href="/terms" class="link">regulamin</a>. Zgłoszenie rozpatrzy człowiek, a decyzję z uzasadnieniem wyślemy e-mailem.</p>
+  <div class="alert-primary my-6" role="note"><span>Nie zgłaszaj tu nowego incydentu bezpieczeństwa ani naruszenia ochrony danych w swojej firmie. Od tego są właściwy CSIRT i Prezes UODO.</span></div>
+  {{#reportError}}<div class="alert-danger mb-4" role="alert">{{.}}</div>{{/reportError}}
+  {{#form}}
+  <form method="post" action="/report" class="card grid gap-4">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <div class="field"><label for="c-address" class="label">Adres strony</label><input id="c-address" name="address" class="input" maxlength="700" value="{{address}}" aria-describedby="c-address-hint" required><p id="c-address-hint" class="hint">Skopiuj go z paska przeglądarki albo podaj identyfikator incydentu.</p></div>
+    <div class="field"><label for="c-reason" class="label">Powód</label><select id="c-reason" name="reason" class="select" required><option value="">Wybierz…</option>{{#reasons}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/reasons}}</select></div>
+    <div class="field"><label for="c-text" class="label">Uzasadnienie</label><textarea id="c-text" name="explanation" class="textarea min-h-32" minlength="20" maxlength="{{maxExplanation}}" aria-describedby="c-text-hint" required>{{explanation}}</textarea><p id="c-text-hint" class="hint">Wskaż dokładnie, o który fragment chodzi i dlaczego jest niezgodny z prawem albo regulaminem.</p></div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="field"><label for="c-name" class="label">Imię i nazwisko albo nazwa</label><input id="c-name" name="name" class="input" autocomplete="name" maxlength="200" value="{{name}}" aria-describedby="c-who-hint"></div>
+      <div class="field"><label for="c-email" class="label">E-mail</label><input id="c-email" name="email" type="email" class="input" autocomplete="email" maxlength="254" value="{{email}}" aria-describedby="c-who-hint"></div>
+    </div>
+    <p id="c-who-hint" class="hint">Oba pola są wymagane. Wyjątek: {{anonymousReason}} można zgłosić bez podpisu. Osoby, których wpis zgłaszasz, nie dowiedzą się od nas, kto to zrobił.</p>
+    <label class="flex items-start gap-3 text-sm"><input type="checkbox" name="goodFaith" value="true" class="checkbox mt-0.5" required><span>Oświadczam, że składam zgłoszenie w dobrej wierze, a zawarte w nim informacje są według mnie prawdziwe i kompletne.</span></label>
+    <p class="hint">Danych ze zgłoszenia używamy tylko do jego rozpatrzenia. Więcej w <a href="/privacy" class="link">polityce prywatności</a>.</p>
+    <div><button type="submit" class="btn-primary">Wyślij zgłoszenie</button></div>
+  </form>
+  {{/form}}
+  {{#contact}}<p class="mt-4 text-sm muted">Możesz też napisać na adres <a href="mailto:{{.}}" class="link">{{.}}</a>.</p>{{/contact}}
+</div>
+{{> layout/footer}}

@@ -97,7 +97,7 @@ public class RegistrationService {
   }
 
   /** Adres bez odstępów i wielkich liter; niepoprawny jest odrzucany. */
-  static String checkEmail(String email) {
+  public static String checkEmail(String email) {
     String address = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
     if (address.length() > 254 || !EMAIL.matcher(address).matches()) {
       throw new RuleViolationException("Podaj poprawny adres e-mail.");

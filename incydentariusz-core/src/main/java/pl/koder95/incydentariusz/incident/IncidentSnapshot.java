@@ -79,6 +79,29 @@ public record IncidentSnapshot(
         i.isOccurredDateOnly());
   }
 
+  /** Ta sama treść bez wskazanych pól. */
+  IncidentSnapshot without(Set<ErasableField> fields) {
+    return new IncidentSnapshot(
+        fields.contains(ErasableField.TITLE) ? ErasableField.ERASED_TITLE : title,
+        fields.contains(ErasableField.SUMMARY) ? null : summary,
+        fields.contains(ErasableField.DESCRIPTION) ? null : description,
+        fields.contains(ErasableField.IMPACT) ? null : impact,
+        fields.contains(ErasableField.ROOT_CAUSE) ? null : rootCause,
+        fields.contains(ErasableField.RECOMMENDATIONS) ? null : recommendations,
+        severity,
+        status,
+        project,
+        categories,
+        affected,
+        detectedAt,
+        occurredAt,
+        detailsHidden,
+        leakedData,
+        fields.contains(ErasableField.LEAKED_DATA_NOTE) ? null : leakedDataNote,
+        detectedDateOnly,
+        occurredDateOnly);
+  }
+
   /** Pola różniące się od wcześniejszej treści. */
   Set<RevisionField> changesSince(IncidentSnapshot before) {
     Set<RevisionField> changed = EnumSet.noneOf(RevisionField.class);

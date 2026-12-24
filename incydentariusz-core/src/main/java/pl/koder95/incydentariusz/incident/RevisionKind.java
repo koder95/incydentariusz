@@ -9,5 +9,8 @@ public enum RevisionKind {
   BASELINE,
 
   /** Zmiana treści, statusu albo widoczności. */
-  CHANGED
+  CHANGED,
+
+  /** Usunięcie treści przez administrację, także z wcześniejszych rewizji. */
+  ERASED
 }

@@ -79,6 +79,35 @@ class RetentionJobIT {
     assertThat(mails(recipient)).isZero();
   }
 
+  @Test
+  void contentReportsDisappearThreeYearsAfterDecision() {
+    String path = "/orgs/" + TestData.uniqueSlug();
+    for (boolean decided : new boolean[] {true, false}) {
+      jdbc.sql(
+              """
+              insert into content_report
+                (path, reason, explanation, created_at, decision, justification, decided_at)
+              values (:path, 'OTHER', 'x', :now, case when :decided then 'DISMISSED' end,
+                case when :decided then 'x' end, case when :decided then cast(:now as timestamptz) end)
+              """)
+          .param("path", path)
+          .param("now", Timestamp.from(start))
+          .param("decided", decided)
+          .update();
+    }
+    Instant deadline =
+        start.atZone(ZoneOffset.UTC).plusYears(Retention.CONTENT_REPORT_YEARS).toInstant();
+    runAt(deadline.minus(MARGIN));
+    assertThat(reports(path)).isEqualTo(2);
+    runAt(deadline.plus(MARGIN));
+    // Nierozpatrzone czeka dalej.
+    assertThat(reports(path)).isEqualTo(1);
+  }
+
+  private int reports(String path) {
+    return count("select count(*) from content_report where path = :v", path);
+  }
+
   private void runAt(Instant now) {
     new RetentionJob(jdbc, Clock.fixed(now, ZoneOffset.UTC)).run();
   }

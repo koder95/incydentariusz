@@ -29,6 +29,8 @@ interface IncidentRevisionRepository extends JpaRepository<IncidentRevision, Lon
       """)
   List<RevisionEntry> entries(@Param("incidentId") Long incidentId, Limit limit);
 
+  java.util.List<IncidentRevision> findByIncidentId(Long incidentId);
+
   @Query(
       """
       select new pl.koder95.incydentariusz.incident.RevisionEntry(

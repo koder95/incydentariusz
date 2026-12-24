@@ -104,6 +104,12 @@ public class RevisionViews {
     if (e.kind() == RevisionKind.BASELINE) {
       return "Początek historii zmian";
     }
+    if (e.kind() == RevisionKind.ERASED) {
+      return "Administracja usunęła treść: "
+          + e.changed().stream()
+              .map(f -> label(f).toLowerCase(java.util.Locale.ROOT))
+              .collect(Collectors.joining(", "));
+    }
     if (e.changed().equals(List.of(RevisionField.STATUS))) {
       return "Status: " + Chip.of(e.status()).label();
     }

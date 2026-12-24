@@ -97,6 +97,12 @@ INCYDENTARIUSZ_INFORMANT_TOKEN=
 # Szyfruje sekrety weryfikacji kodem; utwórz raz: openssl rand -base64 32
 INCYDENTARIUSZ_SECRETS_KEY=
 
+# Kto prowadzi serwis: widać to w stopce i dokumentach. Bez tych danych nikt nie założy konta
+INCYDENTARIUSZ_LEGAL_OPERATOR=
+INCYDENTARIUSZ_LEGAL_EMAIL=
+INCYDENTARIUSZ_LEGAL_HOSTING=
+INCYDENTARIUSZ_LEGAL_MAIL_PROVIDER=
+
 DB_URL=jdbc:postgresql://postgres:5432/incydentariusz
 DB_USER=incydentariusz
 DB_PASSWORD=
@@ -127,6 +133,8 @@ Serwer musi mieć wyjście do serwera poczty, do centrali (`incydenty.koder95.pl
 Po pierwszym logowaniu usuń `INCYDENTARIUSZ_ADMIN_PASSWORD` z `.env` i wykonaj `docker compose up -d`. Hasło zostaje w bazie jako skrót.
 
 W każdej instancji powstaje też konto właściciela serwisu `kontakt@koder95.pl`. U informatora nie ma ono hasła, więc nie da się na nie zalogować.
+
+Zanim pokażesz serwis innym, przejdź listę z [wymogów prawnych](PRAWO.md#zanim-uruchomisz-serwis): dane operatora, umowy z dostawcami, sprawdzenie regulaminu i polityki prywatności.
 
 ## 2. Organizacje i zespoły
 
@@ -172,6 +180,8 @@ Gdy zespół ukryje szczegóły już wysłanego incydentu, centrala usunie je u 
 Otwiera go menu konta → „Moderacja”.
 
 - **Moderacja:** szkice czekające na publikację oraz włączanie i wyłączanie kont.
+- **Zgłoszenia treści:** każdy może zgłosić stronę, która łamie prawo albo regulamin. Rozpatrz zgłoszenie z uzasadnieniem. Zasady i terminy: [PRAWO.md](PRAWO.md#codzienna-obsługa).
+- **Blokada i usuwanie treści:** na stronie incydentu, w części „Moderacja”. Zablokowany incydent nie jest wysyłany do centrali, ale jej kopia zostaje: napisz do administracji centrali.
 - **Synchronizacja:** stan połączenia, ostatni błąd i kolejka.
 - **Zastrzeżone slugi:** nazwy, których nikt inny nie może użyć. Slugi `acme` i `kdr` należą do właściciela serwisu.
 - **Kategorie:** słownik tej instancji. Centrala rozpoznaje kategorie po slugu, a nieznanych nie pokazuje.
@@ -184,7 +194,7 @@ Menu konta → „Zgłoś incydent”. Powstaje **szkic**, który widzi tylko ze
 
 - **Wykrycie** ma od razu bieżącą datę i godzinę. Jeśli godzina nie jest znana, wyczyść ją, a incydent pokaże samą datę.
 - **Streszczenie** jest zawsze publiczne. Nie wpisuj w nim niczego poufnego.
-- **Kategorie:** przy kategorii związanej z wyciekiem można wskazać rodzaj danych. Opisz rodzaj i skalę, nigdy same dane.
+- **Kategorie:** przy kategorii związanej z wyciekiem można wskazać rodzaj danych. Opisz rodzaj i skalę, nigdy same dane. Danych osób, których dotyczy incydent, nie podawaj w żadnym polu.
 - **Widoczność:** ukrycie szczegółów zostawia publicznie tylko numer, tytuł, ważność, status, organizację, grupę, kategorie, daty i streszczenie.
 - **Dodatkowe podmioty:** obca organizacja będzie widoczna publicznie dopiero po potwierdzeniu przez jej zarządcę.
 
@@ -215,6 +225,8 @@ Menu konta → „Zgłoś incydent”. Powstaje **szkic**, który widzi tylko ze
 3. W zakładce „Raport naprawczy” napisz podsumowanie i opublikuj raport. Żaden wpis nie może już mieć stanu „Podejrzewane”.
 
 Do publikacji raportu bieżący stan luk widzą tylko analitycy i zarządcy. Potem wszyscy widzą stan z ostatniego opublikowanego raportu, chyba że szczegóły są ukryte.
+
+**Incydent tutaj to nie zgłoszenie do urzędu.** Jeśli przepisy tego wymagają, zgłoś go osobno do właściwego CSIRT, a naruszenie ochrony danych do Prezesa UODO w 72 godziny.
 
 ## 7. Praca zespołu
 

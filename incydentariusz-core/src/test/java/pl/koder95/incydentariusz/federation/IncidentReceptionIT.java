@@ -93,6 +93,21 @@ class IncidentReceptionIT {
         .containsExactly(3);
   }
 
+  /** Blokada w centrali nie znika, gdy informator przyśle następną rewizję (R-LAW-7). */
+  @Test
+  void blockSurvivesNextRevisions() {
+    receive(message(1));
+    incidents.block(id, "Dane osobowe w opisie");
+    assertThat(receive(message(2))).isTrue();
+    Incident incident = incidents.get(id);
+    assertThat(incident.getTitle()).isEqualTo("Tytuł 2");
+    assertThat(incident.isBlocked()).isTrue();
+    assertThat(access.canView(null, incident)).isFalse();
+    assertThat(access.canView(user, incident)).isTrue();
+    incidents.unblock(id);
+    assertThat(access.canView(null, incidents.get(id))).isTrue();
+  }
+
   /** Centrala nie zna kategorii wycieku od informatora, ale rodzaj danych zostaje. */
   @Test
   void leakedDataIsReceivedAndDisappearsWithHistory() {

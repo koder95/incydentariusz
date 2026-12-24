@@ -116,6 +116,12 @@ public class Incident {
   @Column(nullable = false)
   private boolean received;
 
+  @Column(name = "blocked_at")
+  private Instant blockedAt;
+
+  @Column(name = "block_reason", length = 2000)
+  private String blockReason;
+
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "author_id", updatable = false)
   private AppUser author;
@@ -241,6 +247,31 @@ public class Incident {
     this.detailsHidden = detailsHidden;
   }
 
+  void block(String reason, Instant now) {
+    this.blockedAt = now;
+    this.blockReason = reason;
+  }
+
+  void unblock() {
+    this.blockedAt = null;
+    this.blockReason = null;
+  }
+
+  /** Usuwa treść wskazanych pól. */
+  void erase(Set<ErasableField> fields) {
+    for (ErasableField field : fields) {
+      switch (field) {
+        case TITLE -> title = ErasableField.ERASED_TITLE;
+        case SUMMARY -> summary = null;
+        case DESCRIPTION -> descriptionMd = null;
+        case IMPACT -> impact = null;
+        case ROOT_CAUSE -> rootCause = null;
+        case RECOMMENDATIONS -> recommendations = null;
+        case LEAKED_DATA_NOTE -> leakedDataNote = null;
+      }
+    }
+  }
+
   void touch(Instant now) {
     this.updatedAt = now;
   }
@@ -339,6 +370,23 @@ public class Incident {
   /** Czy incydent prowadzi informator. W centrali jest wtedy tylko do odczytu. */
   public boolean isReceived() {
     return received;
+  }
+
+  /**
+   * Czy administracja zablokowała incydent. Widzi go wtedy tylko zespół organizacji, a blokada w
+   * centrali trwa mimo kolejnych rewizji od informatora (R-LAW-7).
+   */
+  public boolean isBlocked() {
+    return blockedAt != null;
+  }
+
+  public Instant getBlockedAt() {
+    return blockedAt;
+  }
+
+  /** Uzasadnienie blokady dla zespołu. */
+  public String getBlockReason() {
+    return blockReason;
   }
 
   public AppUser getAuthor() {

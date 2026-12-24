@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Limity prób: logowanie (5 nieudanych w 15 minut na adres e-mail i 20 na adres IP), kody drugiego
- * składnika (5 w 15 minut na konto) oraz rejestracja i prośby o hasło (po 5 na godzinę z jednego
- * adresu IP).
+ * składnika (5 w 15 minut na konto), rejestracja i prośby o hasło (po 5 na godzinę z jednego adresu
+ * IP) oraz zgłoszenia treści (10 na godzinę z adresu IP).
  */
 @Component
 public class AbuseProtection {
@@ -19,6 +19,7 @@ public class AbuseProtection {
   static final int REGISTRATIONS_PER_ADDRESS = 5;
   static final int RESETS_PER_ADDRESS = 5;
   static final int CODES_PER_ACCOUNT = 5;
+  static final int REPORTS_PER_ADDRESS = 10;
 
   /** Komunikat po wyczerpaniu prób kodu. */
   public static final String CODES_BLOCKED = "Za dużo prób. Spróbuj ponownie za 15 minut.";
@@ -28,6 +29,7 @@ public class AbuseProtection {
   private final RequestThrottle registrations;
   private final RequestThrottle resets;
   private final RequestThrottle codes;
+  private final RequestThrottle reports;
 
   AbuseProtection(Clock clock) {
     Duration quarter = Duration.ofMinutes(15);
@@ -35,6 +37,7 @@ public class AbuseProtection {
     this.addressFailures = new RequestThrottle(FAILURES_PER_ADDRESS, quarter, clock);
     this.registrations = new RequestThrottle(REGISTRATIONS_PER_ADDRESS, Duration.ofHours(1), clock);
     this.resets = new RequestThrottle(RESETS_PER_ADDRESS, Duration.ofHours(1), clock);
+    this.reports = new RequestThrottle(REPORTS_PER_ADDRESS, Duration.ofHours(1), clock);
     this.codes = new RequestThrottle(CODES_PER_ACCOUNT, quarter, clock);
   }
 
@@ -75,6 +78,11 @@ public class AbuseProtection {
   /** Czy z tego adresu można jeszcze prosić o hasło; wywołanie liczy się jako próba. */
   public boolean tryPasswordReset(HttpServletRequest request) {
     return resets.tryRecord(request.getRemoteAddr());
+  }
+
+  /** Czy z tego adresu można jeszcze zgłaszać treści; wywołanie liczy się jako próba. */
+  public boolean tryReport(HttpServletRequest request) {
+    return reports.tryRecord(request.getRemoteAddr());
   }
 
   /** Nowe hasło zdejmuje blokadę logowania po nieudanych próbach. */

@@ -238,6 +238,49 @@ public class IncidentService {
   }
 
   /**
+   * Blokuje opublikowany incydent: od tej chwili widzi go tylko zespół organizacji (R-LAW-7).
+   *
+   * @param reason uzasadnienie dla zespołu
+   * @throws RuleViolationException gdy incydent jest szkicem albo jest już zablokowany
+   */
+  public Incident block(IncidentId id, String reason) {
+    Incident incident = lock(id);
+    if (!incident.getStatus().isPublic()) {
+      throw new RuleViolationException("Szkicu nie trzeba blokować: widzi go tylko zespół.");
+    }
+    if (incident.isBlocked()) {
+      throw new RuleViolationException("Ten incydent jest już zablokowany.");
+    }
+    incident.block(reason, clock.instant());
+    return incident;
+  }
+
+  /** Zdejmuje blokadę. */
+  public Incident unblock(IncidentId id) {
+    Incident incident = lock(id);
+    if (!incident.isBlocked()) {
+      throw new RuleViolationException("Ten incydent nie jest zablokowany.");
+    }
+    incident.unblock();
+    return incident;
+  }
+
+  /**
+   * Usuwa treść pól z incydentu i całej jego historii (R-LAW-7). Historia zapisuje, które pola
+   * wyczyszczono, ale nie ich treść.
+   */
+  public Incident erase(IncidentId id, Set<ErasableField> fields, AppUser actor) {
+    if (fields.isEmpty()) {
+      throw new RuleViolationException("Wskaż co najmniej jedno pole.");
+    }
+    Incident incident = lock(id);
+    incident.erase(fields);
+    revisions.erased(incident, fields, actor);
+    incident.touch(clock.instant());
+    return incident;
+  }
+
+  /**
    * Usuwa szkic. Opublikowanych incydentów się nie usuwa, można je najwyżej odrzucić.
    *
    * @param id identyfikator szkicu
@@ -372,6 +415,11 @@ public class IncidentService {
       }
       if (!q.includeDrafts()) {
         where.add(cb.notEqual(root.get("status"), IncidentStatus.DRAFT));
+      }
+      if (q.onlyBlocked()) {
+        where.add(cb.isNotNull(root.get("blockedAt")));
+      } else if (!q.includeDrafts()) {
+        where.add(cb.isNull(root.get("blockedAt")));
       }
       if (!q.excludedOrganizations().isEmpty()) {
         where.add(cb.not(root.get("ownerOrganization").get("id").in(q.excludedOrganizations())));

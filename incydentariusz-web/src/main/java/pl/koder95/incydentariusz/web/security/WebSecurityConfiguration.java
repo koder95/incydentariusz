@@ -106,7 +106,12 @@ public class WebSecurityConfiguration {
                 .requestMatchers(HEAD, "/api/v1/**", "/feeds/**")
                 .permitAll()
                 .requestMatchers(
-                    POST, "/register", "/unsubscribe", "/password/forgot", "/password/reset")
+                    POST,
+                    "/register",
+                    "/report",
+                    "/unsubscribe",
+                    "/password/forgot",
+                    "/password/reset")
                 .permitAll()
                 // Krok klucza dostępu: wystarczy hasło, bo tu dodaje się drugi składnik.
                 .requestMatchers(GET, "/login/passkey")

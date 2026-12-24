@@ -189,6 +189,11 @@ class OrganizationController {
                     .status(IncidentStatus.DRAFT))
             : List.of());
     model.addAttribute(
+        "blocked",
+        access.isMember(account.get(), organization)
+            ? search(IncidentQuery.builder().organization(org.slug()).onlyBlocked(true))
+            : List.of());
+    model.addAttribute(
         "projects",
         organizations.projects(org.slug()).stream()
             .map(p -> views.project(p, perProject))

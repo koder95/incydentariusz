@@ -14,7 +14,7 @@ interface IncidentAffectedRepository extends JpaRepository<IncidentAffected, Lon
   String VISIBLE =
       " a.organization.id = :organizationId and i.ownerOrganization.id <> :organizationId"
           + " and i.status <> pl.koder95.incydentariusz.incident.IncidentStatus.DRAFT"
-          + " and i.detailsHidden = false";
+          + " and i.detailsHidden = false and i.blockedAt is null";
 
   @Query(
       "select a from IncidentAffected a join fetch a.incident i join fetch i.ownerOrganization"

@@ -113,6 +113,12 @@ INCYDENTARIUSZ_ADMIN_PASSWORD=
 # Szyfruje sekrety weryfikacji kodem; utwórz raz: openssl rand -base64 32
 INCYDENTARIUSZ_SECRETS_KEY=
 
+# Kto prowadzi serwis: widać to w stopce i dokumentach. Bez tych danych nikt nie założy konta
+INCYDENTARIUSZ_LEGAL_OPERATOR=
+INCYDENTARIUSZ_LEGAL_EMAIL=
+INCYDENTARIUSZ_LEGAL_HOSTING=
+INCYDENTARIUSZ_LEGAL_MAIL_PROVIDER=
+
 DB_URL=jdbc:postgresql://postgres:5432/incydentariusz
 DB_USER=incydentariusz
 DB_PASSWORD=
@@ -141,6 +147,8 @@ docker compose logs -f app
 Tabele w bazie powstają same przy pierwszym starcie. Stan serwisu podaje `/actuator/health` (oczekiwany wynik: `UP`). W dzienniku powinien być wpis „Klucz roboczy centrali jest ważny do …”.
 
 Serwer musi mieć wyjście do serwera poczty oraz do `services.nvd.nist.gov` i `cwe.mitre.org` (katalogi CVE i CWE). Bez katalogów w sieci ustaw `INCYDENTARIUSZ_CATALOG_ONLINE=false`.
+
+Zanim pokażesz serwis innym, przejdź listę z [wymogów prawnych](PRAWO.md#zanim-uruchomisz-serwis): dane operatora, umowy z dostawcami, sprawdzenie regulaminu i polityki prywatności.
 
 ## 3. Pierwsze logowanie
 
@@ -208,6 +216,8 @@ Informator pobiera te decyzje przy synchronizacji i stosuje je u siebie.
 Panel otwiera menu konta → „Moderacja”.
 
 - **Moderacja:** szkice czekające na publikację oraz włączanie i wyłączanie kont. Wyłączone konto od razu traci dostęp. Tu też wyłączysz weryfikację kodem osobie, która straciła telefon.
+- **Zgłoszenia treści:** każdy może zgłosić stronę, która łamie prawo albo regulamin. Rozpatrz zgłoszenie z uzasadnieniem; możesz od razu zablokować incydent. Zasady i terminy: [PRAWO.md](PRAWO.md#codzienna-obsługa).
+- **Blokada i usuwanie treści:** na stronie incydentu, w części „Moderacja”. Blokada działa w centrali także po kolejnych zmianach od informatora, ale on sam dowiaduje się o niej tylko z e-maila do zarządców. Najlepiej napisz też do niego.
 - **Zastrzeżone slugi:** nazwy, których nikt inny nie może użyć. `acme` i `kdr` są zastrzeżone na stałe.
 - **Kategorie:** wspólny słownik. Centrala rozpoznaje kategorie informatorów po slugu, a nieznane pomija, więc warto ustalić z informatorami te same slugi.
 - **Weryfikacja:** znacznik „Zweryfikowana” nadajesz na stronie organizacji.

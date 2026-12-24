@@ -1,0 +1,28 @@
+{{! Blokada i usuwanie treści przez administrację (R-LAW-7). Kontekst: publicId, moderation. }}
+{{#moderation}}
+<section id="moderation" class="card" aria-labelledby="mod-h">
+  <h2 id="mod-h" class="mb-1">Moderacja</h2>
+  <p class="mb-3 text-sm muted">Widzi ją tylko administracja. Uzasadnienie dostaną zarządcy organizacji i autor. {{#received}}Incydent prowadzi informator: blokada zostanie po jego kolejnych zmianach, ale usunięte pole może wrócić z następną rewizją.{{/received}}{{#sent}}Decyzja dotyczy tej instancji. Jeśli incydent jest już w centrali, napisz też do jej administracji.{{/sent}}</p>
+  <div class="grid gap-2">
+    {{#blockable}}
+    <details><summary class="btn-light btn-sm cursor-pointer text-danger">{{#blocked}}Zdejmij blokadę…{{/blocked}}{{^blocked}}Zablokuj incydent…{{/blocked}}</summary>
+      <form method="post" action="/admin/incidents/{{publicId}}/{{#blocked}}unblock{{/blocked}}{{^blocked}}block{{/blocked}}" class="surface-muted mt-2 grid gap-3 p-3">
+        {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+        <p class="text-xs">{{#blocked}}Incydent znów będzie publiczny.{{/blocked}}{{^blocked}}Incydent zniknie dla wszystkich poza zespołem: ze stron, wyszukiwarki, API, kanału Atom i powiadomień.{{/blocked}}</p>
+        <div class="field"><label for="mod-block" class="label">Uzasadnienie</label><textarea id="mod-block" name="justification" class="textarea min-h-20" minlength="10" maxlength="2000" required></textarea></div>
+        <button type="submit" class="{{#blocked}}btn-primary{{/blocked}}{{^blocked}}btn-danger{{/blocked}} btn-sm">{{#blocked}}Zdejmij blokadę{{/blocked}}{{^blocked}}Zablokuj{{/blocked}}</button>
+      </form>
+    </details>
+    {{/blockable}}
+    <details><summary class="btn-light btn-sm cursor-pointer text-danger">Usuń treść pól…</summary>
+      <form method="post" action="/admin/incidents/{{publicId}}/erase" class="surface-muted mt-2 grid gap-3 p-3">
+        {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+        <p class="text-xs">Na przykład dane osobowe. Treść zniknie z incydentu i całej historii zmian, <strong>czego nie da się cofnąć</strong>. Wpisy osi czasu, IoC, źródła i załączniki usuwa się osobno.</p>
+        <fieldset class="grid gap-1"><legend class="label mb-1">Pola</legend>{{#fields}}<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="fields" value="{{value}}">{{label}}</label>{{/fields}}</fieldset>
+        <div class="field"><label for="mod-erase" class="label">Uzasadnienie</label><textarea id="mod-erase" name="justification" class="textarea min-h-20" minlength="10" maxlength="2000" aria-describedby="mod-erase-hint" required></textarea><p id="mod-erase-hint" class="hint">Nie powtarzaj w nim usuwanych danych.</p></div>
+        <button type="submit" class="btn-danger btn-sm">Usuń na zawsze</button>
+      </form>
+    </details>
+  </div>
+</section>
+{{/moderation}}

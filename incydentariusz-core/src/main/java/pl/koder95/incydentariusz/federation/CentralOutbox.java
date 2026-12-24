@@ -16,7 +16,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Incydenty czekające na wysłanie do centrali. Wiersze oznaczają wyzwalacze w bazie, w transakcji
- * zmiany, więc żadna droga edycji nie może ich pominąć. Szkice nigdy tu nie trafiają.
+ * zmiany, więc żadna droga edycji nie może ich pominąć. Szkice nigdy tu nie trafiają, a zablokowane
+ * czekają na zdjęcie blokady.
  */
 @Component
 public class CentralOutbox {
@@ -53,7 +54,7 @@ public class CentralOutbox {
             """
             select i.public_id, i.title, b.attempts, b.last_error
             from central_outbox b join incident i on i.id = b.incident_id
-            where b.change_no > b.handled_change_no
+            where b.change_no > b.handled_change_no and i.blocked_at is null
             order by b.last_error is null, b.next_attempt_at, i.id limit :limit
             """)
         .param("limit", limit)
@@ -64,7 +65,11 @@ public class CentralOutbox {
 
   @Transactional(readOnly = true)
   public long countWaiting() {
-    return jdbc.sql("select count(*) from central_outbox where change_no > handled_change_no")
+    return jdbc.sql(
+            """
+            select count(*) from central_outbox b join incident i on i.id = b.incident_id
+            where b.change_no > b.handled_change_no and i.blocked_at is null
+            """)
         .query(Long.class)
         .single();
   }
@@ -81,7 +86,7 @@ public class CentralOutbox {
             join incident i on i.id = b.incident_id
             join organization o on o.id = i.owner_organization_id
             where b.change_no > b.handled_change_no and b.next_attempt_at <= :now
-              and o.slug in (:organizations)
+              and o.slug in (:organizations) and i.blocked_at is null
             order by b.next_attempt_at, b.incident_id limit :limit
             """)
         .param("now", Timestamp.from(clock.instant()))

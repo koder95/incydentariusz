@@ -112,6 +112,25 @@ public class RevisionService {
     return true;
   }
 
+  /**
+   * Usuwa treść pól ze wszystkich rewizji i zapisuje, że to zrobiono. Wywołujący usunął ją już z
+   * incydentu i trzyma jego blokadę.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void erased(Incident incident, Set<ErasableField> fields, AppUser actor) {
+    int last = 0;
+    for (IncidentRevision revision : revisions.findByIncidentId(incident.getId())) {
+      revision.replaceSnapshot(json.writeValueAsString(parse(revision).without(fields)));
+      last = Math.max(last, revision.getNumber());
+    }
+    String names =
+        fields.stream()
+            .map(f -> f.revisionField().name())
+            .distinct()
+            .collect(Collectors.joining(","));
+    save(incident, last + 1, RevisionKind.ERASED, names, IncidentSnapshot.of(incident), actor);
+  }
+
   private void save(
       Incident incident,
       int number,

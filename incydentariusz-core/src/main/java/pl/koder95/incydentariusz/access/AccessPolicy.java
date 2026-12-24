@@ -106,9 +106,17 @@ public class AccessPolicy {
     return isAdmin(user);
   }
 
-  /** Szkice widzą członkowie organizacji; opublikowane incydenty są publiczne. */
+  /** Rozpatrywanie zgłoszeń treści, blokowanie i usuwanie treści: administrator (R-LAW-6). */
+  public boolean canModerateContent(AppUser user) {
+    return isAdmin(user);
+  }
+
+  /**
+   * Szkice i zablokowane incydenty widzą członkowie organizacji; pozostałe opublikowane są
+   * publiczne.
+   */
   public boolean canView(AppUser user, Incident incident) {
-    return incident.getStatus() != IncidentStatus.DRAFT
+    return incident.getStatus() != IncidentStatus.DRAFT && !incident.isBlocked()
         || isMember(user, incident.getOwnerOrganization());
   }
 

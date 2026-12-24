@@ -69,6 +69,12 @@ public class RetentionJob {
             "delete from notification where created_at < :limit",
             now.atZone(ZoneOffset.UTC).minusMonths(Retention.NOTIFICATION_MONTHS).toInstant(),
             null));
+    removed.put(
+        "zgłoszenia treści",
+        delete(
+            "delete from content_report where decided_at < :limit",
+            now.atZone(ZoneOffset.UTC).minusYears(Retention.CONTENT_REPORT_YEARS).toInstant(),
+            null));
     if (removed.values().stream().anyMatch(n -> n > 0)) {
       log.info("Usunięto dane po okresie przechowywania: {}.", removed);
     }

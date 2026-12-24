@@ -127,6 +127,16 @@ public class AccountDataService {
             """,
             id));
     data.put(
+        "zgloszenia_tresci",
+        rows(
+            """
+            select path as czego, reason as powod, explanation as uzasadnienie,
+              reporter_name as podpis, reporter_email as email, created_at as kiedy,
+              decision as decyzja, justification as uzasadnienie_decyzji, decided_at as rozpatrzono
+            from content_report where reporter_id = :id order by id
+            """,
+            id));
+    data.put(
         "wpisy",
         rows(
             """
@@ -179,6 +189,10 @@ public class AccountDataService {
     for (String table : OWN_TABLES) {
       jdbc.sql("delete from " + table + " where user_id = :id").param("id", userId).update();
     }
+    // Zgłoszenie treści zostaje do końca swojego okresu, ale już bez związku z kontem.
+    jdbc.sql("update content_report set reporter_id = null where reporter_id = :id")
+        .param("id", userId)
+        .update();
     jdbc.sql("delete from user_entities where name = :email").param("email", email).update();
     jdbc.sql("delete from outbox_email where recipient = :email").param("email", email).update();
     events.publishEvent(

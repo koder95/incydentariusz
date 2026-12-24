@@ -31,7 +31,7 @@ Przepisy i to, kogo dotyczą, opisuje [PRAWO.md](PRAWO.md). Każda instancja ma 
 | 2 | Informacja o danych i akceptacja regulaminu przy rejestracji (od 16 lat), „Zgłosił” ukryte przed gośćmi | ✅ |
 | 3 | „Twoje dane”: pobranie, poprawienie, usunięcie konta (wpisy zostają bez autora) | ✅ |
 | 4 | Okresy przechowywania i codzienne usuwanie | ✅ |
-| 5 | Zgłaszanie treści, decyzje z uzasadnieniem, blokada incydentu, czyszczenie danych z historii | ⬜ |
+| 5 | Zgłaszanie treści, decyzje z uzasadnieniem, blokada incydentu, czyszczenie danych z historii | ✅ |
 | 6 | Przegląd WCAG 2.1 AA, lista kontrolna i wzory dla operatora, `SECURITY.md` | ⬜ |
 | 7 | Po stronie właściciela: dane do stopki, umowy powierzenia z hostingiem i pocztą, sprawdzenie tekstów przez prawnika | ⬜ |
 
@@ -97,7 +97,7 @@ Podjęte 24.12.2026:
 
 ## 5. Zasady dla każdego PR
 
-- Zmiana schematu to nowy changeset, od `027` wzwyż.
+- Zmiana schematu to nowy changeset, od `029` wzwyż.
 - Test przypadku dozwolonego i zabronionego dla każdej reguły dostępu.
 - Aktualizacja `WYMAGANIA.md`, a dla nowych zmiennych także README i `compose.yaml`.
 - `./mvnw -B verify` z działającym Dockerem, bez testów „Skipped”.

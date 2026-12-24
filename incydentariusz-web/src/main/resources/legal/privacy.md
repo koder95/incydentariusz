@@ -36,7 +36,7 @@ Podstawa: umowa o korzystanie z serwisu (art. 6 ust. 1 lit. b RODO), a dla danyc
 
 Incydenty publikują organizacje. Opis incydentu nie powinien zawierać danych osób, których dotyczy. Jeśli mimo to znajdziesz w serwisie swoje dane, [zgłoś to]({{baseUrl}}/report) albo napisz na {{email}}.
 
-Zgłoszenie treści zawiera to, co wpiszesz, i Twój adres e-mail. Potrzebujemy ich, żeby rozpatrzyć zgłoszenie i na nie odpowiedzieć (art. 6 ust. 1 lit. c i f RODO). Powodu i treści Twojego zgłoszenia nie przekazujemy razem z Twoim adresem osobie, której wpis zgłaszasz.
+Zgłoszenie treści zawiera to, co wpiszesz, w tym Twoje imię i nazwisko albo nazwę oraz adres e-mail. Potrzebujemy ich, żeby rozpatrzyć zgłoszenie i na nie odpowiedzieć (art. 6 ust. 1 lit. c i f RODO). Osobom, których wpis zgłaszasz, nie mówimy, od kogo pochodzi zgłoszenie.
 
 ## Komu przekazujemy dane
 
@@ -53,7 +53,7 @@ Zgłoszenie treści zawiera to, co wpiszesz, i Twój adres e-mail. Potrzebujemy 
 - Dostawcy poczty, która wysyła wiadomości.
 {{/mailProvider}}
 {{#sends}}
-- Centrali rejestru ({{centralUrl}}): opublikowane incydenty organizacji, które ją do tego upoważniły. Nie wysyłamy nazw ani adresów osób z zespołu.
+- Centrali rejestru ({{centralUrl}}): opublikowane incydenty organizacji, które ją do tego upoważniły. Nie wysyłamy nazw ani adresów osób z zespołu. Centrala dostaje też treść wyszukiwania w „Innych instancjach”, bez informacji, kto szuka.
 {{/sends}}
 - Organom, które mają prawo zażądać danych.
 

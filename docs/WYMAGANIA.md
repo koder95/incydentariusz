@@ -121,6 +121,9 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Podgląd zadań i checklist incydentu (R-TASK-4) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Odhaczanie checklisty (R-TASK-2) | — | — | przypisane | przypisane | przypisane | ✓ |
 | Tworzenie zadań i przypisywanie osób (R-TASK-1) | — | — | — | — | ✓ | ✓ |
+| Zgłoszenie treści (R-LAW-6) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Zablokowany incydent organizacji (R-LAW-7) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Decyzje o zgłoszeniach, blokada, usuwanie treści | — | — | — | — | — | ✓ |
 | Panel `/admin` | — | — | — | — | — | ✓ |
 | Informatorzy: lista, szczegóły, rejestracja | — | — | — | — | — | ✓ |
 
@@ -168,7 +171,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   | `RESOLVED`, `REJECTED` | `INVESTIGATING` |
 
   Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści. Wejście do dalszych etapów z `PUBLISHED` i ponowne otwarcie z `REJECTED` wymagają określenia słabości (R-VULN-7).
-- **R-INC-4** ✅ Usunąć można tylko szkic. Opublikowany incydent można najwyżej odrzucić (`REJECTED`).
+- **R-INC-4** ✅ Usunąć można tylko szkic. Opublikowany incydent zespół może najwyżej odrzucić (`REJECTED`), a administrator zablokować (R-LAW-7).
 - **R-INC-5** ✅ Markdown jest renderowany do bezpiecznego HTML.
   - commonmark z sanityzacją OWASP;
   - surowy HTML jest wyświetlany jako tekst;
@@ -427,7 +430,15 @@ Przepisy i obowiązki prowadzących instancję opisuje [PRAWO.md](PRAWO.md).
   - zmiana nazwy; zmiana adresu po haśle i potwierdzeniu linkiem z nowej skrzynki, z wiadomością na dotychczasową;
   - **usunięcie konta** po haśle i kodzie, jeśli jest włączony. Znikają dane osobowe, członkostwa, subskrypcje, powiadomienia, przypisania i metody logowania. Wpisy zostają w organizacji z podpisem „Konto usunięte”, a sesje się kończą;
   - nie można usunąć ostatniego zarządcy organizacji ani administratora. Inne konta może usunąć także administrator, na wniosek.
-- **R-LAW-5** ✅ **Okresy przechowywania** pilnuje codzienne zadanie: konto bez potwierdzonego adresu 7 dni, wygasłe linki 1 dzień, e-maile w kolejce 30 dni, powiadomienia 12 miesięcy. Te same stałe wypełniają tekst polityki prywatności.
+- **R-LAW-5** ✅ **Okresy przechowywania** pilnuje codzienne zadanie: konto bez potwierdzonego adresu 7 dni, wygasłe linki 1 dzień, e-maile w kolejce 30 dni, powiadomienia 12 miesięcy. Zgłoszenia treści znikają 3 lata po decyzji. Te same stałe wypełniają tekst polityki prywatności.
+- **R-LAW-6** ✅ **Zgłoszenie treści** (`/report`) może wysłać każda osoba, bez konta: adres strony w serwisie, powód, uzasadnienie, podpis, e-mail i oświadczenie o dobrej wierze. Bez podpisu i adresu można zgłosić tylko seksualne wykorzystywanie dziecka.
+  - Limit: 10 zgłoszeń z adresu IP na godzinę. Odpowiedź nie zdradza, czy pod adresem jest coś niepublicznego.
+  - Zgłoszenia rozpatruje administrator (`/admin/reports`): blokuje incydent, zapisuje inne działania albo odrzuca zgłoszenie. Decyzja wymaga uzasadnienia.
+  - Osoba zgłaszająca dostaje e-mailem potwierdzenie i decyzję. O działaniach dowiadują się zarządcy organizacji i autor, ale nie kto zgłosił. Każda decyzja ma pouczenie o odwołaniu.
+- **R-LAW-7** ✅ **Moderacja incydentu** przez administratora, zawsze z uzasadnieniem dla zespołu:
+  - **Blokada** opublikowanego incydentu. Widzi go wtedy tylko zespół organizacji, z powodem. Dla pozostałych pod adresem jest 404, a incydentu nie ma w listach, wyszukiwarce, statystykach, API, Atom, powiązaniach i powiadomieniach. Blokadę można zdjąć.
+  - W centrali blokada dotyczy jej kopii i trwa po kolejnych rewizjach od informatora. U informatora wstrzymuje wysyłanie do centrali.
+  - **Usunięcie treści** wskazanych pól z incydentu i całej historii zmian. Historia pokazuje zespołowi, które pola wyczyszczono, ale nie ich treść.
 
 ## 15. Wymagania techniczne
 
@@ -473,3 +484,4 @@ Przepisy i obowiązki prowadzących instancję opisuje [PRAWO.md](PRAWO.md).
 8. (KM 7) Zarządca tworzy zadanie „Analiza” z krokiem zmieniającym status na „W analizie” i przypisuje dwie osoby z rolą analityka. Jedna odhacza krok bez podpiętego CWE i dostaje odmowę, a po podpięciu CWE status się zmienia. Druga widzi krok jako odhaczony, a w jej widoku „Moje zadania” już go nie ma. Analityk bez przypisania nie może go odhaczyć, a gość nie widzi checklisty.
 9. Osoba, która nie pamięta hasła, ustawia nowe linkiem z e-maila, a jej otwarte sesje się kończą. Włącza weryfikację kodem i od tej pory po samym haśle nie widzi szkiców ani ustawień, dopóki nie poda kodu z aplikacji albo kodu zapasowego.
 10. Osoba zakłada konto po akceptacji regulaminu, pobiera swoje dane i usuwa konto. Jej adresu i nazwy nie ma już nigdzie w bazie, a jej wpisy zostają w organizacji bez podpisu.
+11. Osoba bez konta zgłasza incydent z danymi osobowymi. Administrator blokuje go z uzasadnieniem, a zgłaszająca osoba i zarządcy organizacji dostają decyzję. Gość widzi pod adresem 404, a zespół powód. Po usunięciu opisu, także z historii, administrator zdejmuje blokadę.

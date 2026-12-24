@@ -21,6 +21,7 @@
     {{#attachmentsUrl}}<a href="{{.}}" class="btn-flat">Załączniki</a>{{/attachmentsUrl}}
     {{#canAttach}}<button type="button" class="btn-flat" data-dialog-open="attachment-new">Dodaj załącznik</button>{{/canAttach}}
     {{#canEdit}}<a href="/incidents/{{publicId}}/edit" class="btn-flat">Edytuj</a>{{/canEdit}}
+    {{#reportable}}<a href="/report?address=/incidents/{{publicId}}" class="btn-light" rel="nofollow">Zgłoś treść</a>{{/reportable}}
   </div>
 </div>
 {{#showActions}}
@@ -54,6 +55,9 @@
 {{/weaknessMissing}}
 {{#canAttach}}{{> partials/attachment-form}}{{/canAttach}}
 {{/i}}
+{{#blockReason}}
+<div class="alert-danger mb-6" role="note"><div class="min-w-0"><p><strong>Incydent zablokowany przez administrację.</strong> Widzi go tylko zespół organizacji. Pouczenie o odwołaniu jest w e-mailu do zarządców.</p><p class="mt-1 whitespace-pre-wrap break-words">{{.}}</p></div></div>
+{{/blockReason}}
 {{#readOnlyHere}}
 <div class="alert-primary mb-6" role="note"><span>Ten incydent prowadzi inna instancja serwisu. Tutaj jest tylko do odczytu, a zmiany przychodzą stamtąd.</span></div>
 {{/readOnlyHere}}

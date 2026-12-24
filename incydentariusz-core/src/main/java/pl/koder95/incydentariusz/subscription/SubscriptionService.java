@@ -212,7 +212,10 @@ public class SubscriptionService {
               yield i == null
                   ? missing(s)
                   : new FollowedTarget(
-                      s, i.getPublicId() + " · " + i.getTitle(), "/incidents/" + i.getPublicId());
+                      s,
+                      // Tytułu zablokowanego incydentu nie widzi już osoba spoza zespołu.
+                      i.isBlocked() ? i.getPublicId() : i.getPublicId() + " · " + i.getTitle(),
+                      "/incidents/" + i.getPublicId());
             }
           };
       described.add(target);

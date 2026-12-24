@@ -18,7 +18,8 @@ import java.util.Set;
  * @param detectedTo wykryte przed
  * @param ioc wskaźnik kompromitacji; pasuje dokładna wartość po normalizacji
  * @param detailsScope czyje ukryte szczegóły widzi pytający; ogranicza wyniki szukania po IoC
- * @param includeDrafts czy uwzględniać szkice (tylko dla analityków)
+ * @param includeDrafts czy uwzględniać szkice (tylko dla zespołu i administracji)
+ * @param onlyBlocked czy szukać tylko zablokowanych (jak wyżej); bez tego są pomijane
  * @param excludedOrganizations identyfikatory pomijanych organizacji
  * @param excludedIncidents identyfikatory pomijanych incydentów
  */
@@ -35,6 +36,7 @@ public record IncidentQuery(
     String ioc,
     DetailsScope detailsScope,
     boolean includeDrafts,
+    boolean onlyBlocked,
     Set<Long> excludedOrganizations,
     Set<Long> excludedIncidents) {
 
@@ -61,6 +63,7 @@ public record IncidentQuery(
     private String ioc;
     private DetailsScope detailsScope = DetailsScope.PUBLIC;
     private boolean includeDrafts;
+    private boolean onlyBlocked;
     private Set<Long> excludedOrganizations = Set.of();
     private Set<Long> excludedIncidents = Set.of();
 
@@ -122,6 +125,11 @@ public record IncidentQuery(
       return this;
     }
 
+    public Builder onlyBlocked(boolean onlyBlocked) {
+      this.onlyBlocked = onlyBlocked;
+      return this;
+    }
+
     /** Pomija incydenty wskazanych organizacji i wskazane incydenty. */
     public Builder excluding(Set<Long> organizations, Set<Long> incidents) {
       this.excludedOrganizations = Set.copyOf(organizations);
@@ -143,6 +151,7 @@ public record IncidentQuery(
           ioc,
           detailsScope,
           includeDrafts,
+          onlyBlocked,
           excludedOrganizations,
           excludedIncidents);
     }

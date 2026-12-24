@@ -164,6 +164,8 @@ class PagesIT {
         "/terms",
         "/contact",
         "/accessibility",
+        "/report",
+        "/report?address=/orgs/acme",
         "/account-deleted");
   }
 
@@ -2363,6 +2365,109 @@ class PagesIT {
     MvcTestResult result = mvc.get().uri(url).with(as).exchange();
     assertThat(result).hasStatusOk();
     return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+  }
+
+  /** Zgłoszenie bez konta, decyzja administracji i blokada niewidoczna z zewnątrz (R-LAW-6, 7). */
+  @Test
+  void reportedIncidentIsBlockedForEveryoneOutsideTheTeam() throws Exception {
+    RequestPostProcessor admin = user(ADMIN).roles("ADMIN");
+    RequestPostProcessor analyst = user(ANALYST).roles("READER");
+    RequestPostProcessor outsider = user("ktos@example.test").roles("READER");
+    IncidentId id =
+        incidentService
+            .create(
+                "acme",
+                "web",
+                new IncidentDetails(
+                    "Zgłoszony-tytuł",
+                    "Podsumowanie",
+                    "Nazwisko-ofiary",
+                    Severity.LOW,
+                    null,
+                    Instant.now(),
+                    null,
+                    Set.of()),
+                users.findByEmail(ANALYST).orElseThrow())
+            .getIncidentId();
+    incidentService.changeStatus(id, IncidentStatus.PUBLISHED, null);
+    String page = "/incidents/" + id.format();
+    assertThat(page(page, anonymous()))
+        .contains("/report?address=" + page)
+        .doesNotContain("Moderacja", "/admin/incidents");
+
+    Map<String, String> form =
+        Map.of(
+            "address",
+            page,
+            "reason",
+            "PERSONAL_DATA",
+            "explanation",
+            "W opisie jest <b>nazwisko</b> ofiary.",
+            "name",
+            "Jan Zgłaszający",
+            "email",
+            "jan@zglaszajacy.test");
+    assertThat(post("/report", anonymous(), form))
+        .hasStatusOk()
+        .bodyText()
+        .contains("Potwierdź, że zgłoszenie jest prawdziwe", "&lt;b&gt;nazwisko");
+    var complete = new java.util.HashMap<>(form);
+    complete.put("goodFaith", "true");
+    assertThat(post("/report", anonymous(), complete))
+        .hasRedirectedUrl("/report")
+        .flash()
+        .containsKey("flash");
+
+    assertThat(mvc.get().uri("/admin/reports").with(analyst)).hasStatus(403);
+    assertThat(page("/admin/reports", admin))
+        .contains("&lt;b&gt;nazwisko", "jan@zglaszajacy.test", "Zablokuj incydent");
+    long number =
+        jdbcTemplate.queryForObject(
+            "select max(id) from content_report where path = ?", Long.class, page);
+    Map<String, String> decision =
+        Map.of("decision", "BLOCKED", "justification", "Dane-osobowe bez podstawy prawnej.");
+    assertThat(post("/admin/reports/" + number, analyst, decision)).hasStatus(403);
+    assertThat(post(page.replace("/inc", "/admin/inc") + "/block", analyst, decision))
+        .hasStatus(403);
+    assertThat(mvc.get().uri(page).with(anonymous())).hasStatusOk();
+    assertThat(post("/admin/reports/" + number, admin, decision))
+        .hasRedirectedUrl("/admin/reports")
+        .flash()
+        .containsKey("flash");
+
+    for (RequestPostProcessor as : List.of(anonymous(), outsider)) {
+      for (String url : List.of(page, page + "/vulnerabilities", page + "/remediation")) {
+        assertThat(mvc.get().uri(url).with(as)).hasStatus(404);
+      }
+      for (String url :
+          List.of("/", "/incidents?org=acme", "/orgs/acme", "/incidents?q=Zgłoszony")) {
+        assertThat(page(url, as)).doesNotContain("Zgłoszony-tytuł", id.format());
+      }
+    }
+    assertThat(mvc.get().uri("/api/v1" + page).with(anonymous())).hasStatus(404);
+    for (String url : List.of("/api/v1/incidents?org=acme", "/feeds/incidents.atom?org=acme")) {
+      assertThat(page(url, anonymous())).doesNotContain(id.format());
+    }
+    assertThat(page(page, analyst))
+        .contains("Incydent zablokowany przez administrację", "Dane-osobowe bez podstawy")
+        .doesNotContain("/admin/incidents", "jan@zglaszajacy.test");
+    assertThat(page("/orgs/acme", analyst))
+        .contains("Zablokowane przez administrację", id.format());
+    assertThat(page("/admin/reports", admin)).contains("Zablokowano incydent", id.format());
+
+    // Usunięcie treści i zdjęcie blokady.
+    String actions = "/admin" + page;
+    Map<String, String> erase =
+        Map.of("fields", "DESCRIPTION", "justification", "Usunięto dane osobowe.");
+    assertThat(post(actions + "/erase", analyst, erase)).hasStatus(403);
+    assertThat(post(actions + "/erase", admin, erase)).hasRedirectedUrl(page);
+    assertThat(page(page, analyst))
+        .contains("Administracja usunęła treść: opis")
+        .doesNotContain("Nazwisko-ofiary");
+    assertThat(post(actions + "/unblock", analyst, decision)).hasStatus(403);
+    assertThat(post(actions + "/unblock", admin, decision)).hasRedirectedUrl(page);
+    assertThat(page(page, anonymous()))
+        .doesNotContain("Nazwisko-ofiary", "Administracja usunęła", "Incydent zablokowany");
   }
 
   /** Konto bez zespołu: czyta, subskrybuje, ale nie zgłasza. */

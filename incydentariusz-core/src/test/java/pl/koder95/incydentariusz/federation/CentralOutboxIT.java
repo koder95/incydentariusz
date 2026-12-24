@@ -76,6 +76,15 @@ class CentralOutboxIT {
   }
 
   @Test
+  void blockedIncidentWaitsUntilUnblocked() {
+    IncidentId id = published("Opis", false);
+    incidents.block(id, "Dane osobowe w opisie");
+    assertThat(outbox.due(List.of(org), 10)).isEmpty();
+    incidents.unblock(id);
+    assertThat(outbox.due(List.of(org), 10)).hasSize(1);
+  }
+
+  @Test
   void sentContentIsNotSentAgainAndEveryChangeRaisesRevision() {
     IncidentId id = published("Opis", false);
     CentralOutbox.Prepared first = prepare().orElseThrow();

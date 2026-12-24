@@ -35,6 +35,7 @@ import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.attachment.AttachmentFormat;
 import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.federation.AssignedOrganizations;
@@ -45,6 +46,7 @@ import pl.koder95.incydentariusz.federation.IncidentRequests;
 import pl.koder95.incydentariusz.federation.RequestedIncidents;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
+import pl.koder95.incydentariusz.incident.ErasableField;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentAffected;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
@@ -112,6 +114,7 @@ class IncidentController {
           "occurredOn", "data wystąpienia",
           "occurredTime", "godzina wystąpienia");
 
+  private final IncydentariuszProperties properties;
   private final IncidentService incidents;
   private final OrganizationService organizations;
   private final CategoryService categories;
@@ -161,7 +164,9 @@ class IncidentController {
       IncidentReception reception,
       CentralIncidents centralIncidents,
       IncidentRequests requests,
-      RequestedIncidents requested) {
+      RequestedIncidents requested,
+      IncydentariuszProperties properties) {
+    this.properties = properties;
     this.requests = requests;
     this.requested = requested;
     this.centralIncidents = centralIncidents;
@@ -974,6 +979,21 @@ class IncidentController {
         incident.getAuthor() == null || !access.isMember(user, incident.getOwnerOrganization())
             ? null
             : incident.getAuthor().getDisplayName());
+    // Zablokowany incydent widzi tylko zespół, więc powód trafia do niego (R-LAW-7).
+    model.addAttribute("blockReason", incident.getBlockReason());
+    model.addAttribute("reportable", access.canView(null, incident));
+    model.addAttribute(
+        "moderation",
+        access.canModerateContent(user)
+            ? new Moderation(
+                incident.getStatus().isPublic(),
+                incident.isBlocked(),
+                incident.isReceived(),
+                !properties.isCentral(),
+                Arrays.stream(ErasableField.values())
+                    .map(f -> new Option(f.name(), f.label(), false))
+                    .toList())
+            : null);
     model.addAttribute("canDelete", access.canDeleteDraft(user, incident));
     model.addAttribute("isDraft", incident.getStatus() == IncidentStatus.DRAFT);
     model.addAttribute(
@@ -1037,7 +1057,20 @@ class IncidentController {
     return IncidentId.tryParse(publicId).orElseThrow(() -> new NotFoundException(publicId));
   }
 
-  /** Incydent widoczny dla bieżącego użytkownika; cudzy szkic udaje, że go nie ma (404). */
+  /**
+   * Panel moderacji na stronie incydentu; tylko dla administracji.
+   *
+   * @param blockable czy incydent da się zablokować albo odblokować (szkicu nie)
+   * @param received czy treść przysyła informator
+   * @param sent czy ta instancja wysyła incydenty do centrali
+   */
+  record Moderation(
+      boolean blockable, boolean blocked, boolean received, boolean sent, List<Option> fields) {}
+
+  /**
+   * Incydent widoczny dla bieżącego użytkownika; cudzy szkic i zablokowany udają, że ich nie ma
+   * (404).
+   */
   private Incident visible(IncidentId id) {
     Incident incident = incidents.get(id);
     if (!access.canView(account.get(), incident)) {
