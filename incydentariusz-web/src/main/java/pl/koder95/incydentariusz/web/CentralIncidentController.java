@@ -177,7 +177,7 @@ class CentralIncidentController {
         Chip.of(r.status()),
         r.organizationName(),
         r.groupName(),
-        views.display(r.detectedAt()),
+        views.display(r.detectedAt(), Boolean.TRUE.equals(r.detectedDateOnly())),
         admin ? source(r.source()) : null);
   }
 

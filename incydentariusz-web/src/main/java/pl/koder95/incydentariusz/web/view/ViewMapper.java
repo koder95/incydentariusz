@@ -3,8 +3,11 @@ package pl.koder95.incydentariusz.web.view;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -39,6 +42,8 @@ import pl.koder95.incydentariusz.web.view.Views.RemediationReport;
 public class ViewMapper {
 
   private static final DateTimeFormatter DISPLAY = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+
+  private static final DateTimeFormatter DISPLAY_DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
   /** Format pola {@code <input type="datetime-local">}. */
   private static final DateTimeFormatter INPUT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
@@ -93,7 +98,7 @@ public class ViewMapper {
         org.getName(),
         incident.getGroup().getSlug(),
         incident.getGroup().getName(),
-        display(incident.getDetectedAt()),
+        display(incident.getDetectedAt(), incident.isDetectedDateOnly()),
         display(incident.getUpdatedAt()),
         categories,
         Stream.concat(Stream.of(affected), alsoAffected.stream()).toList(),
@@ -297,6 +302,30 @@ public class ViewMapper {
     return instant == null ? null : DISPLAY.format(instant.atZone(properties.timeZone()));
   }
 
+  /** Chwila do pokazania; {@code dateOnly} oznacza, że znany jest tylko dzień. */
+  public String display(Instant instant, boolean dateOnly) {
+    return instant == null || !dateOnly
+        ? display(instant)
+        : DISPLAY_DAY.format(instant.atZone(properties.timeZone()));
+  }
+
+  /** Dzień chwili w strefie serwisu. */
+  public LocalDate day(Instant instant) {
+    return instant == null ? null : LocalDate.ofInstant(instant, properties.timeZone());
+  }
+
+  /** Godzina chwili w strefie serwisu, z dokładnością do minuty. */
+  public LocalTime time(Instant instant) {
+    return instant == null
+        ? null
+        : LocalTime.ofInstant(instant, properties.timeZone()).truncatedTo(ChronoUnit.MINUTES);
+  }
+
+  /** Chwila w strefie serwisu; bez godziny to południe, żeby inna strefa nie zmieniła dnia. */
+  public Instant instant(LocalDate day, LocalTime time) {
+    return day == null ? null : instant(day.atTime(time == null ? LocalTime.NOON : time));
+  }
+
   /**
    * Chwila w formacie pola {@code datetime-local}, w strefie serwisu.
    *
@@ -333,7 +362,7 @@ public class ViewMapper {
         f.organizationName(),
         i.group().name(),
         i.project() == null ? null : i.project().name(),
-        display(i.detectedAt()),
+        display(i.detectedAt(), Boolean.TRUE.equals(i.detectedDateOnly())),
         display(i.updatedAt()),
         f.categories(),
         f.affected(),

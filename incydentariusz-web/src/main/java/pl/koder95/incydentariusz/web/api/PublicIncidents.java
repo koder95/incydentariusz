@@ -71,6 +71,8 @@ class PublicIncidents {
    * @param url strona incydentu
    * @param summary podsumowanie jako zwykły tekst albo {@code null}
    * @param project projekt organizacji albo {@code null}
+   * @param detectedDateOnly czy znany jest tylko dzień wykrycia; {@code detectedAt} wskazuje wtedy
+   *     jego południe w strefie serwisu
    */
   record Summary(
       String id,
@@ -83,6 +85,7 @@ class PublicIncidents {
       Named group,
       Named project,
       Instant detectedAt,
+      boolean detectedDateOnly,
       Instant publishedAt,
       Instant updatedAt) {}
 
@@ -148,6 +151,7 @@ class PublicIncidents {
             ? null
             : new Named(i.getProject().getSlug(), i.getProject().getName()),
         i.getDetectedAt(),
+        i.isDetectedDateOnly(),
         i.getPublishedAt(),
         i.getUpdatedAt());
   }

@@ -51,6 +51,7 @@ class AtomFeedTest {
         new Named("b", "B"),
         null,
         UPDATED,
+        false,
         null,
         UPDATED);
   }

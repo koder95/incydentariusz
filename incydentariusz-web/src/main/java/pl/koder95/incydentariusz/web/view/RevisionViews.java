@@ -149,8 +149,8 @@ public class RevisionViews {
           case LEAKED_DATA ->
               s.leakedData().stream().map(LeakedData::label).collect(Collectors.joining(", "))
                   + (s.leakedDataNote() == null ? "" : " (" + s.leakedDataNote() + ")");
-          case DETECTED_AT -> views.display(s.detectedAt());
-          case OCCURRED_AT -> views.display(s.occurredAt());
+          case DETECTED_AT -> views.display(s.detectedAt(), s.detectedDateOnly());
+          case OCCURRED_AT -> views.display(s.occurredAt(), s.occurredDateOnly());
           case DESCRIPTION -> s.description();
           case IMPACT -> s.impact();
           case ROOT_CAUSE -> s.rootCause();

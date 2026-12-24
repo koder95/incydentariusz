@@ -7,6 +7,7 @@
 //                             rodzaj danych przy kategorii wycieku
 //  - [data-row-add="id"]     dodaje wiersz z <template id="id-template">; przyciski wiersza
 //                             przesuwają go i usuwają
+//  - [data-clear="id"]       czyści pole; widoczny, gdy pole ma wartość
 //  - input[data-max-bytes]   za duży plik jest zgłaszany przed wysłaniem
 //  - input[data-suggest="url"] podpowiedzi z ?q= do powiązanej <datalist> (JSON: id, title)
 (function () {
@@ -75,6 +76,21 @@
       if (event.target.matches("[data-id-target]")) syncIncidentForm(form);
       if (event.target.name === "categories") syncLeakedData(form);
     });
+  });
+
+  document.querySelectorAll("[data-clear]").forEach(function (button) {
+    var input = document.getElementById(button.getAttribute("data-clear"));
+    function sync() {
+      // Niedokończona godzina ma pustą wartość, ale blokuje wysłanie formularza.
+      button.hidden = input.value === "" && !input.validity.badInput;
+    }
+    input.addEventListener("input", sync);
+    button.addEventListener("click", function () {
+      input.value = "";
+      sync();
+      input.focus();
+    });
+    sync();
   });
 
   var autoDialog = document.querySelector("dialog[data-dialog-auto]");

@@ -37,7 +37,8 @@ public record ForeignIncident(
       IncidentStatus status,
       String organizationName,
       String groupName,
-      Instant detectedAt) {}
+      Instant detectedAt,
+      Boolean detectedDateOnly) {}
 
   /**
    * Strona listy.

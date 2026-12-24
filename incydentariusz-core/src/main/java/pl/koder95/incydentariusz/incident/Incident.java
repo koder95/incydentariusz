@@ -18,6 +18,9 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -88,6 +91,12 @@ public class Incident {
   @Column(name = "occurred_at")
   private Instant occurredAt;
 
+  @Column(name = "detected_date_only", nullable = false)
+  private boolean detectedDateOnly;
+
+  @Column(name = "occurred_date_only", nullable = false)
+  private boolean occurredDateOnly;
+
   @Column(name = "resolved_at")
   private Instant resolvedAt;
 
@@ -147,14 +156,28 @@ public class Incident {
     this.updatedAt = now;
   }
 
-  static void checkDates(IncidentDetails details) {
-    if (details.occurredAt() != null && details.occurredAt().isAfter(details.detectedAt())) {
+  /**
+   * Gdy brakuje którejś godziny, porównywane są same dni. Incydentów od informatora to nie dotyczy:
+   * sprawdził je w swojej strefie czasowej.
+   */
+  static void checkDates(IncidentDetails details, ZoneId zone) {
+    if (details.occurredAt() == null) {
+      return;
+    }
+    boolean late =
+        details.detectedDateOnly() || details.occurredDateOnly()
+            ? LocalDate.ofInstant(details.occurredAt(), zone)
+                .isAfter(LocalDate.ofInstant(details.detectedAt(), zone))
+            : details.occurredAt().isAfter(details.detectedAt());
+    if (late) {
       throw new RuleViolationException("Incydent nie mógł wystąpić później, niż go wykryto.");
     }
   }
 
   void applyDetails(IncidentDetails details, Project project, Collection<Category> categories) {
-    checkDates(details);
+    if (!details.detectedDateOnly() && !details.occurredDateOnly()) {
+      checkDates(details, ZoneOffset.UTC);
+    }
     this.title = details.title().strip();
     this.summary = details.summary();
     this.descriptionMd = details.descriptionMd();
@@ -164,6 +187,8 @@ public class Incident {
     this.severity = details.severity();
     this.detectedAt = details.detectedAt();
     this.occurredAt = details.occurredAt();
+    this.detectedDateOnly = details.detectedDateOnly();
+    this.occurredDateOnly = details.occurredDateOnly();
     this.leakedData = details.leakedData();
     this.leakedDataNote = details.leakedDataNote();
     this.project = project;
@@ -282,6 +307,16 @@ public class Incident {
 
   public Instant getOccurredAt() {
     return occurredAt;
+  }
+
+  /** Czy znany jest tylko dzień wykrycia. */
+  public boolean isDetectedDateOnly() {
+    return detectedDateOnly;
+  }
+
+  /** Czy znany jest tylko dzień wystąpienia. */
+  public boolean isOccurredDateOnly() {
+    return occurredDateOnly;
   }
 
   public Instant getResolvedAt() {

@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.Slugs;
@@ -63,6 +64,7 @@ public class IncidentService {
   private final EntityManager entityManager;
   private final RevisionService revisions;
   private final AssignedOrganizations assigned;
+  private final IncydentariuszProperties properties;
 
   IncidentService(
       IncidentRepository incidents,
@@ -74,7 +76,9 @@ public class IncidentService {
       ApplicationEventPublisher events,
       EntityManager entityManager,
       RevisionService revisions,
-      AssignedOrganizations assigned) {
+      AssignedOrganizations assigned,
+      IncydentariuszProperties properties) {
+    this.properties = properties;
     this.assigned = assigned;
     this.revisions = revisions;
     this.entityManager = entityManager;
@@ -122,6 +126,7 @@ public class IncidentService {
               .formatted(group.getCode()));
     }
     assigned.requireLocal(group.getOrganization());
+    Incident.checkDates(details, properties.timeZone());
     Instant now = clock.instant();
     IncidentId id = idGenerator.next(group, Year.now(clock).getValue());
     Incident incident = new Incident(id, group, author, now);
@@ -141,7 +146,7 @@ public class IncidentService {
    */
   @Transactional(readOnly = true)
   public void check(String organizationSlug, @Valid IncidentDetails details) {
-    Incident.checkDates(details);
+    Incident.checkDates(details, properties.timeZone());
     String project = Slugs.normalize(details.projectSlug());
     if (project != null) {
       organizations.getProject(organizationSlug, project);
@@ -171,6 +176,7 @@ public class IncidentService {
   public Incident update(
       IncidentId id, @Valid IncidentDetails details, boolean detailsHidden, AppUser actor) {
     Incident incident = lock(id);
+    Incident.checkDates(details, properties.timeZone());
     apply(incident, details);
     checkLeakedData(details, incident.getCategories());
     incident.hideDetails(detailsHidden);

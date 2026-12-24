@@ -94,6 +94,8 @@ class IncidentMessages {
         i.getStatus(),
         i.getDetectedAt(),
         i.getOccurredAt(),
+        i.isDetectedDateOnly(),
+        i.isOccurredDateOnly(),
         i.getPublishedAt(),
         i.getResolvedAt(),
         i.getUpdatedAt(),

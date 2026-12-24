@@ -183,7 +183,9 @@ public class RequestedIncidents {
         found,
         parties,
         d.leakedData(),
-        d.leakedDataNote());
+        d.leakedDataNote(),
+        d.detectedDateOnly(),
+        d.occurredDateOnly());
   }
 
   private boolean hasProject(String organization, String project) {

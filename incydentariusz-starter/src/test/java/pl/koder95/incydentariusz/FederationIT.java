@@ -267,6 +267,8 @@ class FederationIT {
             IncidentStatus.PUBLISHED,
             now,
             null,
+            true,
+            null,
             now,
             null,
             now,
@@ -369,6 +371,7 @@ class FederationIT {
     assertThat(draft.getStatus()).isEqualTo(IncidentStatus.DRAFT);
     assertThat(draft.isDetailsHidden()).isTrue();
     assertThat(draft.getAuthor()).isNull();
+    assertThat(draft.isDetectedDateOnly()).isTrue();
     assertThat(draft.getTitle()).isEqualTo("Zgłoszony w centrali");
     assertThat(remote.getBean(RequestedIncidents.class).isRequested(draft)).isTrue();
     assertThat(incidents.find(id)).isEmpty();
@@ -391,6 +394,10 @@ class FederationIT {
     remoteIncidents.changeStatus(id, IncidentStatus.PUBLISHED, local);
     assertThat(sync()).isTrue();
     assertThat(incidents.get(id).isReceived()).isTrue();
+    assertThat(incidents.get(id).isDetectedDateOnly()).isTrue();
+    assertThat(get("/incidents/" + id.format()).body())
+        .contains("Wykryto 07.01.2026")
+        .doesNotContain("07.01.2026 12:00");
     assertThat(incidents.get(id).getDescriptionMd()).isNull();
     assertThat(requests.find(second).orElseThrow().known()).isTrue();
 
@@ -476,11 +483,19 @@ class FederationIT {
         "Zgłoszony w centrali",
         "Podsumowanie",
         "Opis ze zgłoszenia",
+        null,
+        null,
+        null,
         Severity.MEDIUM,
         project,
-        Instant.now(),
+        Instant.parse("2026-01-07T11:00:00Z"),
         null,
-        Set.of("phishing"));
+        Set.of("phishing"),
+        Set.of(),
+        Set.of(),
+        null,
+        true,
+        false);
   }
 
   private IncidentId local(String title, String description, boolean hidden) {

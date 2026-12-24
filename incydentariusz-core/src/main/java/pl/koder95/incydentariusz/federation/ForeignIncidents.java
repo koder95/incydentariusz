@@ -70,7 +70,8 @@ public class ForeignIncidents {
                     i.getStatus(),
                     i.getOwnerOrganization().getName(),
                     i.getGroup().getName(),
-                    i.getDetectedAt()))
+                    i.getDetectedAt(),
+                    i.isDetectedDateOnly()))
             .getContent(),
         found.getNumber(),
         found.getSize(),

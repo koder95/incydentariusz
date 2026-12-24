@@ -26,6 +26,9 @@ import java.util.Set;
  * @param affected dodatkowe podmioty: {@code organizacja} albo {@code organizacja/projekt} (slugi)
  * @param leakedData rodzaje danych, których dotyczy wyciek
  * @param leakedDataNote uściślenie rodzaju danych, do 300 znaków; bez samych danych
+ * @param detectedDateOnly czy znany jest tylko dzień wykrycia; chwila wskazuje wtedy jego południe,
+ *     żeby inna strefa czasowa nie zmieniła daty
+ * @param occurredDateOnly to samo dla wystąpienia
  */
 public record IncidentDetails(
     @NotBlank @Size(max = 300) String title,
@@ -41,7 +44,9 @@ public record IncidentDetails(
     Set<String> categorySlugs,
     Set<String> affected,
     Set<LeakedData> leakedData,
-    @Size(max = 300) String leakedDataNote) {
+    @Size(max = 300) String leakedDataNote,
+    Boolean detectedDateOnly,
+    Boolean occurredDateOnly) {
 
   public IncidentDetails {
     summary = blankToNull(summary);
@@ -54,6 +59,43 @@ public record IncidentDetails(
     affected = affected == null ? Set.of() : Set.copyOf(affected);
     leakedData = leakedData == null ? Set.of() : Set.copyOf(leakedData);
     leakedDataNote = blankToNull(leakedDataNote);
+    detectedDateOnly = Boolean.TRUE.equals(detectedDateOnly);
+    occurredDateOnly = occurredAt != null && Boolean.TRUE.equals(occurredDateOnly);
+  }
+
+  /** Treść ze znanymi godzinami. */
+  public IncidentDetails(
+      String title,
+      String summary,
+      String descriptionMd,
+      String impact,
+      String rootCause,
+      String recommendations,
+      Severity severity,
+      String projectSlug,
+      Instant detectedAt,
+      Instant occurredAt,
+      Set<String> categorySlugs,
+      Set<String> affected,
+      Set<LeakedData> leakedData,
+      String leakedDataNote) {
+    this(
+        title,
+        summary,
+        descriptionMd,
+        impact,
+        rootCause,
+        recommendations,
+        severity,
+        projectSlug,
+        detectedAt,
+        occurredAt,
+        categorySlugs,
+        affected,
+        leakedData,
+        leakedDataNote,
+        false,
+        false);
   }
 
   /** Treść incydentu, który nie dotyczy wycieku danych. */

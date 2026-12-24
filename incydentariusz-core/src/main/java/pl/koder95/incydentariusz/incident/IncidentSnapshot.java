@@ -30,11 +30,15 @@ public record IncidentSnapshot(
     Instant occurredAt,
     boolean detailsHidden,
     List<LeakedData> leakedData,
-    String leakedDataNote) {
+    String leakedDataNote,
+    Boolean detectedDateOnly,
+    Boolean occurredDateOnly) {
 
   public IncidentSnapshot {
-    // Rewizje sprzed R-INC-13 nie mają tego pola.
+    // Starsze rewizje nie mają tych pól.
     leakedData = leakedData == null ? List.of() : List.copyOf(leakedData);
+    detectedDateOnly = Boolean.TRUE.equals(detectedDateOnly);
+    occurredDateOnly = Boolean.TRUE.equals(occurredDateOnly);
   }
 
   /**
@@ -70,7 +74,9 @@ public record IncidentSnapshot(
         minutes(i.getOccurredAt()),
         i.isDetailsHidden(),
         i.getLeakedData().stream().sorted().toList(),
-        lines(i.getLeakedDataNote()));
+        lines(i.getLeakedDataNote()),
+        i.isDetectedDateOnly(),
+        i.isOccurredDateOnly());
   }
 
   /** Pola różniące się od wcześniejszej treści. */
@@ -99,8 +105,8 @@ public record IncidentSnapshot(
       case CATEGORIES -> s -> keys(s.categories());
       case LEAKED_DATA -> s -> Arrays.asList(s.leakedData(), s.leakedDataNote());
       case AFFECTED -> s -> keys(s.affected());
-      case DETECTED_AT -> IncidentSnapshot::detectedAt;
-      case OCCURRED_AT -> IncidentSnapshot::occurredAt;
+      case DETECTED_AT -> s -> Arrays.asList(s.detectedAt(), s.detectedDateOnly());
+      case OCCURRED_AT -> s -> Arrays.asList(s.occurredAt(), s.occurredDateOnly());
       case VISIBILITY -> IncidentSnapshot::detailsHidden;
     };
   }

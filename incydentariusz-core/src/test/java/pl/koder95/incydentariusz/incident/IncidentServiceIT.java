@@ -159,6 +159,45 @@ class IncidentServiceIT {
   }
 
   @Test
+  void datesWithoutTimeAreComparedByDay() {
+    Instant noon = Instant.parse("2026-03-07T11:00:00Z");
+    Instant evening = Instant.parse("2026-03-07T22:10:00Z");
+    Instant nextDay = Instant.parse("2026-03-07T23:10:00Z");
+    Incident known = incidents.create(org, "web", dated(noon, true, evening, false), analyst);
+    assertThat(known.isDetectedDateOnly()).isTrue();
+    assertThat(known.isOccurredDateOnly()).isFalse();
+    incidents.create(org, "web", dated(noon.minusSeconds(7200), false, noon, true), analyst);
+    for (IncidentDetails wrong :
+        List.of(dated(noon, true, nextDay, false), dated(noon, false, evening, false))) {
+      assertThatThrownBy(() -> incidents.create(org, "web", wrong, analyst))
+          .isInstanceOf(RuleViolationException.class);
+      assertThatThrownBy(() -> incidents.check(org, wrong))
+          .isInstanceOf(RuleViolationException.class);
+    }
+  }
+
+  private static IncidentDetails dated(
+      Instant detected, boolean detectedDateOnly, Instant occurred, boolean occurredDateOnly) {
+    return new IncidentDetails(
+        "Daty",
+        null,
+        null,
+        null,
+        null,
+        null,
+        Severity.LOW,
+        null,
+        detected,
+        occurred,
+        Set.of(),
+        Set.of(),
+        Set.of(),
+        null,
+        detectedDateOnly,
+        occurredDateOnly);
+  }
+
+  @Test
   void statusLifecycleSetsTimestamps() {
     IncidentId id = incidents.create(org, "web", details("Cykl"), analyst).getIncidentId();
 

@@ -22,6 +22,8 @@ import pl.koder95.incydentariusz.vulnerability.VulnerabilityKind;
  * @param revision numer rewizji nadany przez informatora; rośnie z każdą zmianą treści
  * @param organization slug organizacji-właściciela
  * @param project główny projekt albo {@code null}
+ * @param detectedDateOnly {@code true}, gdy znany jest tylko dzień wykrycia; inaczej pomijane
+ * @param occurredDateOnly {@code true}, gdy znany jest tylko dzień wystąpienia; inaczej pomijane
  * @param leakedData rodzaje danych, których dotyczy wyciek; pomijane, gdy puste
  * @param detailsHidden {@code true} tylko wtedy, gdy informator udostępnia ukryte szczegóły
  * @param report opublikowany raport naprawczy albo {@code null}
@@ -40,6 +42,8 @@ public record IncidentMessage(
     IncidentStatus status,
     Instant detectedAt,
     Instant occurredAt,
+    Boolean detectedDateOnly,
+    Boolean occurredDateOnly,
     Instant publishedAt,
     Instant resolvedAt,
     Instant updatedAt,
@@ -59,6 +63,8 @@ public record IncidentMessage(
     Boolean attachments) {
 
   public IncidentMessage {
+    detectedDateOnly = Boolean.TRUE.equals(detectedDateOnly) ? true : null;
+    occurredDateOnly = Boolean.TRUE.equals(occurredDateOnly) ? true : null;
     categories = copy(categories);
     leakedData = copy(leakedData);
     timeline = copy(timeline);
@@ -120,6 +126,8 @@ public record IncidentMessage(
         status,
         detectedAt,
         occurredAt,
+        detectedDateOnly,
+        occurredDateOnly,
         publishedAt,
         resolvedAt,
         updatedAt,

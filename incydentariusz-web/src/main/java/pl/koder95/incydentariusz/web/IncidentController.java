@@ -5,7 +5,6 @@ import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.Year;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -36,6 +35,7 @@ import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.attachment.AttachmentFormat;
 import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.federation.AssignedOrganizations;
 import pl.koder95.incydentariusz.federation.CentralIncidents;
@@ -101,7 +101,16 @@ class IncidentController {
           "rootCause", "przyczyna źródłowa",
           "recommendations", "rekomendacje",
           "severity", "ważność",
-          "detectedAt", "wykrycie");
+          "detectedAt", "wykrycie",
+          "leakedDataNote", "uściślenie rodzaju danych");
+
+  /** Pola dat w formularzu; niepoprawny zapis nie daje się odczytać. */
+  private static final Map<String, String> DATE_LABELS =
+      Map.of(
+          "detectedOn", "data wykrycia",
+          "detectedTime", "godzina wykrycia",
+          "occurredOn", "data wystąpienia",
+          "occurredTime", "godzina wystąpienia");
 
   private final IncidentService incidents;
   private final OrganizationService organizations;
@@ -519,7 +528,7 @@ class IncidentController {
               .orElseThrow(() -> new NotFoundException("zgłoszenie " + request));
       return form(model, correction(refused), null, null);
     }
-    form.setDetectedAt(LocalDateTime.now(clock).withSecond(0).withNano(0));
+    dates(form, clock.instant(), false, null, false);
     return form(model, form, null, null);
   }
 
@@ -584,8 +593,12 @@ class IncidentController {
     form.setRecommendations(incident.getRecommendations());
     form.setSeverity(incident.getSeverity());
     form.setProject(incident.getProject() == null ? null : incident.getProject().getSlug());
-    form.setDetectedAt(local(incident.getDetectedAt()));
-    form.setOccurredAt(local(incident.getOccurredAt()));
+    dates(
+        form,
+        incident.getDetectedAt(),
+        incident.isDetectedDateOnly(),
+        incident.getOccurredAt(),
+        incident.isOccurredDateOnly());
     form.setCategories(incident.getCategories().stream().map(Category::getSlug).toList());
     form.setLeakedData(incident.getLeakedData().stream().toList());
     form.setLeakedDataNote(incident.getLeakedDataNote());
@@ -824,8 +837,7 @@ class IncidentController {
     form.setRecommendations(d.recommendations());
     form.setSeverity(d.severity());
     form.setProject(d.projectSlug());
-    form.setDetectedAt(local(d.detectedAt()));
-    form.setOccurredAt(local(d.occurredAt()));
+    dates(form, d.detectedAt(), d.detectedDateOnly(), d.occurredAt(), d.occurredDateOnly());
     form.setCategories(List.copyOf(d.categorySlugs()));
     form.setLeakedData(List.copyOf(d.leakedData()));
     form.setLeakedDataNote(d.leakedDataNote());
@@ -835,6 +847,9 @@ class IncidentController {
   }
 
   private IncidentDetails details(IncidentForm form) {
+    if (form.getOccurredOn() == null && form.getOccurredTime() != null) {
+      throw new RuleViolationException("Podaj datę wystąpienia albo usuń jego godzinę.");
+    }
     return new IncidentDetails(
         form.getTitle(),
         form.getSummary(),
@@ -844,17 +859,26 @@ class IncidentController {
         form.getRecommendations(),
         form.getSeverity(),
         form.getProject(),
-        views.instant(form.getDetectedAt()),
-        views.instant(form.getOccurredAt()),
+        views.instant(form.getDetectedOn(), form.getDetectedTime()),
+        views.instant(form.getOccurredOn(), form.getOccurredTime()),
         Set.copyOf(form.getCategories()),
         Set.copyOf(form.getAffected()),
         form.getLeakedData().stream().filter(Objects::nonNull).collect(Collectors.toSet()),
-        form.getLeakedDataNote());
+        form.getLeakedDataNote(),
+        form.getDetectedTime() == null,
+        form.getOccurredTime() == null);
   }
 
-  private LocalDateTime local(Instant instant) {
-    String value = views.input(instant);
-    return value.isEmpty() ? null : LocalDateTime.parse(value);
+  private void dates(
+      IncidentForm form,
+      Instant detected,
+      boolean detectedDateOnly,
+      Instant occurred,
+      boolean occurredDateOnly) {
+    form.setDetectedOn(views.day(detected));
+    form.setDetectedTime(detectedDateOnly ? null : views.time(detected));
+    form.setOccurredOn(views.day(occurred));
+    form.setOccurredTime(occurredDateOnly ? null : views.time(occurred));
   }
 
   private IncidentDetail prepare(String publicId, String activeTab, Model model) {
@@ -1048,7 +1072,9 @@ class IncidentController {
   private static String bindingMessage(BindingResult binding) {
     return "Popraw pola: "
         + binding.getFieldErrors().stream()
-            .map(e -> FIELD_LABELS.getOrDefault(e.getField(), e.getField()))
+            .map(e ->
+                DATE_LABELS.getOrDefault(
+                    e.getField(), FIELD_LABELS.getOrDefault(e.getField(), e.getField())))
             .distinct()
             .collect(Collectors.joining(", "))
         + ".";

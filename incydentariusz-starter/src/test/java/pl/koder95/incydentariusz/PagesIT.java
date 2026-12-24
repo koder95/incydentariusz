@@ -527,7 +527,8 @@ class PagesIT {
           .bodyText()
           .contains(
               "value=\"Zdalne wykonanie kodu w sklepie",
-              "value=\"2026-11-28T09:14\"",
+              "value=\"2026-11-28\"",
+              "value=\"09:14\"",
               "value=\"rce\" checked",
               "<option value=\"shop\" selected>")
           .doesNotContain("name=\"cvssScore\"");
@@ -543,17 +544,75 @@ class PagesIT {
     }
 
     @Test
-    void leakedDataIsShownAndHiddenWithDetails() {
+    void timeOfDayCanBeOmitted() {
+      RequestPostProcessor self = user(ANALYST).roles("READER");
       Map<String, String> fields =
           new HashMap<>(
               Map.of(
                   "target", "acme/infra",
-                  "title", "Wyciek z kopii zapasowej",
-                  "severity", "HIGH",
-                  "detectedAt", YEAR + "-12-07T08:15",
-                  "categories", "phishing",
-                  "leakedData", "HEALTH",
-                  "leakedDataNote", "około <i>200</i> osób"));
+                  "title", "Zdarzenie bez godziny",
+                  "severity", "LOW",
+                  "detectedOn", YEAR + "-03-07",
+                  "detectedTime", "",
+                  "occurredOn", YEAR + "-03-07",
+                  "occurredTime", "23:10"));
+      String location = post("/incidents", self, fields).getResponse().getRedirectedUrl();
+      assertThat(location).startsWith("/incidents/INC-ACME-");
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("Wykryto 07.03." + YEAR)
+          .doesNotContain("07.03." + YEAR + " 12:00");
+      assertThat(mvc.get().uri(location + "/edit"))
+          .bodyText()
+          .containsPattern("name=\"detectedOn\"[^>]*value=\"" + YEAR + "-03-07\"")
+          .containsPattern("name=\"detectedTime\"[^>]*value=\"\"")
+          .containsPattern("name=\"occurredTime\"[^>]*value=\"23:10\"");
+
+      post(location + "/status", self, Map.of("status", "PUBLISHED"));
+      String id = location.substring("/incidents/".length());
+      assertThat(mvc.get().uri("/api/v1/incidents/" + id))
+          .bodyJson()
+          .hasPathSatisfying("$.incident.detectedDateOnly", v -> v.assertThat().isEqualTo(true))
+          .hasPathSatisfying(
+              "$.incident.detectedAt", v -> v.assertThat().isEqualTo(YEAR + "-03-07T11:00:00Z"));
+
+      // Ten sam dzień z godziną to zmiana widoczna w historii.
+      fields.put("detectedTime", "12:00");
+      fields.put("occurredTime", "");
+      assertThat(post(location, self, fields)).hasRedirectedUrl(location);
+      assertThat(mvc.get().uri(location)).bodyText().contains("Wykryto 07.03." + YEAR + " 12:00");
+      assertThat(mvc.get().uri(location)).bodyText().contains("wykrycie, wystąpienie");
+
+      fields.put("occurredOn", "");
+      fields.put("occurredTime", "10:00");
+      assertThat(post(location, self, fields)).bodyText().contains("Podaj datę wystąpienia");
+      fields.put("occurredTime", "późno");
+      assertThat(post(location, self, fields))
+          .bodyText()
+          .contains("Popraw pola: godzina wystąpienia.");
+    }
+
+    @Test
+    void leakedDataIsShownAndHiddenWithDetails() {
+      Map<String, String> fields =
+          new HashMap<>(
+              Map.of(
+                  "target",
+                  "acme/infra",
+                  "title",
+                  "Wyciek z kopii zapasowej",
+                  "severity",
+                  "HIGH",
+                  "detectedOn",
+                  YEAR + "-12-07",
+                  "detectedTime",
+                  "08:15",
+                  "categories",
+                  "phishing",
+                  "leakedData",
+                  "HEALTH",
+                  "leakedDataNote",
+                  "około <i>200</i> osób"));
       assertThat(mvc.post().uri("/incidents").with(csrf()).params(form(fields)))
           .bodyText()
           .contains("tylko przy kategorii dotyczącej wycieku danych");
@@ -598,13 +657,22 @@ class PagesIT {
               .params(
                   form(
                       Map.of(
-                          "target", "acme/infra",
-                          "title", "Nieudana próba logowania <b>siłowego</b>",
-                          "summary", "Seria prób logowania na konto serwisowe.",
-                          "description", "### Przebieg\n\n<script>alert(1)</script>",
-                          "severity", "LOW",
-                          "detectedAt", YEAR + "-12-07T08:15",
-                          "categories", "recon")))
+                          "target",
+                          "acme/infra",
+                          "title",
+                          "Nieudana próba logowania <b>siłowego</b>",
+                          "summary",
+                          "Seria prób logowania na konto serwisowe.",
+                          "description",
+                          "### Przebieg\n\n<script>alert(1)</script>",
+                          "severity",
+                          "LOW",
+                          "detectedOn",
+                          YEAR + "-12-07",
+                          "detectedTime",
+                          "08:15",
+                          "categories",
+                          "recon")))
               .exchange();
       assertThat(created).hasStatus3xxRedirection();
       String location = created.getResponse().getRedirectedUrl();
@@ -629,9 +697,14 @@ class PagesIT {
                   .params(
                       form(
                           Map.of(
-                              "title", "Atak siłowy na konto serwisowe",
-                              "severity", "MEDIUM",
-                              "detectedAt", YEAR + "-12-07T08:15"))))
+                              "title",
+                              "Atak siłowy na konto serwisowe",
+                              "severity",
+                              "MEDIUM",
+                              "detectedOn",
+                              YEAR + "-12-07",
+                              "detectedTime",
+                              "08:15"))))
           .hasStatus3xxRedirection()
           .hasRedirectedUrl(location);
 
@@ -699,10 +772,16 @@ class PagesIT {
               .params(
                   form(
                       Map.of(
-                          "target", "acme/web",
-                          "title", "Luka w module płatności",
-                          "severity", "HIGH",
-                          "detectedAt", YEAR + "-12-10T12:00")))
+                          "target",
+                          "acme/web",
+                          "title",
+                          "Luka w module płatności",
+                          "severity",
+                          "HIGH",
+                          "detectedOn",
+                          YEAR + "-12-10",
+                          "detectedTime",
+                          "12:00")))
               .exchange()
               .getResponse()
               .getRedirectedUrl();
@@ -825,13 +904,22 @@ class PagesIT {
       Map<String, String> form =
           new java.util.HashMap<>(
               Map.of(
-                  "target", "acme/web",
-                  "title", "Incydent do API",
-                  "summary", "Jawnepodsumowanie76",
-                  "description", "Opis76 **ważny**<script>x</script>",
-                  "impact", "Wplyw76",
-                  "severity", "HIGH",
-                  "detectedAt", "2026-12-01T10:00"));
+                  "target",
+                  "acme/web",
+                  "title",
+                  "Incydent do API",
+                  "summary",
+                  "Jawnepodsumowanie76",
+                  "description",
+                  "Opis76 **ważny**<script>x</script>",
+                  "impact",
+                  "Wplyw76",
+                  "severity",
+                  "HIGH",
+                  "detectedOn",
+                  "2026-12-01",
+                  "detectedTime",
+                  "10:00"));
       String location = post("/incidents", self, form).getResponse().getRedirectedUrl();
       String api = "/api/v1" + location;
       String id = location.substring("/incidents/".length());
@@ -1157,10 +1245,10 @@ class PagesIT {
                               "target", "acme/web",
                               "title", "  ",
                               "severity", "HIGH",
-                              "detectedAt", "jutro"))))
+                              "detectedOn", "jutro"))))
           .hasStatusOk()
           .bodyText()
-          .contains("Popraw pola: wykrycie.", "Zgłoś incydent");
+          .contains("Popraw pola: data wykrycia.", "Zgłoś incydent");
 
       assertThat(
               mvc.post()
@@ -1169,10 +1257,16 @@ class PagesIT {
                   .params(
                       form(
                           Map.of(
-                              "target", "acme/old",
-                              "title", "Do archiwum",
-                              "severity", "LOW",
-                              "detectedAt", YEAR + "-01-01T00:00"))))
+                              "target",
+                              "acme/old",
+                              "title",
+                              "Do archiwum",
+                              "severity",
+                              "LOW",
+                              "detectedOn",
+                              YEAR + "-01-01",
+                              "detectedTime",
+                              "00:00"))))
           .hasStatusOk()
           .bodyText()
           .contains("zarchiwizowana");
@@ -1187,10 +1281,16 @@ class PagesIT {
                   "/incidents",
                   self,
                   Map.of(
-                      "target", "acme/web",
-                      "title", "Incydent z diagnozą",
-                      "severity", "HIGH",
-                      "detectedAt", "2026-12-01T10:00"))
+                      "target",
+                      "acme/web",
+                      "title",
+                      "Incydent z diagnozą",
+                      "severity",
+                      "HIGH",
+                      "detectedOn",
+                      "2026-12-01",
+                      "detectedTime",
+                      "10:00"))
               .getMvcResult()
               .getResponse()
               .getRedirectedUrl();
@@ -1275,12 +1375,20 @@ class PagesIT {
       RequestPostProcessor visitor = user("ktos@example.test").roles();
       Map<String, String> form =
           Map.of(
-              "target", "acme/web",
-              "title", "Incydent z historią",
-              "description", "Dawnatresc88",
-              "severity", "HIGH",
-              "detectedAt", "2026-12-01T10:00",
-              "affected", "wsk");
+              "target",
+              "acme/web",
+              "title",
+              "Incydent z historią",
+              "description",
+              "Dawnatresc88",
+              "severity",
+              "HIGH",
+              "detectedOn",
+              "2026-12-01",
+              "detectedTime",
+              "10:00",
+              "affected",
+              "wsk");
       String location =
           post("/incidents", self, form).getMvcResult().getResponse().getRedirectedUrl();
       String id = location.substring("/incidents/".length());
@@ -1386,14 +1494,24 @@ class PagesIT {
               .params(
                   form(
                       Map.of(
-                          "target", "acme/web",
-                          "title", "Wyciek kluczy w repozytorium",
-                          "summary", "Jawne podsumowanie wycieku.",
-                          "description", "Klucz zaszyfrowanyklucz42 trafił do historii.",
-                          "impact", "Dostęp do kopii zapasowych.",
-                          "severity", "HIGH",
-                          "detectedAt", YEAR + "-12-09T09:30",
-                          "hideDetails", "true")))
+                          "target",
+                          "acme/web",
+                          "title",
+                          "Wyciek kluczy w repozytorium",
+                          "summary",
+                          "Jawne podsumowanie wycieku.",
+                          "description",
+                          "Klucz zaszyfrowanyklucz42 trafił do historii.",
+                          "impact",
+                          "Dostęp do kopii zapasowych.",
+                          "severity",
+                          "HIGH",
+                          "detectedOn",
+                          YEAR + "-12-09",
+                          "detectedTime",
+                          "09:30",
+                          "hideDetails",
+                          "true")))
               .exchange();
       String location = created.getResponse().getRedirectedUrl();
       assertThat(location).startsWith("/incidents/INC-ACME-WEB-" + YEAR + "-");
@@ -1438,11 +1556,18 @@ class PagesIT {
                   .params(
                       form(
                           Map.of(
-                              "title", "Wyciek kluczy w repozytorium",
-                              "summary", "Jawne podsumowanie wycieku.",
-                              "description", "Klucz zaszyfrowanyklucz42 trafił do historii.",
-                              "severity", "HIGH",
-                              "detectedAt", YEAR + "-12-09T09:30"))))
+                              "title",
+                              "Wyciek kluczy w repozytorium",
+                              "summary",
+                              "Jawne podsumowanie wycieku.",
+                              "description",
+                              "Klucz zaszyfrowanyklucz42 trafił do historii.",
+                              "severity",
+                              "HIGH",
+                              "detectedOn",
+                              YEAR + "-12-09",
+                              "detectedTime",
+                              "09:30"))))
           .hasRedirectedUrl(location);
       assertThat(mvc.get().uri(location).with(outsider))
           .bodyText()
@@ -1470,10 +1595,16 @@ class PagesIT {
                   .params(
                       form(
                           Map.of(
-                              "target", "or1/ops",
-                              "title", "Obcy incydent",
-                              "severity", "LOW",
-                              "detectedAt", YEAR + "-01-01T00:00"))))
+                              "target",
+                              "or1/ops",
+                              "title",
+                              "Obcy incydent",
+                              "severity",
+                              "LOW",
+                              "detectedOn",
+                              YEAR + "-01-01",
+                              "detectedTime",
+                              "00:00"))))
           .hasStatus(403);
       assertThat(
               mvc.post()
@@ -1547,10 +1678,16 @@ class PagesIT {
               .params(
                   form(
                       Map.of(
-                          "target", "or1/ops",
-                          "title", "Zgubiony laptop z dostępem do portalu",
-                          "severity", "MEDIUM",
-                          "detectedAt", YEAR + "-12-08T10:00")))
+                          "target",
+                          "or1/ops",
+                          "title",
+                          "Zgubiony laptop z dostępem do portalu",
+                          "severity",
+                          "MEDIUM",
+                          "detectedOn",
+                          YEAR + "-12-08",
+                          "detectedTime",
+                          "10:00")))
               .exchange();
       String location = created.getResponse().getRedirectedUrl();
       assertThat(location).startsWith("/incidents/INC-OR1-OPS-" + YEAR + "-");
@@ -1766,10 +1903,16 @@ class PagesIT {
                 "/incidents",
                 as,
                 Map.of(
-                    "target", "nowa/web",
-                    "title", "Pierwszy incydent",
-                    "severity", "LOW",
-                    "detectedAt", "2026-12-01T10:00"))
+                    "target",
+                    "nowa/web",
+                    "title",
+                    "Pierwszy incydent",
+                    "severity",
+                    "LOW",
+                    "detectedOn",
+                    "2026-12-01",
+                    "detectedTime",
+                    "10:00"))
             .getMvcResult()
             .getResponse()
             .getRedirectedUrl();
@@ -2024,11 +2167,18 @@ class PagesIT {
     assertThat(page("/incidents", manager)).doesNotContain(requests);
     Map<String, String> incident =
         Map.of(
-            "target", "gmina/web",
-            "title", "Zgłoszenie <b>zdalne</b>",
-            "severity", "LOW",
-            "detectedAt", YEAR + "-12-07T08:15",
-            "description", "Tajny opis zgłoszenia");
+            "target",
+            "gmina/web",
+            "title",
+            "Zgłoszenie <b>zdalne</b>",
+            "severity",
+            "LOW",
+            "detectedOn",
+            YEAR + "-12-07",
+            "detectedTime",
+            "08:15",
+            "description",
+            "Tajny opis zgłoszenia");
     assertThat(post("/incidents", manager, incident)).hasRedirectedUrl(requests);
     assertThat(page("/incidents", manager)).contains(requests);
     String waiting = page(requests, manager);

@@ -353,6 +353,8 @@ class IncidentReceptionIT {
           status,
           now.minusSeconds(3600),
           null,
+          null,
+          null,
           now.minusSeconds(60),
           null,
           now,

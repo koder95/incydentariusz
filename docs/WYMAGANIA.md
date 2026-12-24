@@ -133,7 +133,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - wpływ, przyczyna źródłowa, rekomendacje (Markdown, do 10 000 każde);
   - ważność;
   - projekt;
-  - chwila wykrycia (wymagana) i wystąpienia (nie później niż wykrycie);
+  - data wykrycia (wymagana) i wystąpienia (nie później niż wykrycie); w obu można pominąć godzinę, gdy nie jest znana. Wtedy widać samą datę, a kolejność sprawdza się według dni;
   - kategorie (R-INC-14);
   - rodzaj danych przy wycieku (R-INC-13);
   - załączniki (R-INC-11);

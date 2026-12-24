@@ -54,20 +54,29 @@
         <textarea id="summary" name="summary" class="textarea min-h-20" maxlength="1000">{{summary}}</textarea>
         <p class="hint">Do 1000 znaków, widoczne na listach i w powiadomieniach.</p>
       </div>
-      <div class="grid gap-4 sm:grid-cols-3">
-        <div class="field">
-          <label for="severity" class="label">Ważność</label>
-          <select id="severity" name="severity" class="select">{{#severities}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/severities}}</select>
-        </div>
-        <div class="field">
-          <label for="occurred" class="label">Wystąpienie</label>
-          <input id="occurred" name="occurredAt" type="datetime-local" class="input" value="{{occurredAt}}">
-        </div>
-        <div class="field">
-          <label for="detected" class="label">Wykrycie</label>
-          <input id="detected" name="detectedAt" type="datetime-local" class="input" required value="{{detectedAt}}">
-        </div>
+      <div class="field">
+        <label for="severity" class="label">Ważność</label>
+        <select id="severity" name="severity" class="select">{{#severities}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/severities}}</select>
       </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <fieldset class="field">
+          <legend class="label mb-1.5">Wystąpienie</legend>
+          <div class="flex gap-2">
+            <input name="occurredOn" type="date" class="input min-w-0 flex-1" aria-label="Data: wystąpienie" value="{{occurredOn}}">
+            <input id="occurred-time" name="occurredTime" type="time" class="input w-32 shrink-0" aria-label="Godzina: wystąpienie (opcjonalnie)" value="{{occurredTime}}">
+          </div>
+          <button type="button" class="btn-flat btn-sm mt-1 self-start" data-clear="occurred-time" hidden>Usuń godzinę</button>
+        </fieldset>
+        <fieldset class="field">
+          <legend class="label mb-1.5">Wykrycie</legend>
+          <div class="flex gap-2">
+            <input name="detectedOn" type="date" class="input min-w-0 flex-1" aria-label="Data: wykrycie" required value="{{detectedOn}}">
+            <input id="detected-time" name="detectedTime" type="time" class="input w-32 shrink-0" aria-label="Godzina: wykrycie (opcjonalnie)" value="{{detectedTime}}">
+          </div>
+          <button type="button" class="btn-flat btn-sm mt-1 self-start" data-clear="detected-time" hidden>Usuń godzinę</button>
+        </fieldset>
+      </div>
+      <p class="hint">Godzinę zostaw pustą, jeśli jej nie znasz. Incydent pokaże wtedy samą datę.</p>
       <p class="text-xs muted">Ocena CVSS nie jest wpisywana: incydent pokazuje najwyższą ocenę spośród CVE podpiętych w zakładce „CVE / CWE”.</p>
       {{/form}}
     </fieldset>

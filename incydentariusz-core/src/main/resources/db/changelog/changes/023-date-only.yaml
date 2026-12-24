@@ -1,0 +1,11 @@
+# Data wykrycia lub wystąpienia bez znanej godziny.
+databaseChangeLog:
+  - changeSet:
+      id: 023-incident-date-only
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: incident
+            columns:
+              - column: { name: detected_date_only, type: boolean, defaultValueBoolean: false, remarks: "Znany jest tylko dzień; detected_at wskazuje wtedy jego południe.", constraints: { nullable: false } }
+              - column: { name: occurred_date_only, type: boolean, defaultValueBoolean: false, remarks: "Znany jest tylko dzień; occurred_at wskazuje wtedy jego południe.", constraints: { nullable: false } }

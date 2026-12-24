@@ -201,7 +201,9 @@ public class IncidentReceiver {
             .filter(this::exists)
             .collect(Collectors.toSet()),
         new HashSet<>(m.leakedData()),
-        m.leakedDataNote());
+        m.leakedDataNote(),
+        m.detectedDateOnly(),
+        m.occurredDateOnly());
   }
 
   /** Zerwane powiązania, które informator nadal przysyła; o pozostałych już wie. */
