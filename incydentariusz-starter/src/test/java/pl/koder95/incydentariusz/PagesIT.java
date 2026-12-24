@@ -2256,7 +2256,7 @@ class PagesIT {
       assertThat(mvc.get().uri("/admin/reserved-slugs"))
           .bodyText()
           .contains("/admin/reserved-slugs/BANK/release", "Znak")
-          .doesNotContain("/admin/reserved-slugs/ACME/release", "data-mock");
+          .doesNotContain("/admin/reserved-slugs/ACME/release");
       assertThat(post("/admin/reserved-slugs/BANK/release", self, Map.of()))
           .flash()
           .containsKey("flash");

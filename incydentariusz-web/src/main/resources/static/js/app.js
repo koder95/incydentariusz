@@ -3,7 +3,6 @@
 //  - [data-dialog-open="id"]  otwiera <dialog id="id"> jako modal
 //  - <dialog data-dialog-auto> otwiera się po wczytaniu strony (odrzucony formularz)
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
-//  - form[data-mock]          makieta: blokuje wysłanie i pokazuje komunikat
 //  - form[data-incident-form] podgląd identyfikatora, filtr projektów wybranej organizacji i
 //                             rodzaj danych przy kategorii wycieku
 //  - [data-row-add="id"]     dodaje wiersz z <template id="id-template">; przyciski wiersza
@@ -11,17 +10,6 @@
 //  - input[data-max-bytes]   za duży plik jest zgłaszany przed wysłaniem
 //  - input[data-suggest="url"] podpowiedzi z ?q= do powiązanej <datalist> (JSON: id, title)
 (function () {
-  function toast(message) {
-    var el = document.createElement("div");
-    el.className = "toast";
-    el.setAttribute("role", "status");
-    el.textContent = message;
-    document.body.appendChild(el);
-    setTimeout(function () {
-      el.remove();
-    }, 3500);
-  }
-
   document.addEventListener("click", function (event) {
     var toggle = event.target.closest("[data-menu-toggle]");
     if (toggle) {
@@ -87,18 +75,6 @@
       if (event.target.matches("[data-id-target]")) syncIncidentForm(form);
       if (event.target.name === "categories") syncLeakedData(form);
     });
-  });
-
-  document.addEventListener("submit", function (event) {
-    var form = event.target;
-    var submitter = event.submitter;
-    if (submitter && submitter.getAttribute("formmethod") === "dialog") return;
-    if (form.hasAttribute("data-mock")) {
-      event.preventDefault();
-      var dialog = form.closest("dialog");
-      if (dialog) dialog.close();
-      toast(form.getAttribute("data-mock") || "Makieta: zapis będzie dostępny w kolejnym etapie.");
-    }
   });
 
   var autoDialog = document.querySelector("dialog[data-dialog-auto]");

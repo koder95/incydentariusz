@@ -1,8 +1,8 @@
 # Plan dokończenia projektu
 
-Plan prowadzi od stanu po KM 6 do wydania 1.0. **Co** serwis ma robić, określają [WYMAGANIA](WYMAGANIA.md); tu jest tylko kolejność prac, luki i decyzje do podjęcia. Plik można usunąć po zamknięciu KM 8.
+Plan prowadzi od stanu po KM 6 do wydania 1.0. **Co** serwis ma robić, określają [WYMAGANIA](WYMAGANIA.md); tu jest tylko kolejność prac, luki i decyzje do podjęcia. Plik można usunąć po wydaniu 1.0.
 
-Stan na 22.12.2026 (`a92ab6c`): KM 1–6 są na `main`, a pełny zestaw testów przechodzi, także 156 integracyjnych z Dockerem. Do zrobienia zostają KM 7, KM 8 i luki opisane niżej.
+Stan na 24.12.2026: KM 1–8 są zrobione. Do wydania 1.0 zostaje sekcja 5; wcześniejsze sekcje opisują wykonane prace.
 
 ## 1. Luki w tym, co ma już stan ✅
 
@@ -158,10 +158,10 @@ Każdy punkt to osobny PR na gałęzi `feature/etap-7-…`. Rozmiar (S, M, L) je
 - Zgłaszać może osoba z rolą co najmniej zgłaszającej w tej organizacji w centrali.
 - **Gotowe, gdy** działa to z informatorem niedostępnym z sieci centrali, ponowne pobranie daje ten sam numer, a cudzych żądań nie da się odczytać.
 
-### 8.6 Panel synchronizacji i test całości (M)
+### 8.6 Panel synchronizacji i test całości (M) ✅
 - ✅ (zrobione w 8.3) Prawdziwy stan i kolejka w `/admin/sync`, „Synchronizuj teraz”.
-- Usunięcie obsługi `data-mock` (`MockData` usunięto w 8.3).
-- Test dwóch instancji z osobnymi bazami: jest `FederationIT` z 8.3, razem z krokami 8.4 i 8.5.
+- Usunięta obsługa `data-mock` (`MockData` usunięto w 8.3).
+- Test dwóch instancji z osobnymi bazami: `FederationIT`. Cały scenariusz 7, także informator odrzucający obcą centralę, sprawdza `acceptanceScenarioSeven`.
 - **Gotowe, gdy** przechodzi scenariusz 7.
 
 **Kolejność:** 8.1 i 8.2 równolegle, potem 8.3 → 8.4 → 8.5 → 8.6. PR 8.3 wymaga rewizji z 7.4 i publicznej postaci danych z 7.6.

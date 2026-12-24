@@ -43,8 +43,7 @@ import pl.koder95.incydentariusz.user.AppUser;
 /**
  * Tworzenie, edycja, zmiana statusu i wyszukiwanie incydentów.
  *
- * <p>Uprawnienia (kto może tworzyć i publikować) sprawdzi warstwa bezpieczeństwa w kamieniu milowym
- * 4; serwis pilnuje reguł domeny.
+ * <p>Uprawnienia sprawdza wcześniej {@code AccessPolicy}; serwis pilnuje reguł domeny.
  */
 @Service
 @Validated

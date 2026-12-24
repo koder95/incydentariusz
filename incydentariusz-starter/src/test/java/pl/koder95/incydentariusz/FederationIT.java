@@ -104,7 +104,7 @@ class FederationIT {
     informants.assign(code, "gmina");
 
     jdbc.sql("create database informator").update();
-    remote = informant("http://localhost:" + port, token);
+    remote = informant("http://localhost:" + port, token, "informator", true);
     AppUserRepository remoteUsers = remote.getBean(AppUserRepository.class);
     local = remoteUsers.save(new AppUser("i@example.test", "Lokalna", Role.READER, Instant.now()));
     OrganizationService there = remote.getBean(OrganizationService.class);
@@ -344,7 +344,7 @@ class FederationIT {
 
     String nonce = "b".repeat(32);
     assertThat(pendingHeader(nonce)).isEqualTo("0");
-    UUID first = requests.submit("dalej", "", requested(), true, central, null);
+    UUID first = requests.submit("dalej", "", requested("tylkotu"), true, central, null);
     assertThat(pendingHeader(nonce)).isEqualTo("1");
     assertThat(sync()).isTrue();
     // Informator ma dwie grupy, więc odmawia i podaje, z których wybrać.
@@ -352,7 +352,7 @@ class FederationIT {
         .satisfies(r -> assertThat(r.state()).isEqualTo(RequestState.REFUSED))
         .satisfies(r -> assertThat(r.note()).contains("OPS, WEB"));
 
-    UUID second = requests.submit("dalej", "web", requested(), true, central, first);
+    UUID second = requests.submit("dalej", "web", requested("tylkotu"), true, central, first);
     String content =
         jdbc.sql("select content from incident_request where id = ?")
             .param(second)
@@ -399,6 +399,71 @@ class FederationIT {
     assertThat(there("/incidents/requests").statusCode()).isIn(302, 404);
   }
 
+  /** Scenariusz 7 z sekcji 16 wymagań, od wysłania po odrzucenie obcej centrali. */
+  @Test
+  void acceptanceScenarioSeven() throws Exception {
+    IncidentId hidden = published("gmina", "UKRYTE-U-INFORMATORA", true, Set.of());
+    organizations.create("scen", "Scenariusz", central);
+    informants.assign(code, "scen");
+    OrganizationService there = remote.getBean(OrganizationService.class);
+    there.create("scen", "Scenariusz", local);
+    there.createGroup("scen", "web", "Strony", null);
+    assertThat(sync()).isTrue();
+
+    // Ten sam identyfikator w centrali, a ukrytej treści nie ma nigdzie w jej bazie.
+    HttpResponse<String> page = get("/incidents/" + hidden.format());
+    assertThat(page.statusCode()).isEqualTo(200);
+    assertThat(page.body()).contains(hidden.format()).doesNotContain("UKRYTE-U-INFORMATORA");
+    assertThat(
+            jdbc.sql(
+                    """
+                    select count(*) from incident i
+                    left join incident_revision r on r.incident_id = i.id
+                    where i.description_md like '%UKRYTE-U%' or r.snapshot like '%UKRYTE-U%'
+                    """)
+                .query(Integer.class)
+                .single())
+        .isZero();
+
+    UUID request = requests.submit("scen", "", requested(null), false, central, null);
+    assertThat(sync()).isTrue();
+    String number = requests.find(request).orElseThrow().publicId();
+    assertThat(number).startsWith("INC-SCEN-WEB-").endsWith("-0001");
+    remote
+        .getBean(IncidentService.class)
+        .changeStatus(IncidentId.parse(number), IncidentStatus.PUBLISHED, local);
+    assertThat(sync()).isTrue();
+    assertThat(get("/incidents/" + number).body()).contains("Zgłoszony w centrali");
+
+    // Zwykły informator ufa tylko kluczowi właściciela, więc testowa centrala jest dla niego obca.
+    InformantService.Issued issued =
+        informants.register(
+            organizations.get("oper"), "Ostrożny", "https://ostrozny.example", null);
+    String careful = issued.informant().getCode();
+    informants.activate(careful);
+    jdbc.sql("create database ostrozny").update();
+    try (ConfigurableApplicationContext instance =
+        informant("http://localhost:" + port, issued.token(), "ostrozny", false)) {
+      AppUser someone =
+          instance
+              .getBean(AppUserRepository.class)
+              .save(new AppUser("o@example.test", "Ostrożna", Role.READER, Instant.now()));
+      instance.getBean(OrganizationService.class).create("ostr", "Ostrożna", someone);
+      instance.getBean(OrganizationService.class).createGroup("ostr", "web", "Strony", null);
+      IncidentService own = instance.getBean(IncidentService.class);
+      IncidentId kept = own.create("ostr", "web", requested(null), false, someone).getIncidentId();
+      own.changeStatus(kept, IncidentStatus.PUBLISHED, someone);
+      assertThat(instance.getBean(CentralSync.class).run()).isFalse();
+      CentralLink.State state = instance.getBean(CentralLink.class).state();
+      assertThat(state.successAt()).isNull();
+      assertThat(state.error()).contains("nie podpisał klucz główny");
+      assertThat(instance.getBean(CentralOutbox.class).countWaiting()).isEqualTo(1);
+      assertThat(incidents.find(kept)).isEmpty();
+    }
+    // Token nie wyszedł, bo centrala nie przeszła sprawdzenia.
+    assertThat(informants.get(careful).getLastSyncAt()).isNull();
+  }
+
   private String pendingHeader(String nonce) throws Exception {
     return post("/sync", nonce, token)
         .headers()
@@ -406,13 +471,13 @@ class FederationIT {
         .orElse(null);
   }
 
-  private static IncidentDetails requested() {
+  private static IncidentDetails requested(String project) {
     return new IncidentDetails(
         "Zgłoszony w centrali",
         "Podsumowanie",
         "Opis ze zgłoszenia",
         Severity.MEDIUM,
-        "tylkotu",
+        project,
         Instant.now(),
         null,
         Set.of("phishing"));
@@ -532,21 +597,26 @@ class FederationIT {
         affected);
   }
 
-  private static ConfigurableApplicationContext informant(String central, String token) {
+  private static ConfigurableApplicationContext informant(
+      String central, String token, String database, boolean testRootKey) {
     return new SpringApplicationBuilder(IncydentariuszApplication.class)
-        // Bez tego informator ufałby tylko kluczowi właściciela i odrzucił testową centralę.
-        .initializers(context ->
+        // Bez klucza testowego informator ufa tylko kluczowi właściciela i odrzuca testową
+        // centralę.
+        .initializers(context -> {
+          if (testRootKey) {
             ((GenericApplicationContext) context)
                 .registerBean(
                     "testRootKey",
                     CentralRootKey.class,
                     CentralTestConfiguration::rootKey,
-                    definition -> definition.setPrimary(true)))
+                    definition -> definition.setPrimary(true));
+          }
+        })
         .run(
             "--server.port=0",
             "--spring.jmx.enabled=false",
             "--spring.datasource.url="
-                + postgres.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/informator$1"),
+                + postgres.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/" + database + "$1"),
             "--spring.datasource.username=" + postgres.getUsername(),
             "--spring.datasource.password=" + postgres.getPassword(),
             "--incydentariusz.mode=INFORMANT",

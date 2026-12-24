@@ -135,7 +135,7 @@ public final class Views {
       List<Option> projectOptions,
       List<Option> statusOptions) {
 
-    /** Wpis tylko do odczytu (makiety, raport). */
+    /** Wpis tylko do odczytu (raport). */
     public VulnerabilityLink(
         String id,
         String kind,

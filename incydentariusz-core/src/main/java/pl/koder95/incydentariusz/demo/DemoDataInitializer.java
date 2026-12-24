@@ -50,9 +50,7 @@ import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
 /**
  * Zakłada fikcyjne dane demonstracyjne przy pustej bazie, gdy {@code incydentariusz.demo-data} jest
- * włączone (profil {@code dev}). Identyfikatory incydentów są takie jak w makietach z Etapu 2, więc
- * odnośniki z niepodłączonych jeszcze widoków (CVE/CWE, powiadomienia) prowadzą do istniejących
- * incydentów.
+ * włączone (profil {@code dev}). Identyfikatory incydentów są stałe, bo odwołują się do nich testy.
  */
 @Component
 @Order(10)

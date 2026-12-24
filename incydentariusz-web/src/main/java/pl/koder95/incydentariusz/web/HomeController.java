@@ -25,8 +25,8 @@ import pl.koder95.incydentariusz.web.view.Views.Cwe;
 import pl.koder95.incydentariusz.web.view.Views.SeverityStat;
 
 /**
- * Dashboard: najnowsze incydenty i statystyki ważności z bazy. Informatorzy, CWE i obserwowane
- * pochodzą jeszcze z danych przykładowych (kamienie milowe 5, 6 i 8).
+ * Strona główna: najnowsze incydenty, statystyki ważności, najczęstsze CWE i obserwowane, a dla
+ * administracji także informatorzy.
  */
 @Controller
 class HomeController {

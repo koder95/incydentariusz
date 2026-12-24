@@ -2,7 +2,7 @@
 
 Dokument jest źródłem prawdy o tym, **co** serwis ma robić i **jakich reguł** pilnować. Służy ludziom i agentom (AI) pracującym nad kodem. Jak budować i uruchamiać projekt, opisuje [README](../README.md), a zasady pracy w repozytorium [AGENTS.md](../AGENTS.md).
 
-Oznaczenia stanu: ✅ zrobione · 🟡 częściowo (widok na danych przykładowych) · ⬜ do zrobienia. Numer w nawiasie to kamień milowy (KM), w którym wymaganie jest realizowane.
+Oznaczenia stanu: ✅ zrobione · 🟡 częściowo · ⬜ do zrobienia. Numer w nawiasie to kamień milowy (KM), w którym wymaganie jest realizowane.
 
 Identyfikatory wymagań (`R-…`) są stałe. Przy zmianie wymagania zmień jego treść, nie numer. Nowe wymagania dostają kolejny wolny numer w swojej sekcji.
 
@@ -126,7 +126,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 7. Incydenty
 
-- **R-INC-1** 🟡 Pola:
+- **R-INC-1** ✅ Pola:
   - tytuł (do 300 znaków, wymagany);
   - podsumowanie (do 1000);
   - opis w Markdownie (do 100 000);
@@ -425,7 +425,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, ✅ panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ✅ |
 | 8 | Federacja: ✅ tryby, ✅ informatorzy, ✅ podpisy Ed25519, ✅ wysyłanie do centrali, ✅ cudze incydenty na żywo, ✅ zgłaszanie w centrali | ✅ |
 
 ## 16. Kryteria akceptacji (scenariusze końcowe)

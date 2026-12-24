@@ -50,10 +50,7 @@ import pl.koder95.incydentariusz.web.view.Views.Crumb;
 import pl.koder95.incydentariusz.web.view.Views.Option;
 import pl.koder95.incydentariusz.web.view.Views.Org;
 
-/**
- * Organizacje (podmioty), ich grupy incydentów, projekty i zespoły. Informatorzy i kreator ich
- * rejestracji korzystają jeszcze z danych przykładowych (kamień milowy 8).
- */
+/** Organizacje (podmioty), ich grupy incydentów, projekty i zespoły. */
 @Controller
 class OrganizationController {
 
