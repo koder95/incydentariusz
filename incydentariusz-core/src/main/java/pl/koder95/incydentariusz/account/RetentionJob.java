@@ -41,6 +41,7 @@ public class RetentionJob {
     Instant links = now.minus(Duration.ofDays(Retention.EXPIRED_LINK_DAYS));
     Map<String, Integer> removed = new LinkedHashMap<>();
     // Świeży link oznacza, że osoba ponowiła rejestrację i jeszcze może ją dokończyć.
+    // Konto z przypisaną rolą albo treścią zostaje: nie może zatrzymać reszty czyszczenia.
     removed.put(
         "konta",
         delete(
@@ -49,6 +50,10 @@ public class RetentionJob {
               and role = 'READER' and created_at < :limit
               and not exists (select 1 from email_verification v
                 where v.user_id = u.id and v.expires_at > :now)
+              and not exists (select 1 from organization o where o.owner_user_id = u.id)
+              and not exists (select 1 from organization_member m where m.user_id = u.id)
+              and not exists (select 1 from reserved_slug r where r.owner_user_id = u.id)
+              and not exists (select 1 from incident i where i.author_id = u.id)
             """,
             now.minus(Duration.ofDays(Retention.UNCONFIRMED_ACCOUNT_DAYS)),
             now));

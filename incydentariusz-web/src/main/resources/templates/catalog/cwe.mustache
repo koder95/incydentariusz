@@ -20,7 +20,7 @@
   <aside class="card h-fit">
     <h2 class="mb-3">CVE z tą słabością</h2>
     {{#cvesWithCwe.size}}
-    <ul class="grid gap-2">{{#cvesWithCwe}}<li><a href="/cve/{{id}}" class="block text-sm hover:text-primary"><span class="mono font-medium">{{id}}</span><span class="block muted">{{title}}</span></a></li>{{/cvesWithCwe}}</ul>
+    <ul class="grid gap-2">{{#cvesWithCwe}}<li><a href="/cve/{{id}}" class="block text-sm hover:text-primary-ink"><span class="mono font-medium">{{id}}</span><span class="block muted">{{title}}</span></a></li>{{/cvesWithCwe}}</ul>
     {{/cvesWithCwe.size}}
     {{^cvesWithCwe.size}}<p class="text-sm muted">Brak w lokalnym katalogu.</p>{{/cvesWithCwe.size}}
   </aside>

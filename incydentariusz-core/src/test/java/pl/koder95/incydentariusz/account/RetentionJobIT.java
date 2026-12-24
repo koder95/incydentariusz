@@ -52,6 +52,22 @@ class RetentionJobIT {
   }
 
   @Test
+  void unconfirmedAccountInUseStaysAndDoesNotStopTheRest() {
+    AppUser owner = user(false);
+    AppUser unused = user(false);
+    jdbc.sql(
+            "insert into reserved_slug (slug, owner_user_id, created_at) values (:slug, :owner, now())")
+        .param("slug", TestData.uniqueSlug())
+        .param("owner", owner.getId())
+        .update();
+
+    runAt(start.plus(Duration.ofDays(Retention.UNCONFIRMED_ACCOUNT_DAYS)).plus(MARGIN));
+
+    assertThat(exists(owner)).isTrue();
+    assertThat(exists(unused)).isFalse();
+  }
+
+  @Test
   void expiredLinksDisappearAfterADay() {
     AppUser user = user(true);
     link(user, start);

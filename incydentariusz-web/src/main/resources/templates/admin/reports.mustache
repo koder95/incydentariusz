@@ -33,7 +33,7 @@
   <section aria-labelledby="blocked-h">
     <h2 id="blocked-h" class="mb-3">Zablokowane incydenty</h2>
     <ul class="grid grid-cols-1 gap-3">
-      {{#blocked}}<li class="card p-4"><a href="/incidents/{{publicId}}" class="font-medium hover:text-primary">{{title}}</a><p class="id-tag mt-1">{{publicId}}</p><p class="mt-1 text-xs muted">Od {{since}}</p><p class="mt-2 whitespace-pre-wrap break-words text-sm">{{reason}}</p></li>{{/blocked}}
+      {{#blocked}}<li class="card p-4"><a href="/incidents/{{publicId}}" class="font-medium hover:text-primary-ink">{{title}}</a><p class="id-tag mt-1">{{publicId}}</p><p class="mt-1 text-xs muted">Od {{since}}</p><p class="mt-2 whitespace-pre-wrap break-words text-sm">{{reason}}</p></li>{{/blocked}}
     </ul>
     {{^blocked.size}}<div class="card py-10 text-center text-sm muted">Brak zablokowanych incydentów.</div>{{/blocked.size}}
   </section>

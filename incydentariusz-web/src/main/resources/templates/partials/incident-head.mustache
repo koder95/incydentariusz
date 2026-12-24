@@ -11,7 +11,7 @@
     <h1 class="mt-3 leading-tight">{{title}}</h1>
     <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm muted">
       <span class="id-tag text-sm">{{publicId}}</span>
-      <span><a href="/orgs/{{orgSlug}}" class="hover:text-primary">{{orgName}}</a> / <a href="/orgs/{{orgSlug}}/groups/{{groupSlug}}" class="hover:text-primary">{{groupName}}</a></span>
+      <span><a href="/orgs/{{orgSlug}}" class="hover:text-primary-ink">{{orgName}}</a> / <a href="/orgs/{{orgSlug}}/groups/{{groupSlug}}" class="hover:text-primary-ink">{{groupName}}</a></span>
       <span>Wykryto {{detectedAt}}</span>
       <span>Aktualizacja {{updatedAt}}</span>
     </p>
@@ -39,7 +39,7 @@
     {{#canDelete}}
     <form method="post" action="/incidents/{{publicId}}/delete">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-      <button type="submit" class="btn-light text-danger">Usuń szkic</button>
+      <button type="submit" class="btn-light text-danger-ink">Usuń szkic</button>
     </form>
     {{/canDelete}}
   </div>

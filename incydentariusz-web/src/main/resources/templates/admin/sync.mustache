@@ -10,7 +10,7 @@
     <tbody>
       {{#informants}}
       <tr>
-        <td><a href="/informants/{{code}}" class="font-medium hover:text-primary">{{name}}</a><p class="mono text-xs muted">{{code}}</p></td>
+        <td><a href="/informants/{{code}}" class="font-medium hover:text-primary-ink">{{name}}</a><p class="mono text-xs muted">{{code}}</p></td>
         <td>{{#status}}{{> partials/chip}}{{/status}}</td>
         <td>{{#lastSync}}{{lastSync}}{{/lastSync}}{{^lastSync}}<span class="muted">Jeszcze nie</span>{{/lastSync}}</td>
       </tr>
@@ -22,7 +22,7 @@
 {{^informants.size}}<div class="card py-10 text-center text-sm muted">Nie ma jeszcze informatorów.</div>{{/informants.size}}
 {{/central}}
 {{#sync}}
-{{#sharesHidden}}<div class="alert-warning mb-6" role="note"><span><strong>Ukryte szczegóły są wysyłane do centrali.</strong> Nie zalecamy tego: administratorzy centrali i członkowie organizacji w centrali zobaczą treść, którą zespół ukrył. Wyłącza to <span class="mono">INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS=false</span>; centrala usunie wtedy przesłane szczegóły.</span></div>{{/sharesHidden}}
+{{#sharesHidden}}<div class="alert-warning mb-6" role="note"><span><strong>Ukryte szczegóły są wysyłane do centrali.</strong> Nie zalecamy tego: administratorzy centrali i członkowie organizacji w centrali zobaczą treść, którą zespół ukrył. Wyłącza to <span class="mono break-all">INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS=false</span>; centrala usunie wtedy przesłane szczegóły.</span></div>{{/sharesHidden}}
 <div class="grid gap-6 lg:grid-cols-3">
   <section class="card lg:col-span-1">
     <div class="mb-3 flex items-center justify-between gap-2"><h2>Stan</h2>{{#enabled}}<span class="chip-success">Włączona</span>{{/enabled}}{{^enabled}}<span class="chip-default">Wyłączona</span>{{/enabled}}</div>
@@ -51,7 +51,7 @@
         <tbody>
           {{#queue}}
           <tr>
-            <td><a href="/incidents/{{publicId}}" class="font-medium break-words hover:text-primary">{{title}}</a><p class="mono text-xs muted">{{publicId}}</p>{{#error}}<p class="mt-1 text-xs text-danger">{{error}}</p>{{/error}}</td>
+            <td><a href="/incidents/{{publicId}}" class="font-medium break-words hover:text-primary-ink">{{title}}</a><p class="mono text-xs muted">{{publicId}}</p>{{#error}}<p class="mt-1 text-xs text-danger-ink">{{error}}</p>{{/error}}</td>
             <td class="text-right">{{attempts}}</td>
           </tr>
           {{/queue}}

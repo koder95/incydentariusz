@@ -8,7 +8,7 @@
     {{#mentions}}
     <li class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div class="min-w-0">
-        <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary">{{title}}</a>
+        <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary-ink">{{title}}</a>
         <p class="id-tag mt-1">{{publicId}}</p>
         <p class="mt-1 text-sm muted">Zgłasza: {{owner}} · Wskazano: {{subject}}</p>
         {{^pending}}<p class="mt-1 text-xs muted">{{#confirmed}}Potwierdzone{{/confirmed}}{{^confirmed}}Odrzucone{{/confirmed}} {{decision}}</p>{{/pending}}

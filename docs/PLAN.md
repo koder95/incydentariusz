@@ -32,7 +32,7 @@ Przepisy i to, kogo dotyczą, opisuje [PRAWO.md](PRAWO.md). Każda instancja ma 
 | 3 | „Twoje dane”: pobranie, poprawienie, usunięcie konta (wpisy zostają bez autora) | ✅ |
 | 4 | Okresy przechowywania i codzienne usuwanie | ✅ |
 | 5 | Zgłaszanie treści, decyzje z uzasadnieniem, blokada incydentu, czyszczenie danych z historii | ✅ |
-| 6 | Przegląd WCAG 2.1 AA, lista kontrolna i wzory dla operatora, `SECURITY.md` | ⬜ |
+| 6 | Przegląd WCAG 2.1 AA, lista kontrolna i wzory dla operatora, `SECURITY.md` | ✅ |
 | 7 | Po stronie właściciela: dane do stopki, umowy powierzenia z hostingiem i pocztą, sprawdzenie tekstów przez prawnika | ⬜ |
 
 - **Gotowe, gdy** wszystkie etapy są zrobione, a prawnik zatwierdził teksty.
@@ -64,6 +64,8 @@ Dotąd migracje były sprawdzane głównie na pustej bazie i danych demonstracyj
 ### 2.6 Przegląd interfejsu (S)
 
 - Każdy widok na 375, 768 i 1280 px, w jasnym i ciemnym motywie; obsługa z klawiatury i etykiety dla czytników ekranu.
+- Zrobione w kroku 2.2: axe-core bez błędów poziomu A i AA na wszystkich głównych widokach i w oknach dialogowych, oba motywy, szerokości 320, 375 i 1280 px, przejście klawiaturą.
+- Zostało: próba z czytnikiem ekranu (np. NVDA) i widoki dodane później.
 - **Gotowe, gdy** nic się nie ucina ani nie przewija w poziomie, a wszystkie działania są dostępne z klawiatury.
 
 ### 2.7 Wydanie (S)

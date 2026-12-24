@@ -154,6 +154,6 @@ class ModerationMails {
   }
 
   private String contact() {
-    return legal.email() == null ? properties.baseUrl() + "/contact" : legal.email();
+    return legal.email().isEmpty() ? properties.baseUrl() + "/contact" : legal.email();
   }
 }

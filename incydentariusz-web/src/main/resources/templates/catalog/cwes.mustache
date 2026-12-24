@@ -5,7 +5,7 @@
 </div>
 {{> partials/tabs}}
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-  <form method="get" action="/cwe" class="flex w-full max-w-md gap-2" role="search">
+  <form method="get" action="/cwe" class="flex w-full max-w-md gap-2" role="search" aria-label="W katalogu CWE">
     <label for="cwe-q" class="sr-only">Szukaj w katalogu CWE</label>
     <input id="cwe-q" name="q" value="{{q}}" class="input" placeholder="Numer albo nazwa, np. 79 lub injection">
     <button type="submit" class="btn-light">Szukaj</button>
@@ -28,9 +28,9 @@
     <tbody>
       {{#cwes}}
       <tr>
-        <td class="whitespace-nowrap"><a href="/cwe/{{id}}" class="mono font-medium hover:text-primary">{{id}}</a></td>
-        <td><a href="/cwe/{{id}}" class="hover:text-primary">{{name}}</a><p class="mt-0.5 line-clamp-2 hidden text-xs muted md:block">{{description}}</p></td>
-        <td class="mono hidden sm:table-cell muted">{{#parent}}<a href="/cwe/{{parent}}" class="hover:text-primary">{{parent}}</a>{{/parent}}{{^parent}}—{{/parent}}</td>
+        <td class="whitespace-nowrap"><a href="/cwe/{{id}}" class="mono font-medium hover:text-primary-ink">{{id}}</a></td>
+        <td><a href="/cwe/{{id}}" class="hover:text-primary-ink">{{name}}</a><p class="mt-0.5 line-clamp-2 hidden text-xs muted md:block">{{description}}</p></td>
+        <td class="mono hidden sm:table-cell muted">{{#parent}}<a href="/cwe/{{parent}}" class="hover:text-primary-ink">{{parent}}</a>{{/parent}}{{^parent}}—{{/parent}}</td>
       </tr>
       {{/cwes}}
     </tbody>

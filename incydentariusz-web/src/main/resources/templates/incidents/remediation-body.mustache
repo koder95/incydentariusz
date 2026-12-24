@@ -25,7 +25,7 @@
     <section class="card" aria-labelledby="ok-h">
       <div class="mb-3 flex items-center gap-2"><span class="size-2.5 rounded-full bg-success" aria-hidden="true"></span><h2 id="ok-h">Usunięte</h2><span class="chip-success">{{remediated.size}}</span></div>
       {{#remediated.size}}
-      <ul class="grid gap-2">{{#remediated}}<li class="surface-muted flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between"><span><a href="{{url}}" class="mono font-medium hover:text-primary">{{id}}</a> <span class="text-sm muted">{{title}}</span></span><span class="text-sm">{{#fixedVersion}}naprawa w <span class="mono">{{fixedVersion}}</span>{{/fixedVersion}}{{^fixedVersion}}<span class="muted">{{note}}</span>{{/fixedVersion}}</span></li>{{/remediated}}</ul>
+      <ul class="grid gap-2">{{#remediated}}<li class="surface-muted flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between"><span><a href="{{url}}" class="mono font-medium hover:text-primary-ink">{{id}}</a> <span class="text-sm muted">{{title}}</span></span><span class="text-sm">{{#fixedVersion}}naprawa w <span class="mono">{{fixedVersion}}</span>{{/fixedVersion}}{{^fixedVersion}}<span class="muted">{{note}}</span>{{/fixedVersion}}</span></li>{{/remediated}}</ul>
       {{/remediated.size}}
       {{^remediated.size}}<p class="text-sm muted">Brak usuniętych wpisów.</p>{{/remediated.size}}
     </section>
@@ -33,7 +33,7 @@
     <section class="card" aria-labelledby="acc-h">
       <div class="mb-3 flex items-center gap-2"><span class="size-2.5 rounded-full bg-secondary" aria-hidden="true"></span><h2 id="acc-h">Nieusunięte z uzasadnieniem</h2><span class="chip-secondary">{{accepted.size}}</span></div>
       {{#accepted.size}}
-      <ul class="grid gap-2">{{#accepted}}<li class="surface-muted p-3"><div class="flex items-center justify-between gap-2"><a href="{{url}}" class="mono font-medium hover:text-primary">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</div><p class="mt-1 text-sm muted">{{note}}</p></li>{{/accepted}}</ul>
+      <ul class="grid gap-2">{{#accepted}}<li class="surface-muted p-3"><div class="flex items-center justify-between gap-2"><a href="{{url}}" class="mono font-medium hover:text-primary-ink">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</div><p class="mt-1 text-sm muted">{{note}}</p></li>{{/accepted}}</ul>
       {{/accepted.size}}
       {{^accepted.size}}<p class="text-sm muted">Brak.</p>{{/accepted.size}}
     </section>
@@ -41,7 +41,7 @@
     {{#open.size}}
     <section class="card border-danger/40" aria-labelledby="open-h">
       <div class="mb-3 flex items-center gap-2"><span class="size-2.5 rounded-full bg-danger" aria-hidden="true"></span><h2 id="open-h">Otwarte</h2><span class="chip-danger">{{open.size}}</span></div>
-      <ul class="grid gap-2">{{#open}}<li class="flex items-center justify-between gap-2 text-sm"><a href="{{url}}" class="mono hover:text-primary">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/open}}</ul>
+      <ul class="grid gap-2">{{#open}}<li class="flex items-center justify-between gap-2 text-sm"><a href="{{url}}" class="mono hover:text-primary-ink">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/open}}</ul>
     </section>
     {{/open.size}}
   </div>

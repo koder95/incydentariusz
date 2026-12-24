@@ -187,7 +187,11 @@ class ContentModerationIT {
     reports.decide(number, ReportDecision.BLOCKED, WHY);
 
     assertThat(incidents.get(id).isBlocked()).isTrue();
-    assertThat(mails(email)).hasSize(2).last().asString().contains(WHY, "Zablokowaliśmy", "sądu");
+    assertThat(mails(email))
+        .hasSize(2)
+        .last()
+        .asString()
+        .contains(WHY, "Zablokowaliśmy", "sądu", "/contact");
     assertThat(mails(manager.getEmail()))
         .hasSize(1)
         .first()

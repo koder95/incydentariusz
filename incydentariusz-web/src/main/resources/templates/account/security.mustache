@@ -22,7 +22,7 @@
         <form method="post" action="/account/security/passkeys/delete">
           {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
           <input type="hidden" name="id" value="{{id}}">
-          <button type="submit" class="btn-light btn-sm text-danger">Usuń<span class="sr-only"> klucz {{label}}</span></button>
+          <button type="submit" class="btn-light btn-sm text-danger-ink">Usuń<span class="sr-only"> klucz {{label}}</span></button>
         </form>
         {{/canRemovePasskey}}
       </li>
@@ -57,7 +57,7 @@
       <div class="field"><label for="s-code" class="label">Bieżący kod</label><input id="s-code" name="code" class="input" autocomplete="one-time-code" maxlength="30" spellcheck="false" aria-describedby="s-code-hint" required><p id="s-code-hint" class="hint">Z aplikacji albo zapasowy.</p></div>
       <div class="flex flex-wrap gap-2">
         <button type="submit" class="btn-flat">Nowe kody zapasowe</button>
-        <button type="submit" formaction="/account/security/codes/disable" class="btn-light text-danger">Wyłącz weryfikację</button>
+        <button type="submit" formaction="/account/security/codes/disable" class="btn-light text-danger-ink">Wyłącz weryfikację</button>
       </div>
     </form>
     {{/codesEnabled}}

@@ -46,6 +46,7 @@
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
     document.querySelectorAll("details[data-dropdown][open]").forEach(function (details) {
+      if (details.contains(document.activeElement)) details.querySelector("summary").focus();
       details.removeAttribute("open");
     });
   });

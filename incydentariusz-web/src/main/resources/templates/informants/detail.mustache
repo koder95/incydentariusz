@@ -32,8 +32,8 @@
     <ul class="grid gap-2">
       {{#organizations}}
       <li class="flex items-center justify-between gap-3">
-        <a href="/orgs/{{slug}}" class="min-w-0 break-words hover:text-primary">{{name}} <span class="id-tag">{{code}}</span></a>
-        <form method="post" action="/informants/{{informant.code}}/organizations/{{slug}}/remove" class="shrink-0">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger">Zdejmij<span class="sr-only"> przypisanie: {{name}}</span></button></form>
+        <a href="/orgs/{{slug}}" class="min-w-0 break-words hover:text-primary-ink">{{name}} <span class="id-tag">{{code}}</span></a>
+        <form method="post" action="/informants/{{informant.code}}/organizations/{{slug}}/remove" class="shrink-0">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger-ink">Zdejmij<span class="sr-only"> przypisanie: {{name}}</span></button></form>
       </li>
       {{/organizations}}
     </ul>
@@ -48,7 +48,7 @@
     <h2 id="recv-h">Ostatnio odebrane incydenty</h2>
     {{#received.size}}
     <ul class="mt-3 grid gap-3">
-      {{#received}}<li class="min-w-0"><a href="/incidents/{{publicId}}" class="font-medium break-words hover:text-primary">{{title}}</a><p class="text-xs muted"><span class="mono">{{publicId}}</span> · rewizja {{revision}} · {{at}}</p></li>{{/received}}
+      {{#received}}<li class="min-w-0"><a href="/incidents/{{publicId}}" class="font-medium break-words hover:text-primary-ink">{{title}}</a><p class="text-xs muted"><span class="mono">{{publicId}}</span> · rewizja {{revision}} · {{at}}</p></li>{{/received}}
     </ul>
     {{/received.size}}
     {{^received.size}}<p class="mt-1 text-sm muted">Informator nie przesłał jeszcze żadnego incydentu.</p>{{/received.size}}
@@ -69,7 +69,7 @@
       <p class="mb-3 mt-1 text-sm muted">{{#tokenIssued}}Wydany {{tokenIssued}}. Nowy token od razu unieważnia poprzedni.{{/tokenIssued}}{{^tokenIssued}}Unieważniony. Instancja nie połączy się z centralą, dopóki nie dostanie nowego.{{/tokenIssued}}</p>
       <div class="flex flex-wrap gap-2">
         <form method="post" action="/informants/{{code}}/token">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-flat btn-sm">Wydaj nowy</button></form>
-        {{#tokenIssued}}<form method="post" action="/informants/{{code}}/token/revoke">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger">Unieważnij</button></form>{{/tokenIssued}}
+        {{#tokenIssued}}<form method="post" action="/informants/{{code}}/token/revoke">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger-ink">Unieważnij</button></form>{{/tokenIssued}}
       </div>
     </section>
   </aside>

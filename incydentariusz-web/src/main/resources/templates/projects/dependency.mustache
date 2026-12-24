@@ -43,7 +43,7 @@
   {{#entries}}
   <li class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
     <div class="min-w-0">
-      <p class="flex flex-wrap items-center gap-2">{{#catalogUrl}}<a href="{{catalogUrl}}" class="mono font-medium hover:text-primary">{{ref}}</a>{{/catalogUrl}}{{^catalogUrl}}<span class="mono font-medium">{{ref}}</span>{{/catalogUrl}}{{#status}}{{> partials/chip}}{{/status}}</p>
+      <p class="flex flex-wrap items-center gap-2">{{#catalogUrl}}<a href="{{catalogUrl}}" class="mono font-medium hover:text-primary-ink">{{ref}}</a>{{/catalogUrl}}{{^catalogUrl}}<span class="mono font-medium">{{ref}}</span>{{/catalogUrl}}{{#status}}{{> partials/chip}}{{/status}}</p>
       <p class="mt-1 text-sm">{{title}}</p>
       <p class="mt-1 text-xs muted">{{#cvss}}CVSS {{cvss}}{{/cvss}}{{#fixedVersion}} · naprawa w <span class="mono">{{fixedVersion}}</span>{{/fixedVersion}}</p>
       {{#note}}<p class="mt-1 whitespace-pre-wrap break-words text-xs muted">{{note}}</p>{{/note}}
@@ -80,7 +80,7 @@
     </form>
     <form method="post" action="{{dependency.url}}/vulnerabilities/{{linkId}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-      <button type="submit" class="btn-light btn-sm text-danger">Odepnij {{ref}}</button>
+      <button type="submit" class="btn-light btn-sm text-danger-ink">Odepnij {{ref}}</button>
     </form>
   </div>
 </dialog>
@@ -116,7 +116,7 @@
     </form>
     <form method="post" action="{{url}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-      <button type="submit" class="btn-light btn-sm text-danger">Usuń zależność razem z jej CVE i CWE</button>
+      <button type="submit" class="btn-light btn-sm text-danger-ink">Usuń zależność razem z jej CVE i CWE</button>
     </form>
   </div>
 </dialog>

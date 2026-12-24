@@ -6,7 +6,7 @@
   </div>
   <div class="flex shrink-0 gap-1">
     <button type="button" class="btn-light btn-sm" data-dialog-open="cat-{{slug}}">Edytuj<span class="sr-only"> kategorię {{name}}</span></button>
-    {{#canDelete}}<form method="post" action="/admin/categories/{{slug}}/delete">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger">Usuń<span class="sr-only"> kategorię {{name}}</span></button></form>{{/canDelete}}
+    {{#canDelete}}<form method="post" action="/admin/categories/{{slug}}/delete">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger-ink">Usuń<span class="sr-only"> kategorię {{name}}</span></button></form>{{/canDelete}}
   </div>
 </div>
 <dialog id="cat-{{slug}}" class="modal" aria-labelledby="cat-{{slug}}-h">

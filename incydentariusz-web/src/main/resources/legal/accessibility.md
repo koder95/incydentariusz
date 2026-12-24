@@ -1,4 +1,4 @@
-Chcemy, żeby z serwisu mogła korzystać każda osoba. Celem jest zgodność z WCAG 2.1 na poziomie AA.
+Chcemy, żeby z serwisu mogła korzystać każda osoba. Celem jest zgodność z WCAG 2.1 na poziomie AA. Sprawdziliśmy to narzędziem automatycznym i ręcznie z klawiatury, bez próby z czytnikiem ekranu i bez zewnętrznego audytu.
 
 ## Co działa
 

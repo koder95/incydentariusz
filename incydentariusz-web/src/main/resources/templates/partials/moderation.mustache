@@ -5,7 +5,7 @@
   <p class="mb-3 text-sm muted">Widzi ją tylko administracja. Uzasadnienie dostaną zarządcy organizacji i autor. {{#received}}Incydent prowadzi informator: blokada zostanie po jego kolejnych zmianach, ale usunięte pole może wrócić z następną rewizją.{{/received}}{{#sent}}Decyzja dotyczy tej instancji. Jeśli incydent jest już w centrali, napisz też do jej administracji.{{/sent}}</p>
   <div class="grid gap-2">
     {{#blockable}}
-    <details><summary class="btn-light btn-sm cursor-pointer text-danger">{{#blocked}}Zdejmij blokadę…{{/blocked}}{{^blocked}}Zablokuj incydent…{{/blocked}}</summary>
+    <details><summary class="btn-light btn-sm cursor-pointer text-danger-ink">{{#blocked}}Zdejmij blokadę…{{/blocked}}{{^blocked}}Zablokuj incydent…{{/blocked}}</summary>
       <form method="post" action="/admin/incidents/{{publicId}}/{{#blocked}}unblock{{/blocked}}{{^blocked}}block{{/blocked}}" class="surface-muted mt-2 grid gap-3 p-3">
         {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
         <p class="text-xs">{{#blocked}}Incydent znów będzie publiczny.{{/blocked}}{{^blocked}}Incydent zniknie dla wszystkich poza zespołem: ze stron, wyszukiwarki, API, kanału Atom i powiadomień.{{/blocked}}</p>
@@ -14,7 +14,7 @@
       </form>
     </details>
     {{/blockable}}
-    <details><summary class="btn-light btn-sm cursor-pointer text-danger">Usuń treść pól…</summary>
+    <details><summary class="btn-light btn-sm cursor-pointer text-danger-ink">Usuń treść pól…</summary>
       <form method="post" action="/admin/incidents/{{publicId}}/erase" class="surface-muted mt-2 grid gap-3 p-3">
         {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
         <p class="text-xs">Na przykład dane osobowe. Treść zniknie z incydentu i całej historii zmian, <strong>czego nie da się cofnąć</strong>. Wpisy osi czasu, IoC, źródła i załączniki usuwa się osobno.</p>

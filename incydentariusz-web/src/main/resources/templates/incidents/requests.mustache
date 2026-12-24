@@ -16,7 +16,7 @@
     </div>
     <div class="flex shrink-0 gap-1">
       {{#canCorrect}}<a href="/incidents/new?request={{id}}" class="btn-flat btn-sm">Popraw<span class="sr-only"> zgłoszenie {{title}}</span></a>{{/canCorrect}}
-      {{#canRemove}}<form method="post" action="/incidents/requests/{{id}}/remove">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger">{{#refused}}Usuń{{/refused}}{{^refused}}Wycofaj{{/refused}}<span class="sr-only"> zgłoszenie {{title}}</span></button></form>{{/canRemove}}
+      {{#canRemove}}<form method="post" action="/incidents/requests/{{id}}/remove">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger-ink">{{#refused}}Usuń{{/refused}}{{^refused}}Wycofaj{{/refused}}<span class="sr-only"> zgłoszenie {{title}}</span></button></form>{{/canRemove}}
     </div>
   </li>
   {{/requests}}

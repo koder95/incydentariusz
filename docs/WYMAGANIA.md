@@ -440,6 +440,12 @@ Przepisy i obowiązki prowadzących instancję opisuje [PRAWO.md](PRAWO.md).
   - W centrali blokada dotyczy jej kopii i trwa po kolejnych rewizjach od informatora. U informatora wstrzymuje wysyłanie do centrali.
   - **Usunięcie treści** wskazanych pól z incydentu i całej historii zmian. Historia pokazuje zespołowi, które pola wyczyszczono, ale nie ich treść.
 
+- **R-LAW-8** ✅ **Dostępność.** Interfejs spełnia WCAG 2.1 na poziomie AA w obu motywach:
+  - tekst ma kontrast co najmniej 4,5:1, a obramowania pól 3:1. Do tekstu w kolorze służą odcienie `*-ink` z `app.css`, a nie kolory tła;
+  - wszystko działa z klawiatury, z widocznym fokusem;
+  - pola i przyciski mają nazwy dla czytników ekranu;
+  - przy szerokości 320 px strona nie przewija się w poziomie. Wyjątkiem są szerokie tabele, przewijane we własnym polu.
+
 ## 15. Wymagania techniczne
 
 - **R-TECH-1** ✅ Java 21, Spring Boot 4.2, Spring Security 7.2, PostgreSQL 17, Liquibase, Docker.

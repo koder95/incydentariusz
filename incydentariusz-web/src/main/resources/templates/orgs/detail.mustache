@@ -64,7 +64,7 @@
         <a href="/orgs/{{org.slug}}/informants/new" class="btn-flat btn-sm">Zarejestruj</a>
       </div>
       {{#informants.size}}
-      <ul class="grid gap-2">{{#informants}}<li class="flex items-center justify-between gap-2 text-sm"><a href="/informants/{{code}}" class="mono hover:text-primary">{{code}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/informants}}</ul>
+      <ul class="grid gap-2">{{#informants}}<li class="flex items-center justify-between gap-2 text-sm"><a href="/informants/{{code}}" class="mono hover:text-primary-ink">{{code}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/informants}}</ul>
       {{/informants.size}}
       {{^informants.size}}<p class="text-sm muted">Ta organizacja nie prowadzi informatorów.</p>{{/informants.size}}
     </section>
