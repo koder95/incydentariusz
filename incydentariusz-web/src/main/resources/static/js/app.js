@@ -1,7 +1,8 @@
 // Interakcje bez frameworka (zgodne z CSP: brak inline JS i eval).
 //  - [data-menu-toggle="id"]  pokazuje/ukrywa element (menu mobilne)
 //  - [data-dialog-open="id"]  otwiera <dialog id="id"> jako modal; data-dialog-date="…"
-//                             ustawia jego datę (pusta przywraca początkową)
+//                             ustawia jego datę bez godziny (pusta przywraca
+//                             początkową datę i godzinę)
 //  - <dialog data-dialog-auto> otwiera się po wczytaniu strony (odrzucony formularz)
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
 //  - form[data-incident-form] podgląd identyfikatora, filtr projektów wybranej organizacji i
@@ -27,7 +28,11 @@
       var dialog = document.getElementById(opener.getAttribute("data-dialog-open"));
       if (dialog && opener.hasAttribute("data-dialog-date")) {
         var date = dialog.querySelector("input[type=date]");
-        date.value = opener.getAttribute("data-dialog-date") || date.defaultValue;
+        var time = dialog.querySelector("input[type=time]");
+        var day = opener.getAttribute("data-dialog-date");
+        date.value = day || date.defaultValue;
+        // Bieżąca godzina nie pasuje do wybranego wcześniej dnia.
+        time.value = day ? "" : time.defaultValue;
       }
       if (dialog && dialog.showModal) dialog.showModal();
       return;

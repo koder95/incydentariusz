@@ -559,8 +559,8 @@ class PagesIT {
       String location = post("/incidents", self, fields).getResponse().getRedirectedUrl();
       assertThat(mvc.get().uri("/incidents/new"))
           .bodyText()
-          .containsPattern("name=\"detectedTime\"[^>]*value=\"\"")
-          .doesNotContain("Usuń godzinę");
+          .containsPattern("name=\"detectedTime\"[^>]*value=\"\\d\\d:\\d\\d\"")
+          .containsPattern("name=\"occurredTime\"[^>]*value=\"\"");
       assertThat(location).startsWith("/incidents/INC-ACME-");
       assertThat(mvc.get().uri(location))
           .bodyText()
@@ -1355,6 +1355,7 @@ class PagesIT {
       assertThat(mvc.get().uri(location))
           .bodyText()
           .contains("data-dialog-date=\"2026-12-01\"")
+          .containsPattern("id=\"timeline-new-time\"[^>]*value=\"\\d\\d:\\d\\d\"")
           .containsPattern("name=\"time\"[^>]*value=\"10:05\"");
       assertThat(
               post(

@@ -76,7 +76,13 @@ public class DiagnosisForms {
             publicId,
             TIMELINE,
             null,
-            Map.of("type", "ANALYSIS", "on", views.day(clock.instant()).toString()),
+            Map.of(
+                "type",
+                "ANALYSIS",
+                "on",
+                views.day(clock.instant()).toString(),
+                "time",
+                views.time(clock.instant()).toString()),
             rejected));
     diagnosis
         .timeline()

@@ -528,7 +528,7 @@ class IncidentController {
               .orElseThrow(() -> new NotFoundException("zgłoszenie " + request));
       return form(model, correction(refused), null, null);
     }
-    dates(form, clock.instant(), true, null, false);
+    dates(form, clock.instant(), false, null, false);
     return form(model, form, null, null);
   }
 
