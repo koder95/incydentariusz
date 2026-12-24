@@ -175,7 +175,10 @@ Powstaje `central-RRRR-MM-DD.env` z dwiema zmiennymi do środowiska serwera cent
 
 ## Wydanie
 
-Podpisany tag `vX.Y.Z`, zgodny z wersją w `pom.xml`, uruchamia testy i publikuje obraz `ghcr.io/koder95/incydentariusz` dla amd64 i arm64 (`.github/workflows/release.yml`).
+1. Ustaw wersję bez `-SNAPSHOT`, np. `1.0.0-RC1`, we wszystkich czterech plikach `pom.xml` i scal zmianę do `main`.
+2. Na tym commicie utwórz podpisany tag z `v` na początku: `git tag -s v1.0.0-RC1 -m "1.0.0-RC1" && git push origin v1.0.0-RC1`.
+
+Tag uruchamia testy, publikuje obraz `ghcr.io/koder95/incydentariusz` dla amd64 i arm64 i tworzy wydanie na GitHubie (`.github/workflows/release.yml`). Wersja z myślnikiem jest wydaniem próbnym i nie zastępuje obrazu `latest`.
 
 ## Licencja
 

@@ -71,7 +71,7 @@ Dotąd migracje były sprawdzane głównie na pustej bazie i danych demonstracyj
 ### 2.7 Wydanie (S)
 
 1. Wersja `1.0.0` w plikach `pom.xml` i lista zmian w `CHANGELOG.md`.
-2. Podpisany tag `v1.0.0`, który publikuje obraz, i wydanie na GitHubie. Po pierwszej publikacji sprawdź, czy pakiet jest publiczny, i w razie potrzeby zmień to w jego ustawieniach.
+2. Podpisany tag `v1.0.0`, który publikuje obraz i tworzy wydanie na GitHubie. Wcześniej próba na `v1.0.0-RC1`. Po pierwszej publikacji sprawdź, czy pakiet jest publiczny, i w razie potrzeby zmień to w jego ustawieniach.
 3. Wdrożenie centrali pod `https://incydenty.koder95.pl` i podłączenie pierwszego informatora.
 4. Kopia zapasowa centrali odtworzona na próbę na innym serwerze.
 

@@ -462,7 +462,7 @@ Przepisy i obowiązki prowadzących instancję opisuje [PRAWO.md](PRAWO.md).
   - stron w MockMvc (`PagesIT`).
 
   Każda nowa reguła dostępu ma test przypadku dozwolonego i zabronionego.
-- **R-TECH-5** ✅ Formatowanie google-java-format (Spotless); CI uruchamia `./mvnw -B verify` i build obrazu Dockera. Tag `vX.Y.Z` publikuje obraz w `ghcr.io/koder95/incydentariusz`.
+- **R-TECH-5** ✅ Formatowanie google-java-format (Spotless); CI uruchamia `./mvnw -B verify` i build obrazu Dockera. Tag `vX.Y.Z`, zgodny z wersją w `pom.xml`, publikuje obraz w `ghcr.io/koder95/incydentariusz` i tworzy wydanie na GitHubie.
 - **R-TECH-6** ✅ Licencja Apache 2.0 (`LICENSE`, `NOTICE`).
 
 ## 16. Kamienie milowe

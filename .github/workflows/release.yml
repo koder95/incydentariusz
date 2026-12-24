@@ -1,4 +1,5 @@
-# Wydanie: podpisany tag vX.Y.Z publikuje obraz ghcr.io/koder95/incydentariusz.
+# Wydanie: podpisany tag vX.Y.Z publikuje obraz ghcr.io/koder95/incydentariusz
+# i tworzy wydanie na GitHubie.
 name: Wydanie
 
 on:
@@ -26,7 +27,7 @@ jobs:
         run: |
           version=$(./mvnw -q -N help:evaluate -Dexpression=project.version -DforceStdout)
           if [ "$TAG" != "v$version" ]; then
-            echo "::error::Tag $TAG nie pasuje do wersji $version z pom.xml."
+            echo "::error::Tag $TAG nie pasuje do wersji $version z pom.xml. Najpierw ustaw wersję w plikach pom.xml na main, a potem utwórz tag."
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -47,3 +48,21 @@ jobs:
             --label "org.opencontainers.image.version=$VERSION" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             "${tags[@]}" .
+
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Wydanie na GitHubie
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          options=(--verify-tag --generate-notes --title "Incydentariusz ${TAG#v}")
+          # Wersje próbne, np. v1.0.0-RC1, nie są oznaczane jako najnowsze.
+          case "$TAG" in *-*) options+=(--prerelease) ;; esac
+          gh release create "$TAG" "${options[@]}" \
+            --notes "Obraz: \`ghcr.io/$GH_REPO:${TAG#v}\`"
