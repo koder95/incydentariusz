@@ -14,3 +14,8 @@ server:
         secure: true
         http-only: true
         same-site: lax
+
+incydentariusz:
+  legal:
+    # Bez danych operatora nie można zakładać kont.
+    required: true

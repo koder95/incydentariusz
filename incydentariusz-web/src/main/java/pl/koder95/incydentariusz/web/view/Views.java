@@ -385,7 +385,8 @@ public final class Views {
       String since,
       boolean enabled,
       boolean codes,
-      boolean changeable) {}
+      boolean changeable,
+      boolean deletable) {}
 
   public record SeverityStat(Chip severity, int count) {}
 

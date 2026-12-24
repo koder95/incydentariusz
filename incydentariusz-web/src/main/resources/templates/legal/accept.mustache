@@ -1,0 +1,15 @@
+{{! Akceptacja zmienionego regulaminu (R-LAW-3). }}
+{{> layout/header}}
+<div class="mx-auto grid max-w-3xl gap-6">
+  <div>
+    <h1>{{#firstTime}}Zaakceptuj regulamin{{/firstTime}}{{^firstTime}}Zmieniliśmy regulamin{{/firstTime}}</h1>
+    <p class="mt-1 muted">Przeczytaj go i zdecyduj, czy chcesz dalej korzystać z konta. Jeśli nie, możesz <a href="/account/data" class="link">pobrać swoje dane i usunąć konto</a>.</p>
+  </div>
+  <section class="card prose-md" aria-label="Regulamin">{{{text}}}</section>
+  <form method="post" action="/account/terms" class="card grid gap-4">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <p class="text-sm">Jak przetwarzamy dane, opisuje <a href="/privacy" class="link">polityka prywatności</a>.</p>
+    <button type="submit" class="btn-primary">Mam co najmniej {{minimumAge}} lat i akceptuję regulamin</button>
+  </form>
+</div>
+{{> layout/footer}}

@@ -969,7 +969,11 @@ class IncidentController {
         "requestedInCentral",
         access.isMember(user, incident.getOwnerOrganization()) && requested.isRequested(incident));
     model.addAttribute(
-        "authorName", incident.getAuthor() == null ? null : incident.getAuthor().getDisplayName());
+        "authorName",
+        // Nazwę osoby widzi tylko zespół (R-INC-7).
+        incident.getAuthor() == null || !access.isMember(user, incident.getOwnerOrganization())
+            ? null
+            : incident.getAuthor().getDisplayName());
     model.addAttribute("canDelete", access.canDeleteDraft(user, incident));
     model.addAttribute("isDraft", incident.getStatus() == IncidentStatus.DRAFT);
     model.addAttribute(

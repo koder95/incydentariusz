@@ -118,6 +118,18 @@ Testy `*IT` są pomijane, gdy Docker nie jest dostępny.
 | `INCYDENTARIUSZ_CATALOG_NVD_URL` | `https://services.nvd.nist.gov/rest/json/cves/2.0` | adres NVD CVE API 2.0 |
 | `INCYDENTARIUSZ_CATALOG_NVD_API_KEY` | — | klucz API NVD (sekret); bez niego odświeżanie CVE robi przerwy, żeby zmieścić się w limicie zapytań |
 | `INCYDENTARIUSZ_CATALOG_CWE_URL` | `https://cwe.mitre.org/data/xml/cwec_latest.xml.zip` | archiwum XML katalogu CWE od MITRE |
+| `INCYDENTARIUSZ_LEGAL_OPERATOR` | — | kto prowadzi serwis: imię i nazwisko albo nazwa. **Wymagane**: bez tego i bez adresu e-mail zakładanie kont w produkcji jest wstrzymane |
+| `INCYDENTARIUSZ_LEGAL_EMAIL` | — | adres do kontaktu, także w sprawie danych osobowych. **Wymagany** |
+| `INCYDENTARIUSZ_LEGAL_ADDRESS` | — | adres korespondencyjny; osoba prywatna może go nie podawać |
+| `INCYDENTARIUSZ_LEGAL_NIP` | — | numer NIP |
+| `INCYDENTARIUSZ_LEGAL_REGISTRY` | — | numer w rejestrze, np. `KRS 0000000000` |
+| `INCYDENTARIUSZ_LEGAL_DPO` | — | kontakt do inspektora ochrony danych, jeśli go wyznaczono |
+| `INCYDENTARIUSZ_LEGAL_HOSTING` | — | dostawca serwera (polityka prywatności) |
+| `INCYDENTARIUSZ_LEGAL_MAIL_PROVIDER` | — | dostawca poczty (polityka prywatności) |
+| `INCYDENTARIUSZ_LEGAL_TRANSFERS` | — | opis przekazywania danych poza EOG; puste oznacza w polityce, że do niego nie dochodzi |
+| `INCYDENTARIUSZ_LEGAL_BACKUP_DAYS` | `30` | po ilu dniach najpóźniej wygasają kopie zapasowe |
+| `INCYDENTARIUSZ_LEGAL_DIR` | — | katalog z własnymi tekstami `privacy.md`, `terms.md`, `contact.md`, `accessibility.md`; brakujący plik zastępuje wzór |
+| `INCYDENTARIUSZ_LEGAL_TERMS_VERSION` | — | wersja własnego regulaminu; po jej zmianie serwis prosi o ponowną akceptację |
 | `INCYDENTARIUSZ_ATTACHMENTS_DIR` | `data/attachments` (w obrazie `/data/attachments`) | katalog na załączniki incydentów; bez prawa zapisu serwis nie startuje |
 
 ### Wolumen załączników

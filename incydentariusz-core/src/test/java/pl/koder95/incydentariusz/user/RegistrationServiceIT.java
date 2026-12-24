@@ -14,6 +14,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import pl.koder95.incydentariusz.PostgresTestcontainersConfiguration;
 import pl.koder95.incydentariusz.TestData;
+import pl.koder95.incydentariusz.common.LegalProperties;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 
 @SpringBootTest
@@ -32,7 +33,7 @@ class RegistrationServiceIT {
   @Test
   void accountIsActivatedByLinkOnlyOnce() {
     String email = TestData.uniqueSlug() + "@example.test";
-    registration.register(" " + email.toUpperCase() + " ", "Czytelnik", PASSWORD);
+    registration.register(" " + email.toUpperCase() + " ", "Czytelnik", PASSWORD, true);
 
     AppUser user = users.findByEmail(email).orElseThrow();
     assertThat(user.getRole()).isEqualTo(Role.READER);
@@ -48,8 +49,8 @@ class RegistrationServiceIT {
   @Test
   void repeatedRegistrationNeverReplacesPassword() {
     String email = TestData.uniqueSlug() + "@example.test";
-    registration.register(email, "Właściciel adresu", PASSWORD);
-    registration.register(email, "Intruz", "haslo-intruza-123");
+    registration.register(email, "Właściciel adresu", PASSWORD, true);
+    registration.register(email, "Intruz", "haslo-intruza-123", true);
 
     AppUser user = users.findByEmail(email).orElseThrow();
     assertThat(user.getDisplayName()).isEqualTo("Właściciel adresu");
@@ -59,12 +60,26 @@ class RegistrationServiceIT {
   }
 
   @Test
+  void termsMustBeAccepted() {
+    String email = TestData.uniqueSlug() + "@example.test";
+    assertThatThrownBy(() -> registration.register(email, "Czytelnik", PASSWORD, false))
+        .isInstanceOf(RuleViolationException.class)
+        .hasMessageContaining("regulamin");
+    assertThat(users.findByEmail(email)).isEmpty();
+
+    registration.register(email, "Czytelnik", PASSWORD, true);
+    AppUser user = users.findByEmail(email).orElseThrow();
+    assertThat(user.getTermsVersion()).isEqualTo(LegalProperties.BUILT_IN_TERMS);
+    assertThat(user.getTermsAcceptedAt()).isNotNull();
+  }
+
+  @Test
   void invalidDataIsRejected() {
-    assertThatThrownBy(() -> registration.register("bez-malpy", "Nazwa", PASSWORD))
+    assertThatThrownBy(() -> registration.register("bez-malpy", "Nazwa", PASSWORD, true))
         .isInstanceOf(RuleViolationException.class);
-    assertThatThrownBy(() -> registration.register("a@example.test", "X", PASSWORD))
+    assertThatThrownBy(() -> registration.register("a@example.test", "X", PASSWORD, true))
         .isInstanceOf(RuleViolationException.class);
-    assertThatThrownBy(() -> registration.register("a@example.test", "Nazwa", "krotkie"))
+    assertThatThrownBy(() -> registration.register("a@example.test", "Nazwa", "krotkie", true))
         .isInstanceOf(RuleViolationException.class);
     assertThat(registration.confirm("nieznany-token")).isEmpty();
   }

@@ -74,6 +74,20 @@ incydentariusz:
   # Publiczny adres serwisu: linki w e-mailach i domena kluczy WebAuthn.
   base-url: ${INCYDENTARIUSZ_BASE_URL:http://localhost:8080}
   mail-from: ${INCYDENTARIUSZ_MAIL_FROM:Incydentariusz <no-reply@incydentariusz.local>}
+  # Dane operatora do stopki, regulaminu i polityki prywatności (docs/PRAWO.md).
+  legal:
+    operator: ${INCYDENTARIUSZ_LEGAL_OPERATOR:}
+    email: ${INCYDENTARIUSZ_LEGAL_EMAIL:}
+    address: ${INCYDENTARIUSZ_LEGAL_ADDRESS:}
+    nip: ${INCYDENTARIUSZ_LEGAL_NIP:}
+    registry: ${INCYDENTARIUSZ_LEGAL_REGISTRY:}
+    data-protection-officer: ${INCYDENTARIUSZ_LEGAL_DPO:}
+    hosting: ${INCYDENTARIUSZ_LEGAL_HOSTING:}
+    mail-provider: ${INCYDENTARIUSZ_LEGAL_MAIL_PROVIDER:}
+    transfers: ${INCYDENTARIUSZ_LEGAL_TRANSFERS:}
+    backup-days: ${INCYDENTARIUSZ_LEGAL_BACKUP_DAYS:30}
+    dir: ${INCYDENTARIUSZ_LEGAL_DIR:}
+    terms-version: ${INCYDENTARIUSZ_LEGAL_TERMS_VERSION:}
   # Pliki załączników; w produkcji podpięty wolumen.
   attachments:
     dir: ${INCYDENTARIUSZ_ATTACHMENTS_DIR:data/attachments}

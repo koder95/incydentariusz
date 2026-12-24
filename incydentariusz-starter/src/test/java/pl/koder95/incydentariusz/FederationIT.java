@@ -417,7 +417,7 @@ class FederationIT {
     assertThat(there("/incidents/requests").statusCode()).isIn(302, 404);
   }
 
-  /** Scenariusz 7 z sekcji 16 wymagań, od wysłania po odrzucenie obcej centrali. */
+  /** Scenariusz 7 z sekcji 17 wymagań, od wysłania po odrzucenie obcej centrali. */
   @Test
   void acceptanceScenarioSeven() throws Exception {
     IncidentId hidden = published("gmina", "UKRYTE-U-INFORMATORA", true, Set.of());

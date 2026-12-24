@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
+import pl.koder95.incydentariusz.account.AccountDataService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.federation.CentralLink;
@@ -65,6 +65,7 @@ class AdminController {
   private final AccessPolicy access;
   private final CurrentAccount account;
   private final AffectedService affected;
+  private final AccountDataService accountData;
 
   AdminController(
       IncidentService incidents,
@@ -80,7 +81,9 @@ class AdminController {
       TotpService totp,
       AccessPolicy access,
       CurrentAccount account,
-      AffectedService affected) {
+      AffectedService affected,
+      AccountDataService accountData) {
+    this.accountData = accountData;
     this.affected = affected;
     this.accounts = accounts;
     this.totp = totp;
@@ -279,6 +282,20 @@ class AdminController {
     return "redirect:/admin";
   }
 
+  /** Usuwa konto na wniosek osoby, która nie może zrobić tego sama (R-LAW-4). */
+  @PostMapping("/users/{id}/delete")
+  String deleteAccount(@PathVariable long id, RedirectAttributes redirect) {
+    AccessPolicy.require(access.isAdmin(account.get()));
+    try {
+      accountData.delete(id);
+      redirect.addFlashAttribute(
+          "flash", "Usunięto konto i dane osobowe. Wpisy zostały bez autora.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/admin";
+  }
+
   /** Wyłącza kody osobie, która straciła telefon i kody zapasowe (R-AUTH-12). */
   @PostMapping("/users/{id}/codes/disable")
   String disableCodes(@PathVariable long id, RedirectAttributes redirect) {
@@ -310,7 +327,7 @@ class AdminController {
   private List<User> users() {
     AppUser viewer = account.get();
     Set<Long> withCodes = totp.enabledAccounts();
-    return users.findAll(Sort.by("createdAt", "id")).stream()
+    return users.findByDeletedAtIsNullOrderByCreatedAtAscIdAsc().stream()
         .map(u -> user(u, viewer, withCodes.contains(u.getId())))
         .toList();
   }
@@ -331,7 +348,8 @@ class AdminController {
         views.display(user.getCreatedAt()),
         user.isEnabled(),
         codes && !self,
-        !self && !user.isServiceOwner());
+        !self && !user.isServiceOwner(),
+        !self && user.getRole() != Role.ADMIN);
   }
 
   private List<ReservedSlug> slugs() {

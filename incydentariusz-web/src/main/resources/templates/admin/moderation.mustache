@@ -54,6 +54,16 @@
             <button type="submit" class="btn-light btn-sm">{{#enabled}}Wyłącz{{/enabled}}{{^enabled}}Włącz{{/enabled}}<span class="sr-only"> konto {{email}}</span></button>
           </form>
           {{/changeable}}
+          {{#deletable}}
+          <details class="w-full sm:w-auto">
+            <summary class="btn-light btn-sm cursor-pointer text-danger">Usuń konto…<span class="sr-only"> {{email}}</span></summary>
+            <form method="post" action="/admin/users/{{id}}/delete" class="surface-muted mt-2 grid gap-2 p-3">
+              {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+              <p class="text-xs">Tylko na wniosek tej osoby. Upewnij się, że to ona pisze. Wpisy zostaną bez autora, a operacji nie da się cofnąć.</p>
+              <button type="submit" class="btn-danger btn-sm">Usuń konto {{email}}</button>
+            </form>
+          </details>
+          {{/deletable}}
         </div>
       </li>
       {{/users}}

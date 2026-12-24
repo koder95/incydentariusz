@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.common.LegalProperties;
 import pl.koder95.incydentariusz.dependency.DependencyDetails;
 import pl.koder95.incydentariusz.dependency.DependencyEcosystem;
 import pl.koder95.incydentariusz.dependency.DependencyService;
@@ -70,6 +71,7 @@ class DemoDataInitializer implements ApplicationRunner {
   private final MembershipService memberships;
   private final PasswordEncoder passwordEncoder;
   private final IncydentariuszProperties properties;
+  private final LegalProperties legal;
   private final Clock clock;
   private final RemediationService remediation;
   private final DiagnosisService diagnosis;
@@ -86,6 +88,7 @@ class DemoDataInitializer implements ApplicationRunner {
       MembershipService memberships,
       PasswordEncoder passwordEncoder,
       IncydentariuszProperties properties,
+      LegalProperties legal,
       Clock clock,
       RemediationService remediation,
       IncidentVulnerabilityRepository vulnerabilityLinks,
@@ -105,6 +108,7 @@ class DemoDataInitializer implements ApplicationRunner {
     this.memberships = memberships;
     this.passwordEncoder = passwordEncoder;
     this.properties = properties;
+    this.legal = legal;
     this.clock = clock;
   }
 
@@ -242,6 +246,7 @@ class DemoDataInitializer implements ApplicationRunner {
     AppUser user = new AppUser(email, name, Role.READER, clock.instant());
     user.changePasswordHash(passwordEncoder.encode(DEMO_PASSWORD));
     user.verifyEmail(clock.instant());
+    user.acceptTerms(legal.termsVersion(), clock.instant());
     users.save(user);
     memberships.add(org, email, role);
   }

@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,6 +54,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import pl.koder95.incydentariusz.common.LegalProperties;
 import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
@@ -84,7 +86,9 @@ import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
       "incydentariusz.main-informant-email=informator@example.test",
       "incydentariusz.admin-password=haslo-testowe-1",
       "incydentariusz.scheduling.enabled=false",
-      "incydentariusz.catalog.online=false"
+      "incydentariusz.catalog.online=false",
+      "incydentariusz.legal.operator=Osoba <testowa>",
+      "incydentariusz.legal.email=kontakt@operator.test"
     })
 @AutoConfigureMockMvc
 @Import({PagesIT.Postgres.class, CentralTestConfiguration.class})
@@ -155,7 +159,12 @@ class PagesIT {
         "/login",
         "/login?error",
         "/register",
-        "/password/forgot");
+        "/password/forgot",
+        "/privacy",
+        "/terms",
+        "/contact",
+        "/accessibility",
+        "/account-deleted");
   }
 
   @ParameterizedTest
@@ -423,7 +432,8 @@ class PagesIT {
                 .with(csrf())
                 .param("displayName", "Nowa Osoba")
                 .param("email", email)
-                .param("password", "haslo-nowej-osoby"))
+                .param("password", "haslo-nowej-osoby")
+                .param("terms", "true"))
         .hasRedirectedUrl("/register?sent=1");
     assertThat(mvc.get().uri("/register?sent=1")).bodyText().contains("Sprawdź skrzynkę");
 
@@ -448,6 +458,53 @@ class PagesIT {
   }
 
   @Test
+  void registrationNeedsTermsAndExplainsDataUse() {
+    assertThat(mvc.get().uri("/register"))
+        .bodyText()
+        .contains("name=\"terms\"", "co najmniej 16 lat", "href=\"/privacy\"");
+    assertThat(
+            mvc.post()
+                .uri("/register")
+                .with(csrf())
+                .param("displayName", "Bez Zgody")
+                .param("email", "bez.zgody@example.test")
+                .param("password", "haslo-bez-zgody"))
+        .hasStatusOk()
+        .bodyText()
+        .contains("zaakceptuj regulamin");
+    assertThat(users.findByEmail("bez.zgody@example.test")).isEmpty();
+  }
+
+  @Test
+  void legalPagesNameOperatorAndRealRetention() {
+    assertThat(mvc.get().uri("/"))
+        .bodyText()
+        .contains("Serwis prowadzi Osoba &lt;testowa&gt;", "href=\"/terms\"");
+    assertThat(mvc.get().uri("/privacy"))
+        .bodyText()
+        .contains("Osoba &lt;testowa&gt;", "po 7 dniach", "<h2>Twoje prawa</h2>", "JSESSIONID")
+        .doesNotContain("Osoba <testowa>", "niepełny");
+    assertThat(mvc.get().uri("/contact")).bodyText().contains("kontakt&#64;operator.test");
+  }
+
+  @Test
+  void reporterNameIsOnlyForTeam() {
+    String page = "/incidents/" + LOG4SHELL;
+    String author =
+        jdbcTemplate.queryForObject(
+            "select u.display_name from incident i join app_user u on u.id = i.author_id"
+                + " where i.public_id = ?",
+            String.class,
+            LOG4SHELL);
+    assertThat(mvc.get().uri(page).with(user(ANALYST).roles("READER")))
+        .bodyText()
+        .contains("<dt>Zgłosił</dt><dd>" + author);
+    for (var guest : List.of(anonymous(), user(REPORTER).roles("READER"))) {
+      assertThat(mvc.get().uri(page).with(guest)).bodyText().doesNotContain("Zgłosił", author);
+    }
+  }
+
+  @Test
   void registrationRejectsWeakPasswordAndUnknownLinks() {
     assertThat(
             mvc.post()
@@ -455,7 +512,8 @@ class PagesIT {
                 .with(csrf())
                 .param("displayName", "Krótkie Hasło")
                 .param("email", "krotkie@example.test")
-                .param("password", "krotkie"))
+                .param("password", "krotkie")
+                .param("terms", "true"))
         .hasStatusOk()
         .bodyText()
         .contains("co najmniej 12 znaków", "value=\"krotkie@example.test\"");
@@ -723,7 +781,7 @@ class PagesIT {
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "PUBLISHED"))
           .hasStatus3xxRedirection();
       // Bez określonej słabości nie ma analizy: odmowa prowadzi do zakładki CVE/CWE.
-      RequestPostProcessor visitor = user("anonim").roles();
+      RequestPostProcessor visitor = user("ktos@example.test").roles();
       assertThat(mvc.get().uri(location))
           .bodyText()
           .contains(
@@ -769,7 +827,7 @@ class PagesIT {
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "RESOLVED"))
           .hasStatus3xxRedirection();
 
-      assertThat(mvc.get().uri(location).with(user("anonim").roles()))
+      assertThat(mvc.get().uri(location).with(user("ktos@example.test").roles()))
           .bodyText()
           .contains("Atak siłowy na konto serwisowe", "Rozwiązany")
           .doesNotContain("Zmień status", "/edit\"");
@@ -961,8 +1019,7 @@ class PagesIT {
           .bodyText()
           .contains("Wpis76")
           .doesNotContain(author);
-      AppUser outsider =
-          users.save(new AppUser("obca76@example.test", "Osoba", Role.READER, Instant.now()));
+      AppUser outsider = confirmed("obca76@example.test");
       assertThat(mvc.get().uri(location).with(user(outsider.getEmail())))
           .bodyText()
           .contains("Wpis76")
@@ -2022,7 +2079,18 @@ class PagesIT {
         new AppUser(
             email, "Konto testowe", pl.koder95.incydentariusz.user.Role.READER, Instant.now());
     account.verifyEmail(Instant.now());
+    account.acceptTerms(LegalProperties.BUILT_IN_TERMS, Instant.now());
     return users.save(account);
+  }
+
+  /** Osoby spoza zespołów; sesja bez istniejącego konta kończy się wylogowaniem (R-LAW-4). */
+  @BeforeEach
+  void outsidersHaveAccounts() {
+    for (String email : List.of("ktos@example.test", "czytelnik@example.test")) {
+      if (users.findByEmail(email).isEmpty()) {
+        confirmed(email);
+      }
+    }
   }
 
   private MvcTestResult post(String url, RequestPostProcessor as, Map<String, String> params) {
@@ -2628,11 +2696,92 @@ class PagesIT {
       signIn(user, PASSWORD, "/");
     }
 
+    @Test
+    void newTermsNeedAcceptanceBeforeAnythingElse() {
+      AppUser user = account("regulamin");
+      user.acceptTerms("dawna", Instant.now());
+      users.save(user);
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      assertThat(mvc.get().uri("/").session(session)).hasRedirectedUrl("/account/terms");
+      assertThat(mvc.get().uri("/account/terms").session(session))
+          .bodyText()
+          .contains("Zmieniliśmy regulamin", "akceptuję regulamin");
+      for (String open : List.of("/privacy", "/account/data", "/account/data/export")) {
+        assertThat(mvc.get().uri(open).session(session)).hasStatusOk();
+      }
+      assertThat(post("/account/terms", session)).hasRedirectedUrl("/");
+      assertThat(mvc.get().uri("/").session(session)).hasStatusOk();
+      assertThat(mvc.get().uri("/account/terms").session(session)).hasRedirectedUrl("/");
+    }
+
+    @Test
+    void ownDataCanBeDownloadedCorrectedAndDeleted() {
+      AppUser user = account("dane");
+      String data = "/account/data";
+      assertThat(mvc.get().uri(data)).hasStatus3xxRedirection();
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      assertThat(mvc.get().uri(data).session(session)).hasStatusOk();
+      MvcTestResult export = mvc.get().uri(data + "/export").session(session).exchange();
+      assertThat(export)
+          .hasStatusOk()
+          .bodyText()
+          .contains(user.getEmail())
+          .doesNotContain("bcrypt");
+      assertThat(export.getResponse().getHeader("Content-Disposition")).contains("attachment");
+
+      post(data + "/name", session, "displayName", "Inna <nazwa>");
+      assertThat(mvc.get().uri(data).session(session)).bodyText().contains("Inna &lt;nazwa&gt;");
+
+      assertThat(post(data + "/delete", session, "password", "zle-haslo-osoby"))
+          .hasRedirectedUrl(data)
+          .flash()
+          .containsKey("flashError");
+      MockHttpSession other = signIn(user, PASSWORD, "/");
+      assertThat(post(data + "/delete", session, "password", PASSWORD))
+          .hasRedirectedUrl("/account-deleted");
+      assertThat(mvc.get().uri(data).session(other)).hasStatus3xxRedirection();
+      assertThat(login(user.getEmail(), PASSWORD)).hasRedirectedUrl("/login?error");
+      assertThat(mvc.get().uri("/admin").with(user(ADMIN).roles("ADMIN")))
+          .bodyText()
+          .doesNotContain(user.getEmail(), "Konto usunięte");
+
+      // Dawna sesja nie działa także wtedy, gdy ktoś założy nowe konto z tym adresem.
+      account("dane");
+      assertThat(mvc.get().uri(data).session(other)).hasStatus3xxRedirection();
+    }
+
+    @Test
+    void deletingAccountNeedsCodeWhenEnabled() {
+      AppUser user = account("dane-kod");
+      List<String> recovery = enableCodes(user);
+      MockHttpSession session = signIn(user, PASSWORD, "/login/code");
+      post("/login/code", session, "code", recovery.get(0));
+      assertThat(post("/account/data/delete", session, "password", PASSWORD))
+          .hasRedirectedUrl("/account/data");
+      assertThat(
+              post("/account/data/delete", session, "password", PASSWORD, "code", recovery.get(1)))
+          .hasRedirectedUrl("/account-deleted");
+    }
+
+    @Test
+    void administratorDeletesAccountOnRequestButOthersCannot() {
+      AppUser user = account("wniosek");
+      String action = "/admin/users/" + user.getId() + "/delete";
+      assertThat(mvc.post().uri(action).with(csrf()).with(user(ANALYST).roles("READER")))
+          .hasStatus(403);
+      assertThat(users.findByEmail(user.getEmail())).isPresent();
+      assertThat(mvc.post().uri(action).with(csrf()).with(user(ADMIN).roles("ADMIN")))
+          .flash()
+          .containsKey("flash");
+      assertThat(users.findByEmail(user.getEmail())).isEmpty();
+    }
+
     private AppUser account(String name) {
       AppUser user =
           new AppUser(name + "@bezpieczenstwo.test", "Osoba " + name, Role.READER, Instant.now());
       user.changePasswordHash(encoder.encode(PASSWORD));
       user.verifyEmail(Instant.now());
+      user.acceptTerms(LegalProperties.BUILT_IN_TERMS, Instant.now());
       return users.save(user);
     }
 
@@ -2706,11 +2855,7 @@ class PagesIT {
 
     @Test
     void onlyAdministratorStartsSync() {
-      assertThat(
-              mvc.post()
-                  .uri("/admin/sync/run")
-                  .with(csrf())
-                  .with(user("ktos@example.test").roles()))
+      assertThat(mvc.post().uri("/admin/sync/run").with(csrf()).with(user(ANALYST).roles()))
           .hasStatus(403);
       assertThat(mvc.post().uri("/admin/sync/run").with(csrf())).hasRedirectedUrl("/admin/sync");
     }

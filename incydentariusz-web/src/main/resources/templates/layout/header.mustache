@@ -54,6 +54,7 @@
           <a href="/account/subscriptions" class="menu-item">Subskrypcje</a>
           <a href="/account/notifications" class="menu-item">Powiadomienia</a>
           <a href="/account/security" class="menu-item">Bezpieczeństwo</a>
+          <a href="/account/data" class="menu-item">Twoje dane</a>
           <a href="/incidents/new" class="menu-item">Zgłoś incydent</a>
           {{#admin}}
           <hr class="divider my-1">
@@ -91,5 +92,6 @@
   </div>
 </header>
 <main id="main" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
+{{#legalMissing}}<div class="alert-danger mb-6" role="status">Nie podano danych prowadzącego serwis, więc strony prawne są niepełne{{#closed}}, a zakładanie kont jest wstrzymane{{/closed}}. Ustaw <span class="mono">INCYDENTARIUSZ_LEGAL_OPERATOR</span> i <span class="mono">INCYDENTARIUSZ_LEGAL_EMAIL</span>.</div>{{/legalMissing}}
 {{#flash}}<div class="alert-success mb-6" role="status">{{.}}</div>{{/flash}}
 {{#flashError}}<div class="alert-danger mb-6" role="alert">{{.}}</div>{{/flashError}}

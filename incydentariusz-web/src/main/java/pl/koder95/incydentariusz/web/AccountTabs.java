@@ -14,6 +14,7 @@ class AccountTabs {
 
   static final String NOTIFICATIONS = "/account/notifications";
   static final String SUBSCRIPTIONS = "/account/subscriptions";
+  static final String DATA = "/account/data";
   static final String SECURITY = "/account/security";
 
   private final NotificationService notifications;
@@ -39,6 +40,7 @@ class AccountTabs {
                 SUBSCRIPTIONS,
                 SUBSCRIPTIONS.equals(active),
                 subscriptions.list(user).size()),
-            new Tab("Bezpieczeństwo", SECURITY, SECURITY.equals(active), null)));
+            new Tab("Bezpieczeństwo", SECURITY, SECURITY.equals(active), null),
+            new Tab("Twoje dane", DATA, DATA.equals(active), null)));
   }
 }

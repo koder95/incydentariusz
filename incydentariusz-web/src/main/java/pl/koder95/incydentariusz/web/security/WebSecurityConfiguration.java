@@ -90,7 +90,15 @@ public class WebSecurityConfiguration {
                     "/register/confirm",
                     "/password/forgot",
                     "/password/reset",
-                    "/unsubscribe")
+                    "/email/confirm",
+                    "/account-deleted",
+                    "/unsubscribe",
+                    // Strony prawne i zgłaszanie treści (R-LAW-2, R-LAW-6) są dla każdej osoby.
+                    "/privacy",
+                    "/terms",
+                    "/contact",
+                    "/accessibility",
+                    "/report")
                 .permitAll()
                 // Publiczne API i kanał Atom są tylko do odczytu i nie zależą od konta (R-UI-6).
                 .requestMatchers(GET, "/api/v1/**", "/feeds/**")

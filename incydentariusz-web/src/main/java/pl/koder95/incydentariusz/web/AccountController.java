@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import pl.koder95.incydentariusz.common.LegalProperties;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.taxonomy.CategoryService;
 import pl.koder95.incydentariusz.user.PasswordRules;
@@ -24,16 +25,19 @@ class AccountController {
   private final ViewMapper views;
   private final RegistrationService registration;
   private final AbuseProtection protection;
+  private final LegalProperties legal;
 
   AccountController(
       CategoryService categories,
       ViewMapper views,
       RegistrationService registration,
-      AbuseProtection protection) {
+      AbuseProtection protection,
+      LegalProperties legal) {
     this.categories = categories;
     this.views = views;
     this.registration = registration;
     this.protection = protection;
+    this.legal = legal;
   }
 
   @GetMapping("/login")
@@ -67,7 +71,7 @@ class AccountController {
     model.addAttribute("registerError", null);
     model.addAttribute("displayName", "");
     model.addAttribute("email", "");
-    model.addAttribute("passwordHint", PasswordRules.DESCRIPTION);
+    form(model);
     return "auth/register";
   }
 
@@ -76,6 +80,7 @@ class AccountController {
       @RequestParam(defaultValue = "") String displayName,
       @RequestParam(defaultValue = "") String email,
       @RequestParam(defaultValue = "") String password,
+      @RequestParam(defaultValue = "false") boolean terms,
       HttpServletRequest request,
       Model model) {
     try {
@@ -83,7 +88,7 @@ class AccountController {
         throw new RuleViolationException(
             "Za dużo rejestracji z tego adresu. Spróbuj ponownie za godzinę.");
       }
-      registration.register(email, displayName, password);
+      registration.register(email, displayName, password, terms);
       return "redirect:/register?sent=1";
     } catch (RuleViolationException e) {
       model.addAttribute("pageTitle", "Załóż konto");
@@ -91,9 +96,16 @@ class AccountController {
       model.addAttribute("registerError", e.getMessage());
       model.addAttribute("displayName", displayName);
       model.addAttribute("email", email);
-      model.addAttribute("passwordHint", PasswordRules.DESCRIPTION);
+      form(model);
       return "auth/register";
     }
+  }
+
+  private void form(Model model) {
+    model.addAttribute("passwordHint", PasswordRules.DESCRIPTION);
+    model.addAttribute("closed", legal.allowsRegistration() ? null : RegistrationService.CLOSED);
+    model.addAttribute("minimumAge", LegalProperties.MINIMUM_AGE);
+    model.addAttribute("operator", legal.operator());
   }
 
   @GetMapping("/register/confirm")

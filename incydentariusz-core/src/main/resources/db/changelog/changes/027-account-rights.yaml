@@ -1,0 +1,33 @@
+# Regulamin, zmiana adresu i usuwanie konta (R-LAW-3, R-LAW-4).
+databaseChangeLog:
+  - changeSet:
+      id: 027-account-rights
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: app_user
+            columns:
+              - column:
+                  name: terms_version
+                  type: varchar(40)
+                  remarks: Zaakceptowana wersja regulaminu; puste przy kontach sprzed regulaminu.
+              - column: { name: terms_accepted_at, type: timestamp with time zone }
+              - column:
+                  name: deleted_at
+                  type: timestamp with time zone
+                  remarks: Konto usunięte. Wiersz zostaje bez danych osobowych, bo wskazują na niego wpisy.
+        - createTable:
+            tableName: email_change
+            remarks: Nowy adres e-mail, który czeka na potwierdzenie linkiem.
+            columns:
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_email_change, foreignKeyName: fk_email_change_user, references: app_user(id), deleteCascade: true }
+              - column: { name: new_email, type: varchar(254), constraints: { nullable: false } }
+              - column:
+                  name: token_hash
+                  type: varchar(64)
+                  constraints: { nullable: false, unique: true, uniqueConstraintName: uq_email_change_token_hash }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: expires_at, type: timestamp with time zone, constraints: { nullable: false } }

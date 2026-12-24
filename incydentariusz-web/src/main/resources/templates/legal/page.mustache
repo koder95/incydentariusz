@@ -1,0 +1,8 @@
+{{! Strona prawna: tekst operatora albo wbudowany wzór (R-LAW-2). }}
+{{> layout/header}}
+<article class="mx-auto max-w-3xl">
+  <h1>{{pageTitle}}</h1>
+  {{#version}}<p class="mt-1 text-sm muted">Wersja {{version}}</p>{{/version}}
+  <div class="prose-md mt-6">{{{text}}}</div>
+</article>
+{{> layout/footer}}

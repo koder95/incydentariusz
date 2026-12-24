@@ -53,7 +53,7 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 
 ## 4. Konta i uwierzytelnianie
 
-- **R-AUTH-1** ✅ Rejestracja jest otwarta.
+- **R-AUTH-1** ✅ Rejestracja jest otwarta. Wymaga akceptacji regulaminu (R-LAW-3).
   - Nowe konto ma rolę czytelnika i jest nieaktywne do potwierdzenia adresu linkiem z e-maila.
   - Link jest ważny 24 h; w bazie przechowywany jest tylko skrót SHA-256 tokenu.
 - **R-AUTH-2** ✅ Ponowna rejestracja niepotwierdzonego adresu tylko wysyła link ponownie (najwyżej raz na 5 min) i **nie zmienia hasła ani nazwy**. Rejestracja potwierdzonego adresu nic nie robi.
@@ -177,7 +177,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - filtry: ważność, status, organizacja, grupa, projekt, kategoria, zakres dat wykrycia (grupa i projekt po wybraniu organizacji);
   - wyszukiwanie pełnotekstowe w PostgreSQL (`websearch_to_tsquery`, wagi: tytuł A, podsumowanie B, opis C);
   - strona ma 50 pozycji, z przejściem do następnych; wyszukiwanie zwraca najwyżej 1000 dopasowań.
-- **R-INC-7** ✅ Zapisywany jest autor incydentu (pokazywany jako „Zgłosił”).
+- **R-INC-7** ✅ Zapisywany jest autor incydentu. „Zgłosił” widzi tylko zespół organizacji; w odpowiedzi dla pozostałych osób tej nazwy nie ma.
 - **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
   - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
   - **Ukryte są:** opis, rodzaj danych (R-INC-13), diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła, dodatkowe podmioty, powiązane incydenty, historia zmian i raport naprawczy.
@@ -415,7 +415,21 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, nowe hasło, kody zapasowe, informatorzy), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji. Sekret TOTP (R-AUTH-12) musi dać się odczytać, więc jest zaszyfrowany kluczem spoza bazy.
 - **R-SEC-5** ✅ Treść od użytkowników jest zawsze escapowana albo sanityzowana (R-INC-5). Żaden szablon nie wstawia niesanityzowanego HTML.
 
-## 14. Wymagania techniczne
+## 14. Prawo i prywatność
+
+Przepisy i obowiązki prowadzących instancję opisuje [PRAWO.md](PRAWO.md).
+
+- **R-LAW-1** ✅ **Dane operatora** (nazwa, e-mail, opcjonalnie adres, NIP, rejestr, inspektor ochrony danych, dostawcy hostingu i poczty) podaje konfiguracja `INCYDENTARIUSZ_LEGAL_*`. Są w stopce i w dokumentach. W profilu `prod` bez nazwy i e-maila operatora **nie działa rejestracja**, a administrator widzi, co uzupełnić; reszta serwisu działa.
+- **R-LAW-2** ✅ **Strony prawne** są publiczne: polityka prywatności (`/privacy`), regulamin (`/terms`), kontakt (`/contact`), dostępność (`/accessibility`). Prowadzący może zastąpić teksty własnymi plikami Markdown (`INCYDENTARIUSZ_LEGAL_DIR`). Banera cookies nie ma, bo serwis zapisuje tylko to, co niezbędne: cookie sesji i motyw po jego przełączeniu.
+- **R-LAW-3** ✅ **Regulamin.** Rejestracja wymaga oświadczenia o wieku (co najmniej 16 lat) i akceptacji regulaminu; zapisuje się wersja i czas. Gdy wersja się zmieni, zalogowana osoba przed dalszym przeglądaniem akceptuje nową. Bez akceptacji może czytać dokumenty, pobrać dane i usunąć konto. Administratora to nie dotyczy.
+- **R-LAW-4** ✅ **„Twoje dane”** (`/account/data`):
+  - pobranie danych konta jako JSON, bez haseł, sekretów i cudzych danych;
+  - zmiana nazwy; zmiana adresu po haśle i potwierdzeniu linkiem z nowej skrzynki, z wiadomością na dotychczasową;
+  - **usunięcie konta** po haśle i kodzie, jeśli jest włączony. Znikają dane osobowe, członkostwa, subskrypcje, powiadomienia, przypisania i metody logowania. Wpisy zostają w organizacji z podpisem „Konto usunięte”, a sesje się kończą;
+  - nie można usunąć ostatniego zarządcy organizacji ani administratora. Inne konta może usunąć także administrator, na wniosek.
+- **R-LAW-5** ✅ **Okresy przechowywania** pilnuje codzienne zadanie: konto bez potwierdzonego adresu 7 dni, wygasłe linki 1 dzień, e-maile w kolejce 30 dni, powiadomienia 12 miesięcy. Te same stałe wypełniają tekst polityki prywatności.
+
+## 15. Wymagania techniczne
 
 - **R-TECH-1** ✅ Java 21, Spring Boot 4.2, Spring Security 7.2, PostgreSQL 17, Liquibase, Docker.
 - **R-TECH-2** ✅ Moduły Maven:
@@ -434,7 +448,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 - **R-TECH-5** ✅ Formatowanie google-java-format (Spotless); CI uruchamia `./mvnw -B verify` i build obrazu Dockera. Tag `vX.Y.Z` publikuje obraz w `ghcr.io/koder95/incydentariusz`.
 - **R-TECH-6** ✅ Licencja Apache 2.0 (`LICENSE`, `NOTICE`).
 
-## 15. Kamienie milowe
+## 16. Kamienie milowe
 
 | KM | Zakres | Stan |
 |---|---|---|
@@ -447,7 +461,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, ✅ panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ✅ |
 | 8 | Federacja: ✅ tryby, ✅ informatorzy, ✅ podpisy Ed25519, ✅ wysyłanie do centrali, ✅ cudze incydenty na żywo, ✅ zgłaszanie w centrali | ✅ |
 
-## 16. Kryteria akceptacji (scenariusze końcowe)
+## 17. Kryteria akceptacji (scenariusze końcowe)
 
 1. Rejestracja → potwierdzenie linkiem z Mailpit → zarządca dodaje konto do zespołu → konto zgłasza szkic → analityk publikuje → incydent jest publiczny.
 2. Analityk ukrywa szczegóły opublikowanego incydentu. Gość widzi tylko nagłówek i podsumowanie, a wyszukanie słowa z opisu nie zwraca incydentu.
@@ -458,3 +472,4 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 7. (KM 8) Incydent organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Szczegóły ukryte u informatora nie docierają do centrali. Incydent tej organizacji zgłoszony w centrali dostaje numer od informatora. Instancja z obcym kluczem centrali jest odrzucana.
 8. (KM 7) Zarządca tworzy zadanie „Analiza” z krokiem zmieniającym status na „W analizie” i przypisuje dwie osoby z rolą analityka. Jedna odhacza krok bez podpiętego CWE i dostaje odmowę, a po podpięciu CWE status się zmienia. Druga widzi krok jako odhaczony, a w jej widoku „Moje zadania” już go nie ma. Analityk bez przypisania nie może go odhaczyć, a gość nie widzi checklisty.
 9. Osoba, która nie pamięta hasła, ustawia nowe linkiem z e-maila, a jej otwarte sesje się kończą. Włącza weryfikację kodem i od tej pory po samym haśle nie widzi szkiców ani ustawień, dopóki nie poda kodu z aplikacji albo kodu zapasowego.
+10. Osoba zakłada konto po akceptacji regulaminu, pobiera swoje dane i usuwa konto. Jej adresu i nazwy nie ma już nigdzie w bazie, a jej wpisy zostają w organizacji bez podpisu.

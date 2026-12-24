@@ -21,7 +21,23 @@ Prace po PR #8 są na gałęzi roboczej: kroki 8.3–8.6, kategorie i wycieki da
 
 - **Gotowe, gdy** PR ma zielone CI, razem z budową obrazu Dockera, i jest scalony przez właściciela.
 
-### 2.2 Przegląd bezpieczeństwa (L)
+### 2.2 Wymogi prawne (L)
+
+Przepisy i to, kogo dotyczą, opisuje [PRAWO.md](PRAWO.md). Każda instancja ma to wbudowane, a operator podaje tylko swoje dane.
+
+| Etap | Zakres | Stan |
+|---|---|---|
+| 1 | Dane operatora w konfiguracji, strony: prywatność, regulamin, kontakt, dostępność | ✅ |
+| 2 | Informacja o danych i akceptacja regulaminu przy rejestracji (od 16 lat), „Zgłosił” ukryte przed gośćmi | ✅ |
+| 3 | „Twoje dane”: pobranie, poprawienie, usunięcie konta (wpisy zostają bez autora) | ✅ |
+| 4 | Okresy przechowywania i codzienne usuwanie | ✅ |
+| 5 | Zgłaszanie treści, decyzje z uzasadnieniem, blokada incydentu, czyszczenie danych z historii | ⬜ |
+| 6 | Przegląd WCAG 2.1 AA, lista kontrolna i wzory dla operatora, `SECURITY.md` | ⬜ |
+| 7 | Po stronie właściciela: dane do stopki, umowy powierzenia z hostingiem i pocztą, sprawdzenie tekstów przez prawnika | ⬜ |
+
+- **Gotowe, gdy** wszystkie etapy są zrobione, a prawnik zatwierdził teksty.
+
+### 2.3 Przegląd bezpieczeństwa (L)
 
 - Ukryte szczegóły (R-INC-8), szkice i zależności (R-DEP-3) w każdym kanale: strony, API, Atom, e-mail, wyszukiwarka, centrala.
 - Federacja: podpisy, tokeny, dane od wrogiego informatora i od fałszywej centrali.
@@ -31,26 +47,26 @@ Prace po PR #8 są na gałęzi roboczej: kroki 8.3–8.6, kategorie i wycieki da
 - Znane podatności w zależnościach Maven, npm i w obrazie bazowym.
 - **Gotowe, gdy** każde znalezisko jest poprawione z testem albo opisane jako przyjęte ryzyko.
 
-### 2.3 Migracja z danymi (M)
+### 2.4 Migracja z danymi (M)
 
 Dotąd migracje były sprawdzane głównie na pustej bazie i danych demonstracyjnych.
 
 - Baza w stanie po KM 6, z incydentami, raportami i subskrypcjami, zaktualizowana do bieżącej wersji.
 - **Gotowe, gdy** test automatyczny przechodzi, a treść incydentów, numery i uprawnienia są bez zmian.
 
-### 2.4 Próba całości na obrazie produkcyjnym (M)
+### 2.5 Próba całości na obrazie produkcyjnym (M)
 
-- Dziewięć scenariuszy z sekcji 16 wymagań, ręcznie, na obrazie zbudowanym z `Dockerfile`, w profilu `prod`, według instrukcji.
+- Wszystkie scenariusze z sekcji 17 wymagań, ręcznie, na obrazie zbudowanym z `Dockerfile`, w profilu `prod`, według instrukcji.
 - Centrala z **prawdziwym kluczem roboczym** i logowaniem właściciela kluczem dostępu. Ten krok wykonuje właściciel, bo tylko on ma klucz główny.
 - Kod QR zeskanowany prawdziwą aplikacją uwierzytelniającą.
 - **Gotowe, gdy** scenariusze przechodzą bez kroków spoza instrukcji.
 
-### 2.5 Przegląd interfejsu (S)
+### 2.6 Przegląd interfejsu (S)
 
 - Każdy widok na 375, 768 i 1280 px, w jasnym i ciemnym motywie; obsługa z klawiatury i etykiety dla czytników ekranu.
 - **Gotowe, gdy** nic się nie ucina ani nie przewija w poziomie, a wszystkie działania są dostępne z klawiatury.
 
-### 2.6 Wydanie (S)
+### 2.7 Wydanie (S)
 
 1. Wersja `1.0.0` w plikach `pom.xml` i lista zmian w `CHANGELOG.md`.
 2. Podpisany tag `v1.0.0`, który publikuje obraz, i wydanie na GitHubie. Po pierwszej publikacji sprawdź, czy pakiet jest publiczny, i w razie potrzeby zmień to w jego ustawieniach.
@@ -59,7 +75,7 @@ Dotąd migracje były sprawdzane głównie na pustej bazie i danych demonstracyj
 
 ## 3. Decyzje właściciela
 
-Podjęte 24.12.2026 i zrobione:
+Podjęte 24.12.2026:
 
 | # | Decyzja |
 |---|---|
@@ -68,12 +84,10 @@ Podjęte 24.12.2026 i zrobione:
 | W3 | Zapasowe klucze dostępu właściciela dodaje się i usuwa w ustawieniach konta |
 | W4 | Sekrety weryfikacji kodem są w bazie zaszyfrowane |
 | W5 | Autorów wpisów osi czasu widzi tylko zespół |
-
-Otwarta:
-
-| # | Pytanie | Rekomendacja |
-|---|---|---|
-| W6 | Czy goście mają nadal widzieć na stronie incydentu, kto go zgłosił („Zgłosił”)? API i centrala tego nie podają. | Ukryć, jak w W5 |
+| W6 | „Zgłosił” widzi tylko zespół (w kroku 2.2) |
+| W7 | Centralę prowadzi osoba prywatna |
+| W8 | Po usunięciu konta wpisy zostają bez autora |
+| W9 | Konto można założyć od 16 lat |
 
 ## 4. Po wydaniu
 
