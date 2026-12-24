@@ -13,6 +13,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.federation.AssignedOrganizations;
+import pl.koder95.incydentariusz.federation.IncidentReception;
 import pl.koder95.incydentariusz.federation.Informant;
 import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.federation.InformantStatus;
@@ -35,6 +36,7 @@ class InformantController {
 
   private final InformantService informants;
   private final AssignedOrganizations assigned;
+  private final IncidentReception reception;
   private final OrganizationService organizations;
   private final OrganizationHeader headers;
   private final AccessPolicy access;
@@ -44,6 +46,7 @@ class InformantController {
   InformantController(
       InformantService informants,
       AssignedOrganizations assigned,
+      IncidentReception reception,
       OrganizationService organizations,
       OrganizationHeader headers,
       AccessPolicy access,
@@ -51,6 +54,7 @@ class InformantController {
       ViewMapper views) {
     this.informants = informants;
     this.assigned = assigned;
+    this.reception = reception;
     this.organizations = organizations;
     this.headers = headers;
     this.access = access;
@@ -77,6 +81,13 @@ class InformantController {
     Set<Long> taken = assigned.ids();
     model.addAttribute("pageTitle", informant.getCode());
     model.addAttribute("informant", view(informant));
+    model.addAttribute(
+        "received",
+        reception.latest(informant, 20).stream()
+            .map(r ->
+                new Views.ReceivedIncident(
+                    r.publicId(), r.title(), r.revision(), views.display(r.at())))
+            .toList());
     model.addAttribute("canActivate", informant.getStatus() != InformantStatus.ACTIVE);
     model.addAttribute("canSuspend", informant.getStatus() == InformantStatus.ACTIVE);
     model.addAttribute(
@@ -280,6 +291,7 @@ class InformantController {
         informant.getTokenIssuedAt() == null ? null : views.display(informant.getTokenIssuedAt()),
         views.display(informant.getCreatedAt()),
         informant.getBaseUrl(),
-        informant.hasReservedNumber());
+        informant.hasReservedNumber(),
+        informant.getLastSyncAt() == null ? null : views.display(informant.getLastSyncAt()));
   }
 }

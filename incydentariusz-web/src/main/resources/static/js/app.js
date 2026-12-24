@@ -1,26 +1,17 @@
 // Interakcje bez frameworka (zgodne z CSP: brak inline JS i eval).
 //  - [data-menu-toggle="id"]  pokazuje/ukrywa element (menu mobilne)
-//  - [data-dialog-open="id"]  otwiera <dialog id="id"> jako modal
+//  - [data-dialog-open="id"]  otwiera <dialog id="id"> jako modal; data-dialog-date="…"
+//                             ustawia jego datę bez godziny (pusta przywraca
+//                             początkową datę i godzinę)
 //  - <dialog data-dialog-auto> otwiera się po wczytaniu strony (odrzucony formularz)
 //  - <details data-dropdown>  zamyka się po kliknięciu poza nim i klawiszem Escape
-//  - form[data-mock]          makieta: blokuje wysłanie i pokazuje komunikat
-//  - form[data-incident-form] podgląd identyfikatora i filtr projektów wybranej organizacji
+//  - form[data-incident-form] podgląd identyfikatora, filtr projektów wybranej organizacji i
+//                             rodzaj danych przy kategorii wycieku
 //  - [data-row-add="id"]     dodaje wiersz z <template id="id-template">; przyciski wiersza
 //                             przesuwają go i usuwają
 //  - input[data-max-bytes]   za duży plik jest zgłaszany przed wysłaniem
 //  - input[data-suggest="url"] podpowiedzi z ?q= do powiązanej <datalist> (JSON: id, title)
 (function () {
-  function toast(message) {
-    var el = document.createElement("div");
-    el.className = "toast";
-    el.setAttribute("role", "status");
-    el.textContent = message;
-    document.body.appendChild(el);
-    setTimeout(function () {
-      el.remove();
-    }, 3500);
-  }
-
   document.addEventListener("click", function (event) {
     var toggle = event.target.closest("[data-menu-toggle]");
     if (toggle) {
@@ -35,6 +26,14 @@
     var opener = event.target.closest("[data-dialog-open]");
     if (opener) {
       var dialog = document.getElementById(opener.getAttribute("data-dialog-open"));
+      if (dialog && opener.hasAttribute("data-dialog-date")) {
+        var date = dialog.querySelector("input[type=date]");
+        var time = dialog.querySelector("input[type=time]");
+        var day = opener.getAttribute("data-dialog-date");
+        date.value = day || date.defaultValue;
+        // Bieżąca godzina nie pasuje do wybranego wcześniej dnia.
+        time.value = day ? "" : time.defaultValue;
+      }
       if (dialog && dialog.showModal) dialog.showModal();
       return;
     }
@@ -47,6 +46,7 @@
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
     document.querySelectorAll("details[data-dropdown][open]").forEach(function (details) {
+      if (details.contains(document.activeElement)) details.querySelector("summary").focus();
       details.removeAttribute("open");
     });
   });
@@ -70,23 +70,22 @@
     if (chosen && chosen.parentElement.disabled) projects.value = "";
   }
 
+  // Rodzaj danych tylko przy kategorii wycieku; wyłączony zestaw pól nie jest wysyłany.
+  function syncLeakedData(form) {
+    var section = form.querySelector("[data-leaked-data]");
+    if (!section) return;
+    var leak = form.querySelector("input[data-leak-category]:checked") !== null;
+    section.disabled = !leak;
+    section.classList.toggle("hidden", !leak);
+  }
+
   document.querySelectorAll("form[data-incident-form]").forEach(function (form) {
     syncIncidentForm(form);
+    syncLeakedData(form);
     form.addEventListener("change", function (event) {
       if (event.target.matches("[data-id-target]")) syncIncidentForm(form);
+      if (event.target.name === "categories") syncLeakedData(form);
     });
-  });
-
-  document.addEventListener("submit", function (event) {
-    var form = event.target;
-    var submitter = event.submitter;
-    if (submitter && submitter.getAttribute("formmethod") === "dialog") return;
-    if (form.hasAttribute("data-mock")) {
-      event.preventDefault();
-      var dialog = form.closest("dialog");
-      if (dialog) dialog.close();
-      toast(form.getAttribute("data-mock") || "Makieta: zapis będzie dostępny w kolejnym etapie.");
-    }
   });
 
   var autoDialog = document.querySelector("dialog[data-dialog-auto]");

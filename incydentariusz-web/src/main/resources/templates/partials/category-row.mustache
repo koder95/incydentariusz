@@ -1,0 +1,28 @@
+{{! Kategoria w panelu z oknem edycji. Kontekst: wiersz (slug, name, …). }}
+<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+  <div class="min-w-0">
+    <p class="flex flex-wrap items-center gap-2"><span class="font-medium">{{name}}</span><span class="id-tag">{{slug}}</span>{{#dataLeak}}<span class="chip-warning h-5">wyciek danych</span>{{/dataLeak}}</p>
+    <p class="text-xs muted">{{description}}{{#description}} · {{/description}}incydenty: {{used}}</p>
+  </div>
+  <div class="flex shrink-0 gap-1">
+    <button type="button" class="btn-light btn-sm" data-dialog-open="cat-{{slug}}">Edytuj<span class="sr-only"> kategorię {{name}}</span></button>
+    {{#canDelete}}<form method="post" action="/admin/categories/{{slug}}/delete">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<button type="submit" class="btn-light btn-sm text-danger-ink">Usuń<span class="sr-only"> kategorię {{name}}</span></button></form>{{/canDelete}}
+  </div>
+</div>
+<dialog id="cat-{{slug}}" class="modal" aria-labelledby="cat-{{slug}}-h">
+  <form method="post" action="/admin/categories/{{slug}}" class="grid gap-4 p-6">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <h2 id="cat-{{slug}}-h">Edycja kategorii</h2>
+      <div class="field"><label for="cat-{{slug}}-name" class="label">Nazwa</label><input id="cat-{{slug}}-name" name="name" class="input" maxlength="100" required value="{{name}}"></div>
+      <div class="field"><label for="cat-{{slug}}-desc" class="label">Opis <span class="muted">(opcjonalnie)</span></label><input id="cat-{{slug}}-desc" name="description" class="input" maxlength="500" value="{{description}}"></div>
+    {{#parents.size}}
+    <div class="field"><label for="cat-{{slug}}-parent" class="label">Kategoria nadrzędna</label><select id="cat-{{slug}}-parent" name="parent" class="select"><option value="">Brak (kategoria główna)</option>{{#parents}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/parents}}</select></div>
+    {{/parents.size}}
+    <label class="flex items-start gap-2 text-sm"><input type="checkbox" class="checkbox mt-0.5" name="dataLeak" value="true"{{#dataLeak}} checked{{/dataLeak}}><span>Dotyczy wycieku danych<span class="hint block">Przy zgłoszeniu można wtedy wskazać rodzaj danych.</span></span></label>
+    <p class="hint">Slug <span class="mono">{{slug}}</span> jest stały, bo używają go filtry, API i centrala.</p>
+    <div class="flex justify-end gap-2">
+      <button type="submit" class="btn-light" formmethod="dialog" formnovalidate>Anuluj</button>
+      <button type="submit" class="btn-primary">Zapisz</button>
+    </div>
+  </form>
+</dialog>

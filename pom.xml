@@ -20,6 +20,13 @@
     <description>Serwis do publikowania, dokumentowania i diagnozowania incydentów bezpieczeństwa</description>
     <url>https://github.com/koder95/incydentariusz</url>
 
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+
     <modules>
         <module>incydentariusz-core</module>
         <module>incydentariusz-web</module>
@@ -38,6 +45,7 @@
         <spotless.version>3.12.0</spotless.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <node.version>v24.23.0</node.version>
+        <zxing.version>3.6.0</zxing.version>
         <commonmark.version>0.33.0</commonmark.version>
         <owasp-html-sanitizer.version>20261110.1</owasp-html-sanitizer.version>
     </properties>
@@ -63,6 +71,11 @@
                 <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
                 <artifactId>owasp-java-html-sanitizer</artifactId>
                 <version>${owasp-html-sanitizer.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.zxing</groupId>
+                <artifactId>core</artifactId>
+                <version>${zxing.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>

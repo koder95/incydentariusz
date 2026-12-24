@@ -13,17 +13,22 @@
   </div>
   {{^sent}}
   {{#registerError}}<div class="alert-danger mb-4" role="alert">{{.}}</div>{{/registerError}}
+  {{#closed}}<div class="alert-danger mb-4" role="alert">{{.}}</div>{{/closed}}
+  {{^closed}}
   <form method="post" action="/register" class="card grid gap-4">
     {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-    <div class="field"><label for="r-name" class="label">Nazwa wyświetlana</label><input id="r-name" name="displayName" class="input" autocomplete="nickname" minlength="2" maxlength="100" value="{{displayName}}" required></div>
+    <div class="field"><label for="r-name" class="label">Nazwa wyświetlana</label><input id="r-name" name="displayName" class="input" autocomplete="nickname" minlength="2" maxlength="100" value="{{displayName}}" aria-describedby="r-name-hint" required><p id="r-name-hint" class="hint">Podpisuje Twoje wpisy. Widzi ją Twój zespół i administracja. Może być pseudonimem.</p></div>
     <div class="field"><label for="r-email" class="label">E-mail</label><input id="r-email" name="email" type="email" class="input" autocomplete="email" maxlength="254" value="{{email}}" required></div>
     <div class="field">
       <label for="r-pass" class="label">Hasło</label>
       <input id="r-pass" name="password" type="password" class="input" autocomplete="new-password" minlength="12" required>
       <p class="hint">{{passwordHint}}</p>
     </div>
+    <label class="flex items-start gap-3 text-sm"><input type="checkbox" name="terms" value="true" class="checkbox mt-0.5" required><span>Mam co najmniej {{minimumAge}} lat i akceptuję <a href="/terms" class="link">regulamin</a>.</span></label>
+    <p class="hint">Twoimi danymi zarządza {{#operator}}{{.}}{{/operator}}{{^operator}}prowadzący ten serwis{{/operator}}. Używamy ich do prowadzenia konta i jego ochrony. Konto i dane usuniesz w każdej chwili. Szczegóły i Twoje prawa: <a href="/privacy" class="link">polityka prywatności</a>.</p>
     <button type="submit" class="btn-primary w-full">Załóż konto</button>
   </form>
+  {{/closed}}
   <p class="mt-4 text-center text-sm muted">Masz konto? <a href="/login" class="link">Zaloguj się</a></p>
   {{/sent}}
   {{#sent}}<p class="text-center"><a href="/login" class="btn-primary">Przejdź do logowania</a></p>{{/sent}}

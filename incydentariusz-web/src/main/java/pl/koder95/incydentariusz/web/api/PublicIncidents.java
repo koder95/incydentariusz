@@ -71,6 +71,8 @@ class PublicIncidents {
    * @param url strona incydentu
    * @param summary podsumowanie jako zwykły tekst albo {@code null}
    * @param project projekt organizacji albo {@code null}
+   * @param detectedDateOnly czy znany jest tylko dzień wykrycia; {@code detectedAt} wskazuje wtedy
+   *     jego południe w strefie serwisu
    */
   record Summary(
       String id,
@@ -83,6 +85,7 @@ class PublicIncidents {
       Named group,
       Named project,
       Instant detectedAt,
+      boolean detectedDateOnly,
       Instant publishedAt,
       Instant updatedAt) {}
 
@@ -90,12 +93,15 @@ class PublicIncidents {
    * Szczegóły incydentu. Pola {@code description}, {@code impact}, {@code rootCause} i {@code
    * recommendations} to bezpieczny HTML albo {@code null}.
    *
+   * @param leakedData rodzaje danych, których dotyczy wyciek; {@code slug} to stała nazwa
    * @param affected dodatkowe organizacje i projekty, które potwierdziły powiązanie
    * @param remediationReport opublikowany raport naprawczy albo {@code null}
    */
   record Detail(
       Summary incident,
       List<Named> categories,
+      List<Named> leakedData,
+      String leakedDataNote,
       String description,
       String impact,
       String rootCause,
@@ -110,8 +116,12 @@ class PublicIncidents {
   /** Dodatkowy podmiot; {@code reference} to slug organizacji albo {@code organizacja/projekt}. */
   record Affected(String reference, String name) {}
 
-  /** Wpis osi czasu; {@code text} to bezpieczny HTML. */
-  record Event(Instant at, TimelineEntryType type, String text) {}
+  /**
+   * Wpis osi czasu; {@code text} to bezpieczny HTML.
+   *
+   * @param dateOnly czy znany jest tylko dzień; {@code at} wskazuje wtedy jego południe
+   */
+  record Event(Instant at, boolean dateOnly, TimelineEntryType type, String text) {}
 
   record Ioc(IocType type, String value, String note) {}
 
@@ -145,6 +155,7 @@ class PublicIncidents {
             ? null
             : new Named(i.getProject().getSlug(), i.getProject().getName()),
         i.getDetectedAt(),
+        i.isDetectedDateOnly(),
         i.getPublishedAt(),
         i.getUpdatedAt());
   }
@@ -161,6 +172,8 @@ class PublicIncidents {
     return new Detail(
         summary(i),
         categories(i),
+        List.of(),
+        null,
         null,
         null,
         null,
@@ -178,6 +191,8 @@ class PublicIncidents {
     return new Detail(
         summary(i),
         categories(i),
+        i.getLeakedData().stream().sorted().map(k -> new Named(k.name(), k.label())).toList(),
+        i.getLeakedDataNote(),
         html(i.getDescriptionMd()),
         html(i.getImpact()),
         html(i.getRootCause()),
@@ -188,7 +203,8 @@ class PublicIncidents {
             .sorted(java.util.Comparator.comparing(Affected::reference))
             .toList(),
         d.timeline().stream()
-            .map(e -> new Event(e.getOccurredAt(), e.getType(), html(e.getTextMd())))
+            .map(
+                e -> new Event(e.getOccurredAt(), e.isDateOnly(), e.getType(), html(e.getTextMd())))
             .toList(),
         d.iocs().stream().map(x -> new Ioc(x.getType(), x.getValue(), x.getNote())).toList(),
         d.references().stream().map(r -> new Reference(r.getLabel(), r.getUrl())).toList(),

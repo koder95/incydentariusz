@@ -3,19 +3,29 @@ package pl.koder95.incydentariusz.web.view;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.MarkdownRenderer;
+import pl.koder95.incydentariusz.federation.ForeignIncident;
+import pl.koder95.incydentariusz.federation.IncidentMessage;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.IncidentAffected;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.RelatedIncidents.Related;
+import pl.koder95.incydentariusz.incident.TimelineEntry;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
 import pl.koder95.incydentariusz.organization.Organization;
 import pl.koder95.incydentariusz.taxonomy.Category;
@@ -36,8 +46,7 @@ public class ViewMapper {
 
   private static final DateTimeFormatter DISPLAY = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
-  /** Format pola {@code <input type="datetime-local">}. */
-  private static final DateTimeFormatter INPUT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+  private static final DateTimeFormatter DISPLAY_DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
   private final IncydentariuszProperties properties;
   private final MarkdownRenderer markdown;
@@ -89,7 +98,7 @@ public class ViewMapper {
         org.getName(),
         incident.getGroup().getSlug(),
         incident.getGroup().getName(),
-        display(incident.getDetectedAt()),
+        display(incident.getDetectedAt(), incident.isDetectedDateOnly()),
         display(incident.getUpdatedAt()),
         categories,
         Stream.concat(Stream.of(affected), alsoAffected.stream()).toList(),
@@ -124,7 +133,8 @@ public class ViewMapper {
             List.of(),
             false,
             false,
-            "Szczegóły są ukryte."));
+            "Szczegóły są ukryte."),
+        null);
   }
 
   /**
@@ -134,7 +144,8 @@ public class ViewMapper {
    * @param diagnosis oś czasu, IoC i źródła
    * @param vulnerabilities CVE/CWE widoczne dla oglądającego (zob. {@link RemediationViews})
    * @param remediation raport naprawczy widoczny dla oglądającego
-   * @param team czy oglądający jest w zespole; tylko on widzi niepotwierdzone podmioty
+   * @param team czy oglądający jest w zespole; tylko on widzi niepotwierdzone podmioty i autorów
+   *     wpisów osi czasu
    * @param related powiązane incydenty
    * @param revisions historia zmian widoczna dla oglądającego
    * @return model strony szczegółów
@@ -161,15 +172,17 @@ public class ViewMapper {
         markdown.render(incident.getImpact()),
         markdown.render(incident.getRootCause()),
         markdown.render(incident.getRecommendations()),
-        diagnosis.timeline().stream()
-            .map(e ->
+        days(
+            diagnosis.timeline(),
+            TimelineEntry::getOccurredAt,
+            e ->
                 new Views.TimelineEntry(
                     DiagnosisForms.key(DiagnosisForms.TIMELINE, e.getId()),
-                    display(e.getOccurredAt()),
+                    e.isDateOnly() ? "" : time(e.getOccurredAt()).toString(),
                     Chip.of(e.getType()),
                     markdown.render(e.getTextMd()),
-                    e.getAuthor() == null ? "" : e.getAuthor().getDisplayName()))
-            .toList(),
+                    // Goście widzą tylko przebieg, bez nazwisk zespołu (R-DIAG-1).
+                    !team || e.getAuthor() == null ? "" : e.getAuthor().getDisplayName())),
         diagnosis.iocs().stream()
             .map(x ->
                 new Views.Ioc(
@@ -191,7 +204,8 @@ public class ViewMapper {
             .map(r -> new Views.RelatedIncident(r.publicId(), r.title(), reason(r)))
             .toList(),
         revisions,
-        remediation);
+        remediation,
+        leakedData(incident.getLeakedData(), incident.getLeakedDataNote()));
   }
 
   /**
@@ -265,7 +279,9 @@ public class ViewMapper {
    */
   public List<Views.Category> categories(List<CategoryNode> nodes) {
     return nodes.stream()
-        .map(n -> new Views.Category(n.slug(), n.name(), n.description(), categories(n.children())))
+        .map(n ->
+            new Views.Category(
+                n.slug(), n.name(), n.description(), n.dataLeak(), categories(n.children())))
         .toList();
   }
 
@@ -289,24 +305,126 @@ public class ViewMapper {
     return instant == null ? null : DISPLAY.format(instant.atZone(properties.timeZone()));
   }
 
-  /**
-   * Chwila w formacie pola {@code datetime-local}, w strefie serwisu.
-   *
-   * @param instant chwila albo {@code null}
-   * @return np. {@code 2026-11-28T09:14} albo pusty tekst
-   */
-  public String input(Instant instant) {
-    return instant == null ? "" : INPUT.format(instant.atZone(properties.timeZone()));
+  /** Chwila do pokazania; {@code dateOnly} oznacza, że znany jest tylko dzień. */
+  public String display(Instant instant, boolean dateOnly) {
+    return instant == null || !dateOnly
+        ? display(instant)
+        : DISPLAY_DAY.format(instant.atZone(properties.timeZone()));
+  }
+
+  /** Wpisy osi czasu pogrupowane według dni w strefie serwisu. */
+  private <T> List<Views.TimelineDay> days(
+      List<T> events, Function<T, Instant> at, Function<T, Views.TimelineEntry> entry) {
+    Map<LocalDate, List<Views.TimelineEntry>> days = new TreeMap<>();
+    for (T event : events) {
+      days.computeIfAbsent(day(at.apply(event)), d -> new ArrayList<>()).add(entry.apply(event));
+    }
+    return days.entrySet().stream()
+        .map(d ->
+            new Views.TimelineDay(
+                DISPLAY_DAY.format(d.getKey()), d.getKey().toString(), d.getValue()))
+        .toList();
+  }
+
+  /** Dzień chwili w strefie serwisu. */
+  public LocalDate day(Instant instant) {
+    return instant == null ? null : LocalDate.ofInstant(instant, properties.timeZone());
+  }
+
+  /** Godzina chwili w strefie serwisu, z dokładnością do minuty. */
+  public LocalTime time(Instant instant) {
+    return instant == null
+        ? null
+        : LocalTime.ofInstant(instant, properties.timeZone()).truncatedTo(ChronoUnit.MINUTES);
+  }
+
+  /** Chwila w strefie serwisu; bez godziny to południe, żeby inna strefa nie zmieniła dnia. */
+  public Instant instant(LocalDate day, LocalTime time) {
+    return day == null ? null : instant(day.atTime(time == null ? LocalTime.NOON : time));
   }
 
   /**
-   * Wartość pola {@code datetime-local} jako chwila w strefie serwisu.
+   * Data i godzina jako chwila w strefie serwisu.
    *
    * @param local wartość pola albo {@code null}
    * @return chwila albo {@code null}
    */
   public Instant instant(LocalDateTime local) {
     return local == null ? null : local.atZone(properties.timeZone()).toInstant();
+  }
+
+  /**
+   * Cudzy incydent pobrany z centrali. Treść jest sanityzowana tak samo jak lokalna, a odnośniki
+   * inne niż https są pomijane.
+   */
+  public Views.CentralIncident central(ForeignIncident f, String url) {
+    IncidentMessage i = f.content();
+    IncidentMessage.Report report = i.report();
+    return new Views.CentralIncident(
+        f.id(),
+        url,
+        i.title(),
+        Chip.of(i.severity()),
+        Chip.of(i.status()),
+        f.organizationName(),
+        i.group().name(),
+        i.project() == null ? null : i.project().name(),
+        display(i.detectedAt(), Boolean.TRUE.equals(i.detectedDateOnly())),
+        display(i.updatedAt()),
+        f.categories(),
+        f.affected(),
+        markdown.render(i.description() == null ? i.summary() : i.description()),
+        markdown.render(i.impact()),
+        markdown.render(i.rootCause()),
+        markdown.render(i.recommendations()),
+        days(
+            i.timeline(),
+            IncidentMessage.Event::occurredAt,
+            e ->
+                new Views.TimelineEntry(
+                    null,
+                    Boolean.TRUE.equals(e.dateOnly()) ? "" : time(e.occurredAt()).toString(),
+                    Chip.of(e.type()),
+                    markdown.render(e.text()),
+                    "")),
+        i.iocs().stream()
+            .map(x ->
+                new Views.Ioc(
+                    null,
+                    DiagnosisForms.label(x.type()),
+                    x.value(),
+                    x.note() == null ? "" : x.note(),
+                    "/incidents/central?ioc="
+                        + URLEncoder.encode(x.value(), StandardCharsets.UTF_8)))
+            .toList(),
+        i.references().stream()
+            .filter(r -> r.url() != null && r.url().startsWith("https://"))
+            .map(r -> new Views.Reference(null, r.label(), r.url()))
+            .toList(),
+        report == null
+            ? null
+            : new Views.CentralReport(
+                display(report.publishedAt()),
+                markdown.render(report.summary()),
+                report.vulnerabilities().stream()
+                    .map(v ->
+                        new Views.VulnerabilityLink(
+                            v.id(),
+                            v.kind().name(),
+                            v.title(),
+                            RemediationViews.score(v.cvss()),
+                            Chip.of(v.status()),
+                            v.fixedVersion(),
+                            v.note(),
+                            null))
+                    .toList()),
+        leakedData(i.leakedData(), i.leakedDataNote()));
+  }
+
+  private static Views.LeakedDataView leakedData(Collection<LeakedData> kinds, String note) {
+    return kinds.isEmpty()
+        ? null
+        : new Views.LeakedDataView(kinds.stream().sorted().map(LeakedData::label).toList(), note);
   }
 
   private static String affected(IncidentAffected a) {

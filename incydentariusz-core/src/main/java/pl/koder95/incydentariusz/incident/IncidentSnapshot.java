@@ -2,6 +2,7 @@ package pl.koder95.incydentariusz.incident;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -27,7 +28,18 @@ public record IncidentSnapshot(
     List<Named> affected,
     Instant detectedAt,
     Instant occurredAt,
-    boolean detailsHidden) {
+    boolean detailsHidden,
+    List<LeakedData> leakedData,
+    String leakedDataNote,
+    Boolean detectedDateOnly,
+    Boolean occurredDateOnly) {
+
+  public IncidentSnapshot {
+    // Starsze rewizje nie mają tych pól.
+    leakedData = leakedData == null ? List.of() : List.copyOf(leakedData);
+    detectedDateOnly = Boolean.TRUE.equals(detectedDateOnly);
+    occurredDateOnly = Boolean.TRUE.equals(occurredDateOnly);
+  }
 
   /**
    * Nazwany element treści.
@@ -60,7 +72,34 @@ public record IncidentSnapshot(
             .toList(),
         minutes(i.getDetectedAt()),
         minutes(i.getOccurredAt()),
-        i.isDetailsHidden());
+        i.isDetailsHidden(),
+        i.getLeakedData().stream().sorted().toList(),
+        lines(i.getLeakedDataNote()),
+        i.isDetectedDateOnly(),
+        i.isOccurredDateOnly());
+  }
+
+  /** Ta sama treść bez wskazanych pól. */
+  IncidentSnapshot without(Set<ErasableField> fields) {
+    return new IncidentSnapshot(
+        fields.contains(ErasableField.TITLE) ? ErasableField.ERASED_TITLE : title,
+        fields.contains(ErasableField.SUMMARY) ? null : summary,
+        fields.contains(ErasableField.DESCRIPTION) ? null : description,
+        fields.contains(ErasableField.IMPACT) ? null : impact,
+        fields.contains(ErasableField.ROOT_CAUSE) ? null : rootCause,
+        fields.contains(ErasableField.RECOMMENDATIONS) ? null : recommendations,
+        severity,
+        status,
+        project,
+        categories,
+        affected,
+        detectedAt,
+        occurredAt,
+        detailsHidden,
+        leakedData,
+        fields.contains(ErasableField.LEAKED_DATA_NOTE) ? null : leakedDataNote,
+        detectedDateOnly,
+        occurredDateOnly);
   }
 
   /** Pola różniące się od wcześniejszej treści. */
@@ -87,9 +126,10 @@ public record IncidentSnapshot(
       case STATUS -> IncidentSnapshot::status;
       case PROJECT -> s -> s.project() == null ? null : s.project().key();
       case CATEGORIES -> s -> keys(s.categories());
+      case LEAKED_DATA -> s -> Arrays.asList(s.leakedData(), s.leakedDataNote());
       case AFFECTED -> s -> keys(s.affected());
-      case DETECTED_AT -> IncidentSnapshot::detectedAt;
-      case OCCURRED_AT -> IncidentSnapshot::occurredAt;
+      case DETECTED_AT -> s -> Arrays.asList(s.detectedAt(), s.detectedDateOnly());
+      case OCCURRED_AT -> s -> Arrays.asList(s.occurredAt(), s.occurredDateOnly());
       case VISIBILITY -> IncidentSnapshot::detailsHidden;
     };
   }

@@ -45,6 +45,17 @@ class RequestThrottleTest {
   }
 
   @Test
+  void refusedAttemptsAreNotRecorded() {
+    for (int i = 0; i < 3; i++) {
+      assertThat(throttle.tryRecord("a")).isTrue();
+    }
+    now.set(Instant.EPOCH.plus(Duration.ofMinutes(10)));
+    assertThat(throttle.tryRecord("a")).isFalse();
+    now.set(Instant.EPOCH.plus(Duration.ofMinutes(16)));
+    assertThat(throttle.tryRecord("a")).isTrue();
+  }
+
+  @Test
   void resetForgetsFailures() {
     throttle.record("a");
     throttle.record("a");

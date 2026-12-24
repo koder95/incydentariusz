@@ -83,6 +83,16 @@ public class RevisionService {
   }
 
   /**
+   * Zaczyna historię od nowa bieżącą treścią. Używa tego centrala, gdy z incydentu informatora
+   * zniknęły szczegóły.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void restart(Incident incident) {
+    revisions.deleteByIncidentId(incident.getId());
+    save(incident, 1, RevisionKind.BASELINE, "", IncidentSnapshot.of(incident), null);
+  }
+
+  /**
    * Zapisuje rewizję, jeśli treść różni się od ostatniej. Wywołujący trzyma blokadę incydentu, więc
    * numery się nie powtarzają.
    *
@@ -100,6 +110,25 @@ public class RevisionService {
     String names = fields.stream().map(Enum::name).collect(Collectors.joining(","));
     save(incident, last.getNumber() + 1, RevisionKind.CHANGED, names, now, actor);
     return true;
+  }
+
+  /**
+   * Usuwa treść pól ze wszystkich rewizji i zapisuje, że to zrobiono. Wywołujący usunął ją już z
+   * incydentu i trzyma jego blokadę.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void erased(Incident incident, Set<ErasableField> fields, AppUser actor) {
+    int last = 0;
+    for (IncidentRevision revision : revisions.findByIncidentId(incident.getId())) {
+      revision.replaceSnapshot(json.writeValueAsString(parse(revision).without(fields)));
+      last = Math.max(last, revision.getNumber());
+    }
+    String names =
+        fields.stream()
+            .map(f -> f.revisionField().name())
+            .distinct()
+            .collect(Collectors.joining(","));
+    save(incident, last + 1, RevisionKind.ERASED, names, IncidentSnapshot.of(incident), actor);
   }
 
   private void save(

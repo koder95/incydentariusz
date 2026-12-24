@@ -27,14 +27,21 @@
     </section>
 
     <section id="timeline" class="card" aria-labelledby="tl-h">
-      <div class="mb-4 flex items-center justify-between gap-2"><h2 id="tl-h">Oś czasu</h2>{{#canEdit}}<button type="button" class="btn-flat btn-sm" data-dialog-open="timeline-new">Dodaj</button>{{/canEdit}}</div>
-      <ol class="timeline grid gap-5">
+      <div class="mb-4 flex items-center justify-between gap-2"><h2 id="tl-h">Oś czasu</h2>{{#canEdit}}<button type="button" class="btn-flat btn-sm" data-dialog-open="timeline-new" data-dialog-date="">Dodaj</button>{{/canEdit}}</div>
+      <ol class="grid gap-6">
         {{#timeline}}
-        <li class="relative">
-          <span class="timeline-dot" aria-hidden="true"></span>
-          <div class="flex flex-wrap items-center gap-2">{{#type}}{{> partials/chip}}{{/type}}<time class="text-xs muted">{{at}}</time>{{#canEdit}}<button type="button" class="btn-light btn-sm ml-auto" data-dialog-open="{{formKey}}">Edytuj<span class="sr-only"> wpis z {{at}}</span></button>{{/canEdit}}</div>
-          <div class="prose-md mt-1">{{{text}}}</div>
-          <p class="text-xs muted">{{author}}</p>
+        <li>
+          <div class="mb-3 flex items-center justify-between gap-2"><h3 class="text-sm font-semibold"><time datetime="{{dateInput}}">{{date}}</time></h3>{{#canEdit}}<button type="button" class="btn-light btn-sm" data-dialog-open="timeline-new" data-dialog-date="{{dateInput}}">Dodaj wpis<span class="sr-only"> z {{date}}</span></button>{{/canEdit}}</div>
+          <ol class="timeline grid gap-5">
+            {{#entries}}
+            <li class="relative">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <div class="flex flex-wrap items-center gap-2">{{#at}}<time class="text-sm font-medium">{{at}}</time>{{/at}}{{#type}}{{> partials/chip}}{{/type}}{{#canEdit}}<button type="button" class="btn-light btn-sm ml-auto" data-dialog-open="{{formKey}}">Edytuj<span class="sr-only"> wpis z {{date}} {{at}}</span></button>{{/canEdit}}</div>
+              <div class="prose-md mt-1">{{{text}}}</div>
+              {{#author}}<p class="text-xs muted">{{.}}</p>{{/author}}
+            </li>
+            {{/entries}}
+          </ol>
         </li>
         {{/timeline}}
       </ol>
@@ -72,8 +79,10 @@
         <dt>Grupa</dt><dd><a href="/orgs/{{orgSlug}}/groups/{{groupSlug}}" class="link">{{groupName}}</a></dd>
         {{#cvss}}<dt>CVSS</dt><dd><span class="font-semibold">{{score}}</span> <span class="muted text-xs">najwyższy z <a href="{{url}}" class="link mono">{{source}}</a></span></dd>{{/cvss}}
         <dt>Kategorie</dt><dd class="flex flex-wrap gap-1">{{#categories}}<span class="chip-default">{{.}}</span>{{/categories}}</dd>
+        {{#leakedData}}<dt>Rodzaj danych</dt><dd><ul class="flex flex-wrap gap-1">{{#kinds}}<li class="chip-warning">{{.}}</li>{{/kinds}}</ul>{{#note}}<p class="mt-1 text-xs muted break-words">{{note}}</p>{{/note}}</dd>{{/leakedData}}
         <dt>Dotyczy</dt><dd><ul>{{#affected}}<li>{{.}}</li>{{/affected}}</ul></dd>
         {{#authorName}}<dt>Zgłosił</dt><dd>{{.}}</dd>{{/authorName}}
+        {{#requestedInCentral}}<dt>Pochodzenie</dt><dd>Zgłoszono w centrali</dd>{{/requestedInCentral}}
       </dl>
       {{/incident}}
     </section>
@@ -88,7 +97,7 @@
       {{#vulnerabilities.size}}
       <ul class="grid gap-2">
         {{#vulnerabilities}}
-        <li class="flex items-center justify-between gap-2 text-sm"><a href="{{url}}" class="mono hover:text-primary">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>
+        <li class="flex items-center justify-between gap-2 text-sm"><a href="{{url}}" class="mono hover:text-primary-ink">{{id}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>
         {{/vulnerabilities}}
       </ul>
       {{/vulnerabilities.size}}
@@ -107,7 +116,7 @@
     <section class="card" aria-labelledby="rel-h">
       <h2 id="rel-h" class="mb-3">Powiązane incydenty</h2>
       <ul class="grid gap-3">
-        {{#related}}<li><a href="/incidents/{{publicId}}" class="block text-sm hover:text-primary"><span class="id-tag block">{{publicId}}</span>{{title}}</a><p class="text-xs muted">{{reason}}</p></li>{{/related}}
+        {{#related}}<li><a href="/incidents/{{publicId}}" class="block text-sm hover:text-primary-ink"><span class="id-tag block">{{publicId}}</span>{{title}}</a><p class="text-xs muted">{{reason}}</p></li>{{/related}}
       </ul>
     </section>
     {{/related.size}}
@@ -116,10 +125,11 @@
     <section class="card" aria-labelledby="rev-h">
       <h2 id="rev-h" class="mb-3">Historia zmian</h2>
       <ol class="grid gap-3 text-sm">
-        {{#revisions}}<li>{{#url}}<a href="{{url}}" class="chip-default mr-1 hover:text-primary"><span class="sr-only">Rewizja </span>{{number}}</a>{{/url}}{{change}}<p class="text-xs muted">{{at}}{{#author}} · {{.}}{{/author}}</p></li>{{/revisions}}
+        {{#revisions}}<li>{{#url}}<a href="{{url}}" class="chip-default mr-1 hover:text-primary-ink"><span class="sr-only">Rewizja </span>{{number}}</a>{{/url}}{{change}}<p class="text-xs muted">{{at}}{{#author}} · {{.}}{{/author}}</p></li>{{/revisions}}
       </ol>
     </section>
     {{/revisions.size}}
+    {{#incident}}{{> partials/moderation}}{{/incident}}
   </aside>
 </div>
 {{/detail}}

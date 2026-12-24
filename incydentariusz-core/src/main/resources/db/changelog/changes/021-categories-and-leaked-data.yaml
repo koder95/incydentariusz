@@ -1,0 +1,84 @@
+# Znacznik wycieku danych, rodzaje danych incydentu i szerszy słownik kategorii.
+databaseChangeLog:
+  - changeSet:
+      id: 021-category-data-leak
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: category
+            columns:
+              - column: { name: data_leak, type: boolean, defaultValueBoolean: false, remarks: Czy przy tej kategorii wskazuje się rodzaj danych., constraints: { nullable: false } }
+
+  - changeSet:
+      id: 021-incident-leaked-data
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: incident
+            columns:
+              - column: { name: leaked_data, type: varchar(500), defaultValue: "", remarks: "Rodzaje danych, których dotyczy wyciek; nazwy LeakedData po przecinku.", constraints: { nullable: false } }
+              - column: { name: leaked_data_note, type: varchar(300) }
+
+  - changeSet:
+      id: 021-seed-categories
+      author: incydentariusz
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |
+              insert into category (slug, name, description) values
+                ('data', 'Dane', 'Naruszenie poufności, integralności albo dostępności danych.'),
+                ('malware', 'Złośliwe oprogramowanie', 'Szkodliwy program w systemach organizacji.'),
+                ('fraud', 'Oszustwo i podszywanie się', 'Wyłudzenia oraz podszywanie się pod osobę lub organizację.'),
+                ('config', 'Konfiguracja i utrzymanie', 'Błędy konfiguracji i zaległości w aktualizacjach.'),
+                ('people', 'Czynnik ludzki', 'Pomyłki i nadużycia osób z uprawnionym dostępem.'),
+                ('physical', 'Bezpieczeństwo fizyczne', 'Sprzęt, nośniki i pomieszczenia.')
+              on conflict (slug) do nothing;
+
+              insert into category (slug, name, description, data_leak, parent_id)
+              select v.slug, v.name, v.description, v.data_leak, p.id
+              from (values
+                  ('data-leak', 'Wyciek danych', 'Dane trafiły do osób nieuprawnionych.', 'data', true),
+                  ('data-exposure', 'Dane dostępne publicznie', 'Baza, plik lub kopia zapasowa bez ochrony.', 'data', true),
+                  ('data-theft', 'Kradzież danych', 'Celowe skopiowanie danych, np. przed szantażem.', 'data', true),
+                  ('data-loss', 'Utrata danych', 'Trwałe usunięcie albo brak możliwości odtworzenia.', 'data', false),
+                  ('data-tamper', 'Nieuprawniona zmiana danych', 'Podmiana treści, rekordów lub strony.', 'data', false),
+                  ('brute-force', 'Łamanie haseł', 'Zgadywanie haseł i użycie haseł z innych wycieków.', 'access', false),
+                  ('account-takeover', 'Przejęcie konta', 'Obca osoba korzysta z cudzego konta.', 'access', false),
+                  ('mfa-bypass', 'Obejście drugiego składnika', 'Np. zmęczenie powiadomieniami lub przechwycenie kodu.', 'access', false),
+                  ('priv-esc', 'Podniesienie uprawnień', 'Uzyskanie szerszych uprawnień niż nadane.', 'access', false),
+                  ('lateral', 'Ruch w sieci wewnętrznej', 'Przechodzenie między systemami po włamaniu.', 'access', false),
+                  ('xss', 'Skrypt w przeglądarce (XSS)', 'Wykonanie obcego skryptu na stronie.', 'exec', false),
+                  ('deserialization', 'Niebezpieczna deserializacja', 'Wykonanie kodu przez spreparowane dane.', 'exec', false),
+                  ('file-upload', 'Przesłanie szkodliwego pliku', 'Uruchomienie pliku przesłanego na serwer.', 'exec', false),
+                  ('dependency', 'Złośliwa lub podatna zależność', 'Biblioteka, obraz albo pakiet.', 'supply', false),
+                  ('build-pipeline', 'Przejęty proces budowania', 'CI/CD, repozytorium lub podpisywanie wydań.', 'supply', false),
+                  ('vendor', 'Incydent u dostawcy', 'Zdarzenie u podwykonawcy lub dostawcy usługi.', 'supply', false),
+                  ('port-scan', 'Skanowanie sieci', 'Szukanie otwartych portów i usług.', 'recon', false),
+                  ('enumeration', 'Wyliczanie zasobów', 'Zgadywanie kont, adresów lub plików.', 'recon', false),
+                  ('ddos', 'Atak DDoS', 'Przeciążenie usługi ruchem z wielu źródeł.', 'avail', false),
+                  ('outage', 'Awaria', 'Niedostępność bez udziału atakującego.', 'avail', false),
+                  ('exhaustion', 'Wyczerpanie zasobów', 'Pamięć, dysk, limity lub łącze.', 'avail', false),
+                  ('ransomware', 'Ransomware', 'Zaszyfrowanie danych i żądanie okupu.', 'malware', false),
+                  ('infostealer', 'Program kradnący dane', 'Zbiera hasła, ciasteczka i portfele.', 'malware', false),
+                  ('trojan', 'Koń trojański i zdalny dostęp', 'Ukryta kontrola nad komputerem.', 'malware', false),
+                  ('web-shell', 'Web shell', 'Tylna furtka na serwerze WWW.', 'malware', false),
+                  ('botnet', 'Botnet', 'Urządzenie sterowane w sieci zainfekowanych maszyn.', 'malware', false),
+                  ('cryptominer', 'Koparka kryptowalut', 'Używanie cudzych zasobów do kopania.', 'malware', false),
+                  ('bec', 'Fałszywe polecenie służbowe', 'Podszycie się pod przełożoną osobę lub kontrahenta (BEC).', 'fraud', false),
+                  ('fake-site', 'Fałszywa strona', 'Strona udająca serwis organizacji.', 'fraud', false),
+                  ('domain-spoof', 'Podszycie się pod domenę', 'Podobna domena lub sfałszowany nadawca.', 'fraud', false),
+                  ('payment-fraud', 'Oszustwo płatnicze', 'Podmiana numeru rachunku albo nieuprawniona płatność.', 'fraud', false),
+                  ('open-service', 'Usługa niepotrzebnie wystawiona', 'Panel lub baza dostępna z internetu.', 'config', false),
+                  ('default-cred', 'Domyślne lub słabe hasła', 'Niezmienione hasła urządzeń i usług.', 'config', false),
+                  ('unpatched', 'Brak aktualizacji', 'Znana luka w nieaktualnym oprogramowaniu.', 'config', false),
+                  ('weak-crypto', 'Słaba kryptografia', 'Przestarzałe algorytmy lub wygasłe certyfikaty.', 'config', false),
+                  ('human-error', 'Pomyłka', 'Np. wiadomość do niewłaściwej osoby.', 'people', false),
+                  ('insider-abuse', 'Nadużycie uprawnień', 'Działanie osoby z legalnym dostępem.', 'people', false),
+                  ('lost-device', 'Zgubiony lub skradziony sprzęt', 'Komputer, telefon lub nośnik.', 'physical', false),
+                  ('physical-access', 'Nieuprawniony dostęp do pomieszczeń', 'Wejście do biura lub serwerowni.', 'physical', false))
+                as v (slug, name, description, parent, data_leak)
+              join category p on p.slug = v.parent
+              on conflict (slug) do nothing;
+
+              update category set data_leak = true where slug = 'cred-leak';

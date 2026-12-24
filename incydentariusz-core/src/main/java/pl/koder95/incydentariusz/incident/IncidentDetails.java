@@ -7,7 +7,8 @@ import java.time.Instant;
 import java.util.Set;
 
 /**
- * Treść incydentu podawana przy tworzeniu i edycji.
+ * Treść incydentu podawana przy tworzeniu i edycji. Żądania utworzenia incydentu (R-FED-8)
+ * przesyłają ją jako JSON, więc nazw składowych nie wolno zmieniać.
  *
  * <p>Oceny CVSS się tu nie podaje: incydent pokazuje najwyższą ocenę spośród podpiętych CVE.
  *
@@ -23,6 +24,11 @@ import java.util.Set;
  * @param occurredAt chwila wystąpienia, jeśli znana; nie później niż wykrycie
  * @param categorySlugs slugi kategorii ze słownika
  * @param affected dodatkowe podmioty: {@code organizacja} albo {@code organizacja/projekt} (slugi)
+ * @param leakedData rodzaje danych, których dotyczy wyciek
+ * @param leakedDataNote uściślenie rodzaju danych, do 300 znaków; bez samych danych
+ * @param detectedDateOnly czy znany jest tylko dzień wykrycia; chwila wskazuje wtedy jego południe,
+ *     żeby inna strefa czasowa nie zmieniła daty
+ * @param occurredDateOnly to samo dla wystąpienia
  */
 public record IncidentDetails(
     @NotBlank @Size(max = 300) String title,
@@ -36,7 +42,11 @@ public record IncidentDetails(
     @NotNull Instant detectedAt,
     Instant occurredAt,
     Set<String> categorySlugs,
-    Set<String> affected) {
+    Set<String> affected,
+    Set<LeakedData> leakedData,
+    @Size(max = 300) String leakedDataNote,
+    Boolean detectedDateOnly,
+    Boolean occurredDateOnly) {
 
   public IncidentDetails {
     summary = blankToNull(summary);
@@ -47,6 +57,76 @@ public record IncidentDetails(
     projectSlug = blankToNull(projectSlug);
     categorySlugs = categorySlugs == null ? Set.of() : Set.copyOf(categorySlugs);
     affected = affected == null ? Set.of() : Set.copyOf(affected);
+    leakedData = leakedData == null ? Set.of() : Set.copyOf(leakedData);
+    leakedDataNote = blankToNull(leakedDataNote);
+    detectedDateOnly = Boolean.TRUE.equals(detectedDateOnly);
+    occurredDateOnly = occurredAt != null && Boolean.TRUE.equals(occurredDateOnly);
+  }
+
+  /** Treść ze znanymi godzinami. */
+  public IncidentDetails(
+      String title,
+      String summary,
+      String descriptionMd,
+      String impact,
+      String rootCause,
+      String recommendations,
+      Severity severity,
+      String projectSlug,
+      Instant detectedAt,
+      Instant occurredAt,
+      Set<String> categorySlugs,
+      Set<String> affected,
+      Set<LeakedData> leakedData,
+      String leakedDataNote) {
+    this(
+        title,
+        summary,
+        descriptionMd,
+        impact,
+        rootCause,
+        recommendations,
+        severity,
+        projectSlug,
+        detectedAt,
+        occurredAt,
+        categorySlugs,
+        affected,
+        leakedData,
+        leakedDataNote,
+        false,
+        false);
+  }
+
+  /** Treść incydentu, który nie dotyczy wycieku danych. */
+  public IncidentDetails(
+      String title,
+      String summary,
+      String descriptionMd,
+      String impact,
+      String rootCause,
+      String recommendations,
+      Severity severity,
+      String projectSlug,
+      Instant detectedAt,
+      Instant occurredAt,
+      Set<String> categorySlugs,
+      Set<String> affected) {
+    this(
+        title,
+        summary,
+        descriptionMd,
+        impact,
+        rootCause,
+        recommendations,
+        severity,
+        projectSlug,
+        detectedAt,
+        occurredAt,
+        categorySlugs,
+        affected,
+        Set.of(),
+        null);
   }
 
   /** Treść bez dodatkowych podmiotów. */

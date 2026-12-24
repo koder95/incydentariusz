@@ -11,7 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Wspólna konfiguracja modułu logiki. */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(IncydentariuszProperties.class)
+@EnableConfigurationProperties({IncydentariuszProperties.class, LegalProperties.class})
 class CoreConfiguration {
 
   /** Zegar systemowy; testy mogą go podmienić, by ustalić rok w identyfikatorach. */

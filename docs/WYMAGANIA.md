@@ -2,7 +2,7 @@
 
 Dokument jest źródłem prawdy o tym, **co** serwis ma robić i **jakich reguł** pilnować. Służy ludziom i agentom (AI) pracującym nad kodem. Jak budować i uruchamiać projekt, opisuje [README](../README.md), a zasady pracy w repozytorium [AGENTS.md](../AGENTS.md).
 
-Oznaczenia stanu: ✅ zrobione · 🟡 częściowo (widok na danych przykładowych) · ⬜ do zrobienia. Numer w nawiasie to kamień milowy (KM), w którym wymaganie jest realizowane.
+Oznaczenia stanu: ✅ zrobione · 🟡 częściowo · ⬜ do zrobienia. Numer w nawiasie to kamień milowy (KM), w którym wymaganie jest realizowane.
 
 Identyfikatory wymagań (`R-…`) są stałe. Przy zmianie wymagania zmień jego treść, nie numer. Nowe wymagania dostają kolejny wolny numer w swojej sekcji.
 
@@ -53,7 +53,7 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 
 ## 4. Konta i uwierzytelnianie
 
-- **R-AUTH-1** ✅ Rejestracja jest otwarta.
+- **R-AUTH-1** ✅ Rejestracja jest otwarta. Wymaga akceptacji regulaminu (R-LAW-3).
   - Nowe konto ma rolę czytelnika i jest nieaktywne do potwierdzenia adresu linkiem z e-maila.
   - Link jest ważny 24 h; w bazie przechowywany jest tylko skrót SHA-256 tokenu.
 - **R-AUTH-2** ✅ Ponowna rejestracja niepotwierdzonego adresu tylko wysyła link ponownie (najwyżej raz na 5 min) i **nie zmienia hasła ani nazwy**. Rejestracja potwierdzonego adresu nic nie robi.
@@ -64,9 +64,11 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 - **R-AUTH-5** ✅ Limity prób:
   - 5 nieudanych logowań na konto w 15 min;
   - 20 nieudanych logowań na adres IP w 15 min;
-  - 5 rejestracji na adres IP na godzinę.
+  - 5 rejestracji na adres IP na godzinę;
+  - 5 próśb o nowe hasło na adres IP na godzinę;
+  - 5 prób kodu (R-AUTH-12) na konto w 15 min.
 
-  Udane logowanie zeruje licznik konta. Stan limitów jest w pamięci jednej instancji.
+  Udane logowanie i ustawienie nowego hasła zerują licznik konta. Licznik kodów jest osobny i zeruje go tylko poprawny kod. Stan limitów jest w pamięci jednej instancji.
 - **R-AUTH-6** ✅ Właściciel serwisu ma stały adres `kontakt@koder95.pl`, którego nie da się skonfigurować. Konto powstaje przy starcie z potwierdzonym adresem.
 - **R-AUTH-7** ✅ `INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL` zakłada przy starcie konto administratora instancji. To konto nie ma praw do slugów ACME/KDR.
 - **R-AUTH-8** ✅ `INCYDENTARIUSZ_ADMIN_PASSWORD` ustawia hasło przy każdym starcie: głównemu informatorowi, a gdy go nie wskazano (centrala), właścicielowi serwisu.
@@ -75,8 +77,24 @@ Poza zakresem: obsługa zgłoszeń typu helpdesk, czat, przechowywanie próbek z
 - **R-AUTH-9** ✅ Właściciel serwisu loguje się **hasłem i kluczem dostępu (WebAuthn)** w tej samej sesji.
   - Po samym haśle trafia na `/login/passkey` i nie ma żadnych uprawnień (także na stronach publicznych jest traktowany jak gość).
   - Pierwszy klucz można dodać po samym haśle. Każdy kolejny tylko po potwierdzeniu istniejącym kluczem.
-  - Pozostałe konta nie wymagają drugiego składnika.
+  - Zapasowe klucze dodaje się i usuwa w „Bezpieczeństwo” (`/account/security`). Ostatniego nie da się usunąć.
+  - Pozostałe konta mogą włączyć weryfikację kodem (R-AUTH-12), ale nie muszą.
 - **R-AUTH-10** ✅ Klucze WebAuthn są związane z domeną i źródłem z `INCYDENTARIUSZ_BASE_URL`.
+- **R-AUTH-11** ✅ **Odzyskiwanie hasła** jednorazowym linkiem z e-maila („Nie pamiętasz hasła?” przy logowaniu). Tym samym linkiem zmienia się znane hasło („Bezpieczeństwo” w ustawieniach konta).
+  - Link jest ważny godzinę, a kolejny można wysłać po 5 minutach i unieważnia on poprzedni. W bazie jest tylko skrót SHA-256 tokenu.
+  - Odpowiedź jest zawsze taka sama, więc nie zdradza, czy konto istnieje. Wiadomość wychodzi w tle.
+  - Nowe hasło kończy wszystkie sesje konta i potwierdza adres e-mail. Osoba dostaje wiadomość o zmianie.
+  - Nie omija drugiego składnika: klucz dostępu i kod są nadal wymagane.
+  - Konto wyłączone i konto bez hasła nie dostają linku. Dzięki temu właściciel serwisu nie może w ten sposób wejść do instancji informatora.
+- **R-AUTH-12** ✅ **Weryfikacja kodem z aplikacji uwierzytelniającej** (TOTP, np. Google Authenticator) jest dobrowolna i włącza ją każda osoba na swoim koncie (`/account/security`).
+  - Włączenie wymaga hasła i kodu z aplikacji. Kod QR powstaje na serwerze; obok jest klucz do wpisania ręcznie.
+  - Po samym haśle konto nie ma żadnych uprawnień, także na stronach publicznych, i trafia na `/login/code`.
+  - Każdy kod działa raz. Serwis przyjmuje też kod z sąsiedniego okna 30 s.
+  - Przy włączeniu powstaje 10 jednorazowych kodów zapasowych, pokazywanych raz (w bazie tylko skróty). Można utworzyć nowe, co unieważnia dawne.
+  - Wyłączenie i nowe kody zapasowe wymagają kodu. Osobie, która straciła telefon i kody zapasowe, weryfikację wyłącza administrator; swojej tą drogą nie wyłączy.
+  - O włączeniu i wyłączeniu osoba dostaje e-mail.
+  - Sekret jest w bazie zaszyfrowany (AES-256-GCM) kluczem `INCYDENTARIUSZ_SECRETS_KEY`. Bez tego klucza nie da się włączyć weryfikacji. Po jego utracie lub zmianie działają tylko kody zapasowe, a serwis zgłasza to w dzienniku przy starcie.
+  - Konto właściciela serwisu używa klucza dostępu (R-AUTH-9), więc kodów nie włącza.
 
 ## 5. Role i uprawnienia
 
@@ -89,6 +107,8 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Ukryte szczegóły (R-INC-8) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Szkice organizacji | — | — | ✓ | ✓ | ✓ | ✓ |
 | Zgłoszenie incydentu (szkic) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Przekazane zgłoszenia organizacji (R-FED-8) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Wycofanie i poprawienie cudzego zgłoszenia (R-FED-8) | — | — | — | ✓ | ✓ | ✓ |
 | Edycja i usunięcie **własnego** szkicu | — | — | ✓ | ✓ | ✓ | ✓ |
 | Edycja dowolnego incydentu organizacji | — | — | — | ✓ | ✓ | ✓ |
 | Publikacja i zmiany statusu | — | — | — | ✓ | ✓ | ✓ |
@@ -97,9 +117,13 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | Grupy incydentów, skład zespołu | — | — | — | — | ✓ | ✓ |
 | Potwierdzanie wskazań organizacji w cudzych incydentach (R-INC-10) | — | — | — | — | ✓ | ✓ |
 | Rozstrzyganie o powiązaniach w centrali (R-INC-12) | — | — | — | — | — | ✓ |
+| Edycja słownika kategorii (R-INC-14) | — | — | — | — | — | ✓ |
 | Podgląd zadań i checklist incydentu (R-TASK-4) | — | — | ✓ | ✓ | ✓ | ✓ |
 | Odhaczanie checklisty (R-TASK-2) | — | — | przypisane | przypisane | przypisane | ✓ |
 | Tworzenie zadań i przypisywanie osób (R-TASK-1) | — | — | — | — | ✓ | ✓ |
+| Zgłoszenie treści (R-LAW-6) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Zablokowany incydent organizacji (R-LAW-7) | — | — | ✓ | ✓ | ✓ | ✓ |
+| Decyzje o zgłoszeniach, blokada, usuwanie treści | — | — | — | — | — | ✓ |
 | Panel `/admin` | — | — | — | — | — | ✓ |
 | Informatorzy: lista, szczegóły, rejestracja | — | — | — | — | — | ✓ |
 
@@ -123,15 +147,16 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 7. Incydenty
 
-- **R-INC-1** 🟡 Pola:
+- **R-INC-1** ✅ Pola:
   - tytuł (do 300 znaków, wymagany);
   - podsumowanie (do 1000);
   - opis w Markdownie (do 100 000);
   - wpływ, przyczyna źródłowa, rekomendacje (Markdown, do 10 000 każde);
   - ważność;
   - projekt;
-  - chwila wykrycia (wymagana) i wystąpienia (nie później niż wykrycie);
-  - kategorie;
+  - data wykrycia (wymagana) i wystąpienia (nie później niż wykrycie); w obu można pominąć godzinę, gdy nie jest znana. Wtedy widać samą datę, a kolejność sprawdza się według dni;
+  - kategorie (R-INC-14);
+  - rodzaj danych przy wycieku (R-INC-13);
   - załączniki (R-INC-11);
   - autor.
 - **R-INC-2** ✅ Ważność: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFORMATIONAL`.
@@ -146,7 +171,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   | `RESOLVED`, `REJECTED` | `INVESTIGATING` |
 
   Inne przejścia są odrzucane z komunikatem. Publikacja ustawia `published_at`, przejście do `RESOLVED` ustawia `resolved_at`, a wyjście z `RESOLVED` je czyści. Wejście do dalszych etapów z `PUBLISHED` i ponowne otwarcie z `REJECTED` wymagają określenia słabości (R-VULN-7).
-- **R-INC-4** ✅ Usunąć można tylko szkic. Opublikowany incydent można najwyżej odrzucić (`REJECTED`).
+- **R-INC-4** ✅ Usunąć można tylko szkic. Opublikowany incydent zespół może najwyżej odrzucić (`REJECTED`), a administrator zablokować (R-LAW-7).
 - **R-INC-5** ✅ Markdown jest renderowany do bezpiecznego HTML.
   - commonmark z sanityzacją OWASP;
   - surowy HTML jest wyświetlany jako tekst;
@@ -155,10 +180,10 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - filtry: ważność, status, organizacja, grupa, projekt, kategoria, zakres dat wykrycia (grupa i projekt po wybraniu organizacji);
   - wyszukiwanie pełnotekstowe w PostgreSQL (`websearch_to_tsquery`, wagi: tytuł A, podsumowanie B, opis C);
   - strona ma 50 pozycji, z przejściem do następnych; wyszukiwanie zwraca najwyżej 1000 dopasowań.
-- **R-INC-7** ✅ Zapisywany jest autor incydentu (pokazywany jako „Zgłosił”).
+- **R-INC-7** ✅ Zapisywany jest autor incydentu. „Zgłosił” widzi tylko zespół organizacji; w odpowiedzi dla pozostałych osób tej nazwy nie ma.
 - **R-INC-8** ✅ **Ukrywanie szczegółów.** Osoba, która może edytować incydent, może ukryć jego szczegóły przed osobami spoza organizacji (`details_hidden`).
   - **Publicznie zostają:** identyfikator, tytuł, ważność, status, organizacja, grupa, kategorie, daty i podsumowanie.
-  - **Ukryte są:** opis, diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła, dodatkowe podmioty, powiązane incydenty, historia zmian i raport naprawczy.
+  - **Ukryte są:** opis, rodzaj danych (R-INC-13), diagnoza (wpływ, przyczyna, rekomendacje), oś czasu, IoC, CVE/CWE, źródła, dodatkowe podmioty, powiązane incydenty, historia zmian i raport naprawczy.
   - Ukryta treść **nie może trafić do odpowiedzi HTTP** (jest usuwana z modelu widoku w kontrolerze, nie tylko w szablonie). Dotyczy to także API i kanału Atom (R-UI-6).
   - Wyszukiwarka dopasowuje ukryte incydenty tylko po tytule i podsumowaniu.
   - Przy edycji ukrycie i nowa treść zapisują się razem, w jednej transakcji.
@@ -177,7 +202,16 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - **ukrywa** je albo przywraca. Ukryte widzi tylko zespół incydentu, zarządcy wskazanej organizacji i administrator; nie tworzy też powiązań (R-DIAG-3);
   - **zrywa** je, czyli usuwa. Zespół widzi to w historii zmian, a ponowne wskazanie wymaga nowego potwierdzenia.
   - Potwierdzonego powiązania organizacja nie może odrzucić, niezależnie od tego, kto je potwierdził. Może natomiast wnioskować o jego ukrycie, z opcjonalnym uzasadnieniem. Sam wniosek niczego nie ukrywa, a po odmowie można złożyć nowy.
-  - U informatora panel i wnioski nie są dostępne. Przekazywanie ich między informatorem a centralą opisuje R-FED-10.
+  - U informatora panel i wnioski nie są dostępne. Wyjątkiem jest wniosek o ukrycie powiązania, które centrala już zna (R-FED-10).
+- **R-INC-13** ✅ **Rodzaj danych przy wycieku.** Gdy incydent ma kategorię oznaczoną jako „dotyczy wycieku danych”, można wskazać, jakie dane wyciekły albo mogły wyciec.
+  - Wybiera się dowolnie wiele pozycji ze stałej listy (np. dane identyfikacyjne, PESEL i dokumenty, loginy i hasła, karty płatnicze, dane o zdrowiu, dane dzieci, kod źródłowy) i można dodać uściślenie do 300 znaków. „Inne dane” wymagają uściślenia.
+  - Wskazanie nie jest obowiązkowe, bo na początku rodzaj danych bywa nieznany. Bez kategorii wycieku nie da się go zapisać.
+  - Należy do szczegółów (R-INC-8), trafia do historii zmian, API i centrali.
+- **R-INC-14** ✅ **Słownik kategorii** ma dwa poziomy i jest wspólny dla wszystkich organizacji. Administrator dodaje kategorie, zmienia ich nazwę, opis, kategorię nadrzędną i oznaczenie wycieku danych oraz usuwa nieużywane (`/admin/categories`).
+  - Slug jest stały, bo rozpoznają po nim kategorię filtry, API i centrala.
+  - Zmiana nazwy od razu działa we wszystkich incydentach i nie jest zmianą incydentu; dawne rewizje zachowują dawną nazwę.
+  - Nie można usunąć kategorii używanej przez incydent ani mającej podkategorie. Nie można zdjąć oznaczenia wycieku, gdy przy incydentach z tą kategorią wskazano już rodzaj danych.
+  - Każda instancja ma własny słownik. Centrala pomija kategorie, których slugu nie zna.
 - **R-INC-11** ✅ (KM 7) **Załączniki** są dostępne tylko dla zespołu organizacji i administratora.
   - Pliki leżą na podpiętym wolumenie, a w bazie są tylko ich dane (nazwa, typ, rozmiar, skrót SHA-256, autor, czas).
   - Zespół przegląda i pobiera załączniki w panelu załączników organizacji. Na stronie incydentu z co najmniej jednym załącznikiem zespół widzi przycisk „Załączniki”, który prowadzi do panelu z załącznikami tego incydentu.
@@ -214,7 +248,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 8. Diagnoza (KM 7)
 
-- **R-DIAG-1** ✅ Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma czas (nie z przyszłości), treść w Markdownie (do 10 000 znaków) i autora. Wpisy są ułożone według czasu zdarzenia.
+- **R-DIAG-1** ✅ Oś czasu według faz NIST 800-61: `DETECTION`, `ANALYSIS`, `CONTAINMENT`, `ERADICATION`, `RECOVERY`, `NOTE`. Każdy wpis ma datę (nie z przyszłości), opcjonalną godzinę, treść w Markdownie (do 10 000 znaków) i autora, którego widzi tylko zespół. Wpisy są pogrupowane według dat, a pod datą ułożone według godzin; wpisy bez godziny są na początku dnia.
 - **R-DIAG-2** ✅ IoC typów `IP`, `DOMAIN`, `URL`, `FILE_HASH`, `IDENTITY`, `FILE`, `OTHER`, z wartością i notatką (wymaganą dla `OTHER`).
   - Wartość jest sprawdzana i normalizowana według typu, także z zapisu rozbrojonego (`hxxps://zly[.]example`), więc ten sam wskaźnik ma zawsze tę samą postać. W incydencie może wystąpić raz.
   - Sekcja IoC krótko wyjaśnia, czym są wskaźniki, co oznaczają ich rodzaje i jak z nich skorzystać.
@@ -297,7 +331,7 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
 ## 11. Federacja: centrala i informatorzy (KM 8)
 
-- **R-FED-1** 🟡 Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Decyduje o dostępności R-INC-12, o nazwie trybu w stopce i o wymaganiu klucza (R-FED-5). Wymiana danych między trybami powstaje w R-FED-4.
+- **R-FED-1** ✅ Tryb `incydentariusz.mode` (`INCYDENTARIUSZ_MODE`): `CENTRAL` albo `INFORMANT` (domyślny). Decyduje o dostępności R-INC-12, o nazwie trybu w stopce i o wymaganiu klucza (R-FED-5). Wymianę danych między trybami opisuje R-FED-4.
 - **R-FED-2** ✅ Rejestracja informatora w centrali. Wykonuje ją administrator, w tej kolejności:
   1. organizacja operatora;
   2. grupa `INF` w tej organizacji;
@@ -306,35 +340,54 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   Nowy informator oczekuje na aktywację; administrator może go też zawiesić i wznowić. Token działa tylko u aktywnego. Adres instancji musi być adresem HTTPS. Rejestr istnieje tylko w trybie `CENTRAL`; u informatora jego strony dają 404.
 - **R-FED-3** ✅ Numery `INF-0001`–`INF-0010` są zarezerwowane dla informatorów organizacji KDR (nadaje je tylko administrator). Pozostali dostają kolejne numery od `INF-0011`. Numer nigdy nie jest używany ponownie.
 - **R-FED-11** ✅ **Organizację przypisuje do informatora administrator centrali.** Organizacja ma najwyżej jednego informatora.
-  - Od przypisania numery jej incydentów nadaje tylko informator, więc centrala nie przyjmuje ich zgłoszeń zwykłą drogą (zgłaszanie w centrali: R-FED-8). Zespół widzi, że incydenty prowadzi inna instancja, ale nie która (R-ROLE-6).
-  - Przypisać można tylko organizację bez incydentów w centrali, także szkiców. Inaczej numery nadane po obu stronach mogłyby się powtórzyć.
-- **R-FED-4** ⬜ Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
-  - **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409);
-  - **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);
-  - **odbiór żądań utworzenia incydentu:** po nagłówku w odpowiedzi centrali (R-FED-8);
-  - szkice nigdy nie opuszczają instancji, w której powstały;
-  - centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora.
-- **R-FED-5** 🟡 Zaufanie wyłącznie do oficjalnej centrali właściciela:
+  - Od przypisania numery jej incydentów nadaje tylko informator, więc centrala tylko przekazuje mu ich zgłoszenia (R-FED-8). Zespół widzi, że incydenty prowadzi inna instancja, ale nie która (R-ROLE-6).
+  - Przypisać można tylko organizację bez incydentów w centrali, także szkiców; nie liczą się odebrane wcześniej od tego samego informatora. Inaczej numery nadane po obu stronach mogłyby się powtórzyć.
+- **R-FED-4** ✅ Wymiana danych z centralą (`/api/federation/v1`). Każde połączenie rozpoczyna informator, więc działa także instancja lokalna, niedostępna z internetu:
+  - ✅ **wysyłanie:** tylko dane publiczne (R-FED-7), przez outbox, idempotentnie po numerze rewizji (ta sama rewizja nic nie zmienia, starsza daje 409). Rewizję nadaje informator, gdy wysyłana treść się zmieni; to inny numer niż w historii zmian (R-INC-9);
+  - ✅ **odczyt cudzych incydentów:** na bieżąco, zapytaniami do API centrali (R-FED-6);
+  - ✅ **odbiór żądań utworzenia incydentu:** po nagłówku `Incydentariusz-Pending-Requests` w odpowiedzi centrali (R-FED-8);
+  - ✅ szkice nigdy nie opuszczają instancji, w której powstały;
+  - ✅ centrala przyjmuje incydenty tylko dla slugów przypisanych do danego informatora, a informator nie wysyła pozostałych;
+  - ✅ **odebrany incydent jest w centrali tylko do odczytu**, także dla administratora. Wyjątkiem są decyzje o powiązaniach (R-INC-12). Zespół widzi, że incydent prowadzi inna instancja. Zdjęcie przypisania tego nie zmienia, a organizację można ponownie przypisać do tego samego informatora, dopóki centrala nie nada jej własnego numeru;
+  - ✅ subskrybenci w centrali dostają powiadomienia o odebranych zmianach, ale nie o publikacjach starszych niż doba, np. przy pierwszej synchronizacji.
+- **R-FED-5** ✅ Zaufanie wyłącznie do oficjalnej centrali właściciela:
+  - oficjalna centrala ma adres `https://incydenty.koder95.pl` i jest to domyślny adres u informatora. O zaufaniu decyduje podpis, nie adres;
   - klucz główny Ed25519 trzymany offline podpisuje klucze robocze centrali;
   - klucz publiczny klucza głównego jest wbudowany w aplikację i żadne ustawienie go nie podmienia;
   - upoważnienie klucza roboczego ma termin ważności (najwyżej 398 dni), a nowsze unieważnia wszystkie starsze;
-  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem (sprawdzanie gotowe, używane od R-FED-4);
+  - informator odrzuca dane niepodpisane, podpisane obcym, unieważnionym albo przeterminowanym kluczem, a także odpowiedź na inne pytanie. Centralę sprawdza, zanim wyśle jej token i dane; przeglądanie cudzych incydentów korzysta ze sprawdzenia sprzed najwyżej 5 minut;
   - klucze tworzy narzędzie `central-keys`, uruchamiane przez właściciela bez sieci (README).
   - Centrala bez ważnego klucza roboczego nie startuje w trybie `CENTRAL`.
-- **R-FED-6** ⬜ **Informator nie zapisuje w swojej bazie informacji o cudzych incydentach.** Pobiera je z centrali w chwili wyświetlania, pokazuje tylko do odczytu i oznacza źródłem (`INF-NNNN`, z zachowaniem R-ROLE-6). Gdy centrala nie odpowiada, własne incydenty działają normalnie, a w miejscu cudzych jest komunikat.
-- **R-FED-7** ⬜ **Informator wysyła centrali tylko dane publiczne.**
+- **R-FED-6** ✅ **Informator nie zapisuje w swojej bazie informacji o cudzych incydentach.** Pobiera je z centrali w chwili wyświetlania, pokazuje tylko do odczytu i oznacza źródłem (`INF-NNNN`, z zachowaniem R-ROLE-6). Gdy centrala nie odpowiada, własne incydenty działają normalnie, a w miejscu cudzych jest komunikat.
+  - Cudze incydenty mają osobną zakładkę „Inne instancje” (`/incidents/central`) z filtrami i wyszukiwaniem, więc lista własnych nigdy nie czeka na centralę. Zakładka jest tylko u informatora połączonego z centralą.
+  - Centrala oddaje tylko to, co widzi jej gość. Pomija incydenty, które prowadzi pytający, a ukrytych szczegółów nie podaje, także gdy inny informator je jej udostępnił.
+  - Instancję prowadzącą i przyczynę braku połączenia widzi tylko administracja.
+  - Zapytanie trwa najwyżej kilka sekund i jest ich naraz ograniczona liczba. Wpisany tekst trafia do centrali, o czym informuje formularz.
+  - Obserwować cudzy incydent można tylko w centrali; powiadomienia u informatora dotyczą własnych.
+- **R-FED-7** ✅ **Informator wysyła centrali tylko dane publiczne.**
   - Z incydentu o ukrytych szczegółach (R-INC-8) wychodzi tylko to, co widać publicznie. Centrala nie żąda ukrytych danych i nie dostaje informacji, że je pominięto.
-  - Informator może włączyć udostępnianie centrali ukrytych szczegółów. Domyślnie jest wyłączone, a interfejs i dokumentacja je odradzają. Udostępnione szczegóły idą z flagą ukrycia, są chronione w centrali tak samo jak lokalnie i nie trafiają do innych informatorów.
+  - Nie wychodzą też: autorzy, zależności projektów, zadania, bieżący stan luk, pliki załączników ani powiązania, których wskazana organizacja nie potwierdziła.
+  - Informator może włączyć udostępnianie centrali ukrytych szczegółów (`INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS`). Domyślnie jest wyłączone, a interfejs i dokumentacja je odradzają. Udostępnione szczegóły idą z flagą ukrycia, są chronione w centrali tak samo jak lokalnie i nie trafiają do innych informatorów.
   - Ukrycie szczegółów już wysłanego incydentu wysyła nową rewizję bez nich. Centrala usuwa je wtedy także z historii zmian.
-- **R-FED-8** ⬜ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.** Numer nadaje informator:
+- **R-FED-8** ✅ **Incydent organizacji przypisanej do informatora można zgłosić w centrali.** Numer nadaje informator:
   1. centrala zapisuje żądanie utworzenia, bez numeru, w stanie „oczekuje”;
   2. przy najbliższej synchronizacji informator dostaje w odpowiedzi nagłówek z informacją, że czekają na niego żądania;
   3. informator pobiera je z osobnego punktu końcowego, tworzy incydent, nadaje identyfikator (R-ID-3) i odsyła go centrali albo odmawia z podaniem przyczyny.
 
-  Osoba zgłaszająca widzi w centrali stan żądania, a po przyjęciu numer. Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
-- **R-FED-10** ⬜ **Decyzje o powiązaniach (R-INC-12) zapadają w centrali.** Dla incydentu wysłanego do centrali informator pobiera je przy synchronizacji i stosuje u siebie: ukrycie, zerwanie i potwierdzenie. Wniosek organizacji o ukrycie wysyła do centrali. Potwierdzenia nie można wtedy wycofać także u informatora.
-- **R-FED-9** ⬜ **Centrala wie o załącznikach tylko tyle, że incydent ma co najmniej jeden.** Nie dostaje plików, ich nazw, typów, rozmiarów ani liczby.
-  - Informator wysyła tę informację tylko wtedy, gdy włączy jej udostępnianie. Domyślnie jest wyłączone.
+  Zgłasza osoba, która ma w tej organizacji w centrali co najmniej rolę zgłaszającą. Stan żądania, przyczynę odmowy, a po przyjęciu numer pokazuje strona „Przekazane zgłoszenia” (`/incidents/requests`), dostępna dla zespołu organizacji. Zespół nie dowiaduje się, która instancja je odbiera (R-ROLE-6).
+  - U informatora powstaje **szkic** z oznaczeniem „Zgłoszono w centrali”. Publikuje go zespół u informatora, a do centrali wraca on zwykłą synchronizacją. Centrala nie podaje, kto złożył zgłoszenie.
+  - Centrala usuwa treść i tytuł żądania zaraz po jego przyjęciu. Zostają numer, stan, osoba zgłaszająca i daty.
+  - Zgłoszenie może wycofać osoba, która je złożyła, albo analityk, dopóki informator go nie pobrał. Później szkic mógł już powstać.
+  - Odmowa zostawia treść, więc zgłoszenie można poprawić i wysłać ponownie albo usunąć. Gdy przyczyną jest grupa, informator podaje dostępne grupy, a centrala dopisuje brakujące do wyboru.
+  - Projekt, kategoria i dodatkowy podmiot nieznane u informatora są pomijane, a osoba zgłaszająca widzi, które.
+  - Zdjęcie przypisania organizacji odrzuca żądania, których nikt nie pobrał. Pobrane kończy ten informator, który je pobrał.
+
+  Informator synchronizuje się cyklicznie także wtedy, gdy nie ma nic do wysłania. Ponownie pobrane żądanie daje ten sam identyfikator i nie tworzy drugiego incydentu. Informator widzi tylko żądania swoich organizacji.
+- **R-FED-10** ✅ **Decyzje o powiązaniach (R-INC-12) zapadają w centrali.** Dla incydentu wysłanego do centrali informator pobiera je przy synchronizacji i stosuje u siebie: ukrycie, zerwanie i potwierdzenie. Wniosek organizacji o ukrycie wysyła do centrali. Potwierdzenia nie można wtedy wycofać także u informatora.
+  - Do centrali trafiają tylko powiązania potwierdzone u informatora. Jeśli wskazaną organizację prowadzi ten sam informator, potwierdzenie obowiązuje od razu; w pozostałych przypadkach czeka na potwierdzenie w centrali. Odrzucenie w centrali też wraca do informatora.
+  - Powiązanie z organizacją, której centrala nie zna, zostaje tylko u informatora.
+- **R-FED-9** ✅ **Centrala wie o załącznikach tylko tyle, że incydent ma co najmniej jeden.** Nie dostaje plików, ich nazw, typów, rozmiarów ani liczby.
+  - Informator wysyła tę informację tylko wtedy, gdy włączy jej udostępnianie (`INCYDENTARIUSZ_SHARE_ATTACHMENTS`). Domyślnie jest wyłączone.
   - Centrala pokazuje wtedy zespołowi organizacji taki sam przycisk „Załączniki” jak u informatora (R-INC-11), ale przekierowujący do panelu informatora z załącznikami tego incydentu. Dostęp do pliku sprawdza informator, według własnych kont i uprawnień.
   - Przekierowanie prowadzi wyłącznie pod adres instancji zapisany w rejestrze informatorów. Gdy instancja jest lokalna, odnośnik działa tylko w jej sieci.
 
@@ -362,10 +415,38 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 
   Skrypty JS tylko jako pliki statyczne.
 - **R-SEC-3** ✅ Sekrety tylko w zmiennych środowiskowych, nigdy w repozytorium. `.env` jest w `.gitignore`.
-- **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, w przyszłości informatorów), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji.
+- **R-SEC-4** ✅ Tokeny, które dają dostęp (aktywacja konta, nowe hasło, kody zapasowe, informatorzy), są przechowywane jako skrót i porównywane bez zdradzania, czy istnieją. Wyjątek: token wypisu (R-SUB-3) jest w bazie jawny, bo trafia do każdego e-maila, a pozwala tylko zrezygnować z jednej subskrypcji. Sekret TOTP (R-AUTH-12) musi dać się odczytać, więc jest zaszyfrowany kluczem spoza bazy.
 - **R-SEC-5** ✅ Treść od użytkowników jest zawsze escapowana albo sanityzowana (R-INC-5). Żaden szablon nie wstawia niesanityzowanego HTML.
 
-## 14. Wymagania techniczne
+## 14. Prawo i prywatność
+
+Przepisy i obowiązki prowadzących instancję opisuje [PRAWO.md](PRAWO.md).
+
+- **R-LAW-1** ✅ **Dane operatora** (nazwa, e-mail, opcjonalnie adres, NIP, rejestr, inspektor ochrony danych, dostawcy hostingu i poczty) podaje konfiguracja `INCYDENTARIUSZ_LEGAL_*`. Są w stopce i w dokumentach. W profilu `prod` bez nazwy i e-maila operatora **nie działa rejestracja**, a administrator widzi, co uzupełnić; reszta serwisu działa.
+- **R-LAW-2** ✅ **Strony prawne** są publiczne: polityka prywatności (`/privacy`), regulamin (`/terms`), kontakt (`/contact`), dostępność (`/accessibility`). Prowadzący może zastąpić teksty własnymi plikami Markdown (`INCYDENTARIUSZ_LEGAL_DIR`). Banera cookies nie ma, bo serwis zapisuje tylko to, co niezbędne: cookie sesji i motyw po jego przełączeniu.
+- **R-LAW-3** ✅ **Regulamin.** Rejestracja wymaga oświadczenia o wieku (co najmniej 16 lat) i akceptacji regulaminu; zapisuje się wersja i czas. Gdy wersja się zmieni, zalogowana osoba przed dalszym przeglądaniem akceptuje nową. Bez akceptacji może czytać dokumenty, pobrać dane i usunąć konto. Administratora to nie dotyczy.
+- **R-LAW-4** ✅ **„Twoje dane”** (`/account/data`):
+  - pobranie danych konta jako JSON, bez haseł, sekretów i cudzych danych;
+  - zmiana nazwy; zmiana adresu po haśle i potwierdzeniu linkiem z nowej skrzynki, z wiadomością na dotychczasową;
+  - **usunięcie konta** po haśle i kodzie, jeśli jest włączony. Znikają dane osobowe, członkostwa, subskrypcje, powiadomienia, przypisania i metody logowania. Wpisy zostają w organizacji z podpisem „Konto usunięte”, a sesje się kończą;
+  - nie można usunąć ostatniego zarządcy organizacji ani administratora. Inne konta może usunąć także administrator, na wniosek.
+- **R-LAW-5** ✅ **Okresy przechowywania** pilnuje codzienne zadanie: konto bez potwierdzonego adresu 7 dni, wygasłe linki 1 dzień, e-maile w kolejce 30 dni, powiadomienia 12 miesięcy. Zgłoszenia treści znikają 3 lata po decyzji. Te same stałe wypełniają tekst polityki prywatności.
+- **R-LAW-6** ✅ **Zgłoszenie treści** (`/report`) może wysłać każda osoba, bez konta: adres strony w serwisie, powód, uzasadnienie, podpis, e-mail i oświadczenie o dobrej wierze. Bez podpisu i adresu można zgłosić tylko seksualne wykorzystywanie dziecka.
+  - Limit: 10 zgłoszeń z adresu IP na godzinę. Odpowiedź nie zdradza, czy pod adresem jest coś niepublicznego.
+  - Zgłoszenia rozpatruje administrator (`/admin/reports`): blokuje incydent, zapisuje inne działania albo odrzuca zgłoszenie. Decyzja wymaga uzasadnienia.
+  - Osoba zgłaszająca dostaje e-mailem potwierdzenie i decyzję. O działaniach dowiadują się zarządcy organizacji i autor, ale nie kto zgłosił. Każda decyzja ma pouczenie o odwołaniu.
+- **R-LAW-7** ✅ **Moderacja incydentu** przez administratora, zawsze z uzasadnieniem dla zespołu:
+  - **Blokada** opublikowanego incydentu. Widzi go wtedy tylko zespół organizacji, z powodem. Dla pozostałych pod adresem jest 404, a incydentu nie ma w listach, wyszukiwarce, statystykach, API, Atom, powiązaniach i powiadomieniach. Blokadę można zdjąć.
+  - W centrali blokada dotyczy jej kopii i trwa po kolejnych rewizjach od informatora. U informatora wstrzymuje wysyłanie do centrali.
+  - **Usunięcie treści** wskazanych pól z incydentu i całej historii zmian. Historia pokazuje zespołowi, które pola wyczyszczono, ale nie ich treść.
+
+- **R-LAW-8** ✅ **Dostępność.** Interfejs spełnia WCAG 2.1 na poziomie AA w obu motywach:
+  - tekst ma kontrast co najmniej 4,5:1, a obramowania pól 3:1. Do tekstu w kolorze służą odcienie `*-ink` z `app.css`, a nie kolory tła;
+  - wszystko działa z klawiatury, z widocznym fokusem;
+  - pola i przyciski mają nazwy dla czytników ekranu;
+  - przy szerokości 320 px strona nie przewija się w poziomie. Wyjątkiem są szerokie tabele, przewijane we własnym polu.
+
+## 15. Wymagania techniczne
 
 - **R-TECH-1** ✅ Java 21, Spring Boot 4.2, Spring Security 7.2, PostgreSQL 17, Liquibase, Docker.
 - **R-TECH-2** ✅ Moduły Maven:
@@ -381,9 +462,10 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
   - stron w MockMvc (`PagesIT`).
 
   Każda nowa reguła dostępu ma test przypadku dozwolonego i zabronionego.
-- **R-TECH-5** ✅ Formatowanie google-java-format (Spotless); CI uruchamia `./mvnw -B verify` i build obrazu Dockera.
+- **R-TECH-5** ✅ Formatowanie google-java-format (Spotless); CI uruchamia `./mvnw -B verify` i build obrazu Dockera. Tag `vX.Y.Z` publikuje obraz w `ghcr.io/koder95/incydentariusz`.
+- **R-TECH-6** ✅ Licencja Apache 2.0 (`LICENSE`, `NOTICE`).
 
-## 15. Kamienie milowe
+## 16. Kamienie milowe
 
 | KM | Zakres | Stan |
 |---|---|---|
@@ -393,16 +475,10 @@ Role instancji: `READER` (każde konto) i `ADMIN` (administrator instancji, moż
 | 4 | Konta, role w organizacjach, rejestracja, limity logowania, WebAuthn właściciela, ukrywanie szczegółów | ✅ |
 | 5 | Subskrypcje, powiadomienia, e-mail (outbox, digest) | ✅ |
 | 6 | Katalogi CVE/CWE, podpinanie do incydentów, raporty naprawcze | ✅ |
-| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ⬜ |
-| 8 | Federacja: tryby, informatorzy, synchronizacja, podpisy Ed25519 | ⬜ |
+| 7 | ✅ oś czasu, IoC i źródła, ✅ powiązania, ✅ historia zmian, ✅ Atom/API, ✅ panel administracyjny, ✅ etap określania słabości, ✅ zastrzeżone zależności projektów, ✅ załączniki, ✅ zadania zespołu | ✅ |
+| 8 | Federacja: ✅ tryby, ✅ informatorzy, ✅ podpisy Ed25519, ✅ wysyłanie do centrali, ✅ cudze incydenty na żywo, ✅ zgłaszanie w centrali | ✅ |
 
-Widoki z KM 7–8 istnieją jako makiety na danych przykładowych (`incydentariusz-web/.../web/mock/MockData.java`):
-- informatorzy;
-- stan synchronizacji.
-
-Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` traci odpowiednie metody.
-
-## 16. Kryteria akceptacji (scenariusze końcowe)
+## 17. Kryteria akceptacji (scenariusze końcowe)
 
 1. Rejestracja → potwierdzenie linkiem z Mailpit → zarządca dodaje konto do zespołu → konto zgłasza szkic → analityk publikuje → incydent jest publiczny.
 2. Analityk ukrywa szczegóły opublikowanego incydentu. Gość widzi tylko nagłówek i podsumowanie, a wyszukanie słowa z opisu nie zwraca incydentu.
@@ -412,3 +488,6 @@ Przy realizacji danego KM makietę zastępują prawdziwe dane, a `MockData` trac
 6. (KM 7) Analityk próbuje przenieść opublikowany incydent do „W analizie” bez CWE i dostaje odmowę. Po podpięciu ogólnego CWE-20 przejście się udaje. Zależność projektu z podpiętym CVE widzi analityk organizacji, a gość i członek innej organizacji nie znajdą jej ani na stronach, ani w katalogu `/cve`.
 7. (KM 8) Incydent organizacji przypisanej do informatora trafia do centrali pod tym samym ID. Szczegóły ukryte u informatora nie docierają do centrali. Incydent tej organizacji zgłoszony w centrali dostaje numer od informatora. Instancja z obcym kluczem centrali jest odrzucana.
 8. (KM 7) Zarządca tworzy zadanie „Analiza” z krokiem zmieniającym status na „W analizie” i przypisuje dwie osoby z rolą analityka. Jedna odhacza krok bez podpiętego CWE i dostaje odmowę, a po podpięciu CWE status się zmienia. Druga widzi krok jako odhaczony, a w jej widoku „Moje zadania” już go nie ma. Analityk bez przypisania nie może go odhaczyć, a gość nie widzi checklisty.
+9. Osoba, która nie pamięta hasła, ustawia nowe linkiem z e-maila, a jej otwarte sesje się kończą. Włącza weryfikację kodem i od tej pory po samym haśle nie widzi szkiców ani ustawień, dopóki nie poda kodu z aplikacji albo kodu zapasowego.
+10. Osoba zakłada konto po akceptacji regulaminu, pobiera swoje dane i usuwa konto. Jej adresu i nazwy nie ma już nigdzie w bazie, a jej wpisy zostają w organizacji bez podpisu.
+11. Osoba bez konta zgłasza incydent z danymi osobowymi. Administrator blokuje go z uzasadnieniem, a zgłaszająca osoba i zarządcy organizacji dostają decyzję. Gość widzi pod adresem 404, a zespół powód. Po usunięciu opisu, także z historii, administrator zdejmuje blokadę.

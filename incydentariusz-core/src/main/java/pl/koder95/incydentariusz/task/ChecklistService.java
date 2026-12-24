@@ -78,6 +78,9 @@ public class ChecklistService {
   /** Checklisty incydentu; w zakończonym takie, jakie były przy zakończeniu. */
   @Transactional(readOnly = true)
   public List<Checklist> of(Incident incident, AppUser viewer) {
+    if (incident.isReceived()) {
+      return List.of(); // Checklistę prowadzi informator.
+    }
     if (incident.getStatus().isClosed()) {
       return frozen(incident);
     }
@@ -219,7 +222,7 @@ public class ChecklistService {
                 and array_position(array['REPORTER', 'ANALYST', 'MANAGER'], m.role::text)
                   >= array_position(array['REPORTER', 'ANALYST', 'MANAGER'], t.required_role::text)
               join incident i on i.owner_organization_id = o.id
-                and i.status not in ('RESOLVED', 'REJECTED')
+                and i.status not in ('RESOLVED', 'REJECTED') and not i.received
               join team_task_step s on s.task_id = t.id and not s.removed
               where a.user_id = :user
                 and (:organization = '' or o.slug = :organization)
@@ -353,6 +356,10 @@ public class ChecklistService {
 
   /** Zadanie kroku, który osoba może odhaczać w tym incydencie. */
   private TeamTask task(Incident incident, long stepId, AppUser actor) {
+    if (incident.isReceived()) {
+      throw new RuleViolationException(
+          "Checklistę tego incydentu prowadzi inna instancja serwisu.");
+    }
     TeamTask task =
         tasks
             .findByStep(stepId, incident.getOwnerOrganization().getId())

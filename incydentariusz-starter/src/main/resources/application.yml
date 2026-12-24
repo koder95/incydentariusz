@@ -56,14 +56,38 @@ incydentariusz:
   central:
     key: ${INCYDENTARIUSZ_CENTRAL_KEY:}
     authorization: ${INCYDENTARIUSZ_CENTRAL_AUTHORIZATION:}
+  # Połączenie informatora z centralą; działa po ustawieniu tokenu. Pusty adres to oficjalna centrala.
+  sync:
+    central-url: ${INCYDENTARIUSZ_CENTRAL_URL:}
+    token: ${INCYDENTARIUSZ_INFORMANT_TOKEN:}
+    interval: ${INCYDENTARIUSZ_SYNC_INTERVAL:PT1M}
+    # Odradzane: centrala dostałaby treść ukrytą przez zespół.
+    share-hidden-details: ${INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS:false}
+    share-attachments: ${INCYDENTARIUSZ_SHARE_ATTACHMENTS:false}
   # Konto głównego informatora (administratora tej instancji) zakładane przy starcie.
   main-informant-email: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:}
   # Hasło głównego informatora, a bez niego (centrala) właściciela serwisu.
   admin-password: ${INCYDENTARIUSZ_ADMIN_PASSWORD:}
   reserved-slugs: ${INCYDENTARIUSZ_RESERVED_SLUGS:acme,kdr}
+  # Szyfruje w bazie sekrety weryfikacji kodem (sekret, 32 bajty w Base64).
+  secrets-key: ${INCYDENTARIUSZ_SECRETS_KEY:}
   # Publiczny adres serwisu: linki w e-mailach i domena kluczy WebAuthn.
   base-url: ${INCYDENTARIUSZ_BASE_URL:http://localhost:8080}
   mail-from: ${INCYDENTARIUSZ_MAIL_FROM:Incydentariusz <no-reply@incydentariusz.local>}
+  # Dane operatora do stopki, regulaminu i polityki prywatności (docs/PRAWO.md).
+  legal:
+    operator: ${INCYDENTARIUSZ_LEGAL_OPERATOR:}
+    email: ${INCYDENTARIUSZ_LEGAL_EMAIL:}
+    address: ${INCYDENTARIUSZ_LEGAL_ADDRESS:}
+    nip: ${INCYDENTARIUSZ_LEGAL_NIP:}
+    registry: ${INCYDENTARIUSZ_LEGAL_REGISTRY:}
+    data-protection-officer: ${INCYDENTARIUSZ_LEGAL_DPO:}
+    hosting: ${INCYDENTARIUSZ_LEGAL_HOSTING:}
+    mail-provider: ${INCYDENTARIUSZ_LEGAL_MAIL_PROVIDER:}
+    transfers: ${INCYDENTARIUSZ_LEGAL_TRANSFERS:}
+    backup-days: ${INCYDENTARIUSZ_LEGAL_BACKUP_DAYS:30}
+    dir: ${INCYDENTARIUSZ_LEGAL_DIR:}
+    terms-version: ${INCYDENTARIUSZ_LEGAL_TERMS_VERSION:}
   # Pliki załączników; w produkcji podpięty wolumen.
   attachments:
     dir: ${INCYDENTARIUSZ_ATTACHMENTS_DIR:data/attachments}

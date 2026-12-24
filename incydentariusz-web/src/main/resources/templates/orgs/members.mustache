@@ -21,7 +21,7 @@
           </form>
           <form method="post" action="/orgs/{{org.slug}}/members/{{id}}/remove">
             {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-            <button type="submit" class="btn-light btn-sm text-danger">Usuń</button>
+            <button type="submit" class="btn-light btn-sm text-danger-ink">Usuń</button>
           </form>
         </div>
         {{/editable}}

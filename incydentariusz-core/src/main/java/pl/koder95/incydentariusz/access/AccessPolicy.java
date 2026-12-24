@@ -36,6 +36,11 @@ public class AccessPolicy {
     return user != null && user.isEnabled() && user.getRole() == Role.ADMIN;
   }
 
+  /** Słownik kategorii jest wspólny dla wszystkich organizacji, więc zmienia go administrator. */
+  public boolean canEditCategories(AppUser user) {
+    return isAdmin(user);
+  }
+
   /** Czy konto należy do organizacji (dowolna rola) albo jest administratorem. */
   public boolean isMember(AppUser user, Organization organization) {
     return has(user, organization, MemberRole.REPORTER);
@@ -44,6 +49,17 @@ public class AccessPolicy {
   /** Zgłaszanie incydentów w organizacji. */
   public boolean canReport(AppUser user, Organization organization) {
     return has(user, organization, MemberRole.REPORTER);
+  }
+
+  /** Zgłoszenia do instancji prowadzącej organizację (R-FED-8): widzi je zespół, tak jak szkice. */
+  public boolean canSeeRequests(AppUser user, Organization organization) {
+    return isMember(user, organization);
+  }
+
+  /** Wycofanie i poprawienie zgłoszenia: autor, dopóki jest w zespole, albo analityk. */
+  public boolean canChangeRequest(AppUser user, Organization organization, long authorId) {
+    return has(user, organization, MemberRole.ANALYST)
+        || user != null && user.getId() == authorId && isMember(user, organization);
   }
 
   /** Zakładanie organizacji: każde włączone konto z potwierdzonym adresem (R-ORG-5). */
@@ -90,9 +106,17 @@ public class AccessPolicy {
     return isAdmin(user);
   }
 
-  /** Szkice widzą członkowie organizacji; opublikowane incydenty są publiczne. */
+  /** Rozpatrywanie zgłoszeń treści, blokowanie i usuwanie treści: administrator (R-LAW-6). */
+  public boolean canModerateContent(AppUser user) {
+    return isAdmin(user);
+  }
+
+  /**
+   * Szkice i zablokowane incydenty widzą członkowie organizacji; pozostałe opublikowane są
+   * publiczne.
+   */
   public boolean canView(AppUser user, Incident incident) {
-    return incident.getStatus() != IncidentStatus.DRAFT
+    return incident.getStatus() != IncidentStatus.DRAFT && !incident.isBlocked()
         || isMember(user, incident.getOwnerOrganization());
   }
 
@@ -121,10 +145,14 @@ public class AccessPolicy {
     return isMember(user, incident.getOwnerOrganization());
   }
 
-  /** Edycja: analityk organizacji albo autor własnego szkicu. */
+  /**
+   * Edycja: analityk organizacji albo autor własnego szkicu. Incydentu odebranego od informatora
+   * nikt w centrali nie zmienia, także administrator: zmiany przysyła informator (R-FED-4).
+   */
   public boolean canEdit(AppUser user, Incident incident) {
-    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST)
-        || isOwnDraft(user, incident);
+    return !incident.isReceived()
+        && (has(user, incident.getOwnerOrganization(), MemberRole.ANALYST)
+            || isOwnDraft(user, incident));
   }
 
   /**
@@ -161,7 +189,7 @@ public class AccessPolicy {
 
   /** Publikacja i zmiany statusu: analityk organizacji. */
   public boolean canChangeStatus(AppUser user, Incident incident) {
-    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
+    return !incident.isReceived() && has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
   }
 
   /**
@@ -169,7 +197,7 @@ public class AccessPolicy {
    * naprawy: analityk organizacji. Pozostali widzą tylko opublikowany raport (R-VULN-4).
    */
   public boolean canManageVulnerabilities(AppUser user, Incident incident) {
-    return has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
+    return !incident.isReceived() && has(user, incident.getOwnerOrganization(), MemberRole.ANALYST);
   }
 
   /**

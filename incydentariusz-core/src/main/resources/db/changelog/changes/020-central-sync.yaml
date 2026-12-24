@@ -1,0 +1,147 @@
+databaseChangeLog:
+  - changeSet:
+      id: 020-received-incident
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: incident
+            columns:
+              - column: { name: received, type: boolean, defaultValueBoolean: false, remarks: Czy incydent prowadzi informator; w centrali jest wtedy tylko do odczytu., constraints: { nullable: false } }
+        - addColumn:
+            tableName: informant
+            columns:
+              - column: { name: last_sync_at, type: timestamp with time zone }
+        - createTable:
+            tableName: received_incident
+            remarks: Incydenty odebrane przez centralę od informatorów.
+            columns:
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_received_incident, foreignKeyName: fk_received_incident_incident, references: incident(id), deleteCascade: true }
+              - column:
+                  name: informant_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_received_incident_informant, references: informant(id) }
+              - column: { name: revision, type: int, remarks: Numer ostatniej przyjętej rewizji informatora., constraints: { nullable: false } }
+              - column: { name: has_attachments, type: boolean, remarks: Puste gdy informator nie udostępnia tej informacji. }
+              - column: { name: received_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - createIndex:
+            tableName: received_incident
+            indexName: ix_received_incident_informant
+            columns:
+              - column: { name: informant_id }
+              - column: { name: received_at }
+
+  - changeSet:
+      id: 020-affected-central
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: incident_affected
+            columns:
+              - column: { name: in_central, type: boolean, defaultValueBoolean: false, remarks: U informatora; czy centrala zna to powiązanie., constraints: { nullable: false } }
+              - column: { name: central_confirmed, type: boolean, defaultValueBoolean: false, remarks: U informatora; czy powiązanie jest potwierdzone w centrali., constraints: { nullable: false } }
+              - column: { name: hide_requested_at, type: timestamp with time zone }
+        - createTable:
+            tableName: severed_affected
+            remarks: Powiązania zerwane przez centralę do czasu usunięcia ich przez informatora.
+            columns:
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { nullable: false, foreignKeyName: fk_severed_affected_incident, references: incident(id), deleteCascade: true }
+              - column: { name: reference, type: varchar(200), remarks: Slug organizacji albo organizacja/projekt., constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: severed_affected
+            columnNames: incident_id, reference
+            constraintName: pk_severed_affected
+
+  - changeSet:
+      id: 020-central-link
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: central_link
+            remarks: Połączenie informatora z centralą; jeden wiersz.
+            columns:
+              - column: { name: id, type: int, constraints: { primaryKey: true, primaryKeyName: pk_central_link } }
+              - column: { name: settings, type: varchar(1000), remarks: Adres centrali i zakres udostępniania z ostatniego przebiegu. }
+              - column: { name: central_authorization, type: text, remarks: Najnowsze upoważnienie centrali; starsze są unieważnione. }
+              - column: { name: informant_code, type: varchar(16) }
+              - column: { name: last_attempt_at, type: timestamp with time zone }
+              - column: { name: last_success_at, type: timestamp with time zone }
+              - column: { name: last_error, type: varchar(1000) }
+        - sql:
+            sql: insert into central_link (id) values (1)
+
+  - changeSet:
+      id: 020-central-outbox
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: central_outbox
+            remarks: Opublikowane incydenty do wysłania centrali. Zmiany oznaczają wyzwalacze.
+            columns:
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { primaryKey: true, primaryKeyName: pk_central_outbox, foreignKeyName: fk_central_outbox_incident, references: incident(id), deleteCascade: true }
+              - column: { name: change_no, type: bigint, remarks: Rośnie przy każdej zmianie incydentu., constraints: { nullable: false } }
+              - column: { name: handled_change_no, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: revision, type: int, defaultValueNumeric: 0, remarks: Numer rewizji wysyłanej treści; rośnie tylko gdy treść się zmieni., constraints: { nullable: false } }
+              - column: { name: sent_revision, type: int, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: content_hash, type: varchar(64) }
+              - column: { name: attempts, type: int, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: next_attempt_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: last_error, type: varchar(1000) }
+              - column: { name: sent_at, type: timestamp with time zone }
+        - sql:
+            splitStatements: false
+            sql: |
+              create index ix_central_outbox_due on central_outbox (next_attempt_at)
+                where change_no > handled_change_no;
+
+              create function mark_for_central(changed bigint) returns void language sql as $$
+                insert into central_outbox (incident_id, change_no, next_attempt_at)
+                select id, 1, now() from incident
+                where id = changed and status <> 'DRAFT' and not received
+                on conflict (incident_id) do update
+                  set change_no = central_outbox.change_no + 1, attempts = 0, next_attempt_at = now();
+              $$;
+
+              create function mark_incident_for_central() returns trigger language plpgsql as $$
+              begin
+                perform mark_for_central(new.id);
+                return null;
+              end $$;
+
+              create function mark_part_for_central() returns trigger language plpgsql as $$
+              begin
+                if tg_op = 'DELETE' then
+                  perform mark_for_central(old.incident_id);
+                else
+                  perform mark_for_central(new.incident_id);
+                end if;
+                return null;
+              end $$;
+
+              create trigger tr_incident_central after insert or update on incident
+                for each row execute function mark_incident_for_central();
+              create trigger tr_incident_category_central after insert or update or delete on incident_category
+                for each row execute function mark_part_for_central();
+              create trigger tr_incident_affected_central after insert or update or delete on incident_affected
+                for each row execute function mark_part_for_central();
+              create trigger tr_timeline_entry_central after insert or update or delete on timeline_entry
+                for each row execute function mark_part_for_central();
+              create trigger tr_incident_ioc_central after insert or update or delete on incident_ioc
+                for each row execute function mark_part_for_central();
+              create trigger tr_incident_reference_central after insert or update or delete on incident_reference
+                for each row execute function mark_part_for_central();
+              create trigger tr_remediation_report_central after insert or update or delete on remediation_report
+                for each row execute function mark_part_for_central();
+              create trigger tr_attachment_central after insert or delete on attachment
+                for each row execute function mark_part_for_central();
+
+              insert into central_outbox (incident_id, change_no, next_attempt_at)
+              select id, 1, now() from incident where status <> 'DRAFT';

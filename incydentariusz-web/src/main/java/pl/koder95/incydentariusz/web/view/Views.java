@@ -102,7 +102,18 @@ public final class Views {
       int vulnerabilityCount,
       String origin) {}
 
-  /** Wpis osi czasu; {@code text} to bezpieczny HTML, {@code formKey} wskazuje okno edycji. */
+  /**
+   * Dzień osi czasu z wpisami.
+   *
+   * @param date dzień do pokazania
+   * @param dateInput ten sam dzień jako wartość pola daty
+   */
+  public record TimelineDay(String date, String dateInput, List<TimelineEntry> entries) {}
+
+  /**
+   * Wpis osi czasu; {@code at} to godzina, pusta, gdy nie jest znana; {@code text} to bezpieczny
+   * HTML, {@code formKey} wskazuje okno edycji.
+   */
   public record TimelineEntry(String formKey, String at, Chip type, String text, String author) {}
 
   /**
@@ -135,7 +146,7 @@ public final class Views {
       List<Option> projectOptions,
       List<Option> statusOptions) {
 
-    /** Wpis tylko do odczytu (makiety, raport). */
+    /** Wpis tylko do odczytu (raport). */
     public VulnerabilityLink(
         String id,
         String kind,
@@ -174,13 +185,14 @@ public final class Views {
       String impact,
       String rootCause,
       String recommendations,
-      List<TimelineEntry> timeline,
+      List<TimelineDay> timeline,
       List<Ioc> iocs,
       List<Reference> references,
       List<VulnerabilityLink> vulnerabilities,
       List<RelatedIncident> related,
       List<Revision> revisions,
-      RemediationReport remediation) {
+      RemediationReport remediation,
+      LeakedDataView leakedData) {
 
     /**
      * Najwyższa ocena CVSS spośród podpiętych CVE. CWE opisują słabości, a nie konkretne luki, więc
@@ -292,6 +304,7 @@ public final class Views {
    * Informator w rejestrze centrali.
    *
    * @param tokenIssued kiedy wydano token; {@code null}, gdy go unieważniono
+   * @param lastSync ostatnie połączenie z centralą albo {@code null}
    */
   public record Informant(
       String code,
@@ -303,7 +316,8 @@ public final class Views {
       String tokenIssued,
       String created,
       String baseUrl,
-      boolean reservedNumber) {}
+      boolean reservedNumber,
+      String lastSync) {}
 
   /**
    * Powiadomienie w skrzynce.
@@ -345,7 +359,11 @@ public final class Views {
       List<Option> severities,
       List<Option> channels) {}
 
-  public record Category(String code, String name, String description, List<Category> children) {}
+  public record Category(
+      String code, String name, String description, boolean dataLeak, List<Category> children) {}
+
+  /** Rodzaje danych, których dotyczy wyciek; {@code note} może być {@code null}. */
+  public record LeakedDataView(List<String> kinds, String note) {}
 
   /** Zastrzeżony slug; {@code releasable}: czy administrator może go zwolnić. */
   public record ReservedSlug(
@@ -353,7 +371,12 @@ public final class Views {
 
   public record ModerationItem(String publicId, String title, String author, String submittedAt) {}
 
-  /** Konto w panelu; {@code changeable}: czy można je wyłączyć lub włączyć. */
+  /**
+   * Konto w panelu.
+   *
+   * @param codes czy administrator może wyłączyć temu kontu weryfikację kodem
+   * @param changeable czy można je wyłączyć lub włączyć
+   */
   public record User(
       long id,
       String name,
@@ -361,25 +384,94 @@ public final class Views {
       String role,
       String since,
       boolean enabled,
-      boolean changeable) {}
+      boolean codes,
+      boolean changeable,
+      boolean deletable) {}
 
   public record SeverityStat(Chip severity, int count) {}
 
   /** Tryb pracy instancji (centralny rejestr albo informator) pokazywany w stopce. */
   public record Instance(String mode, String label, String informantCode) {}
 
-  public record SyncQueueItem(
-      String entity, String key, String status, int attempts, String error) {}
-
+  /**
+   * Stan synchronizacji informatora z centralą.
+   *
+   * @param informant numer nadany przez centralę albo {@code null}
+   * @param missing czego brakuje w konfiguracji; {@code null}, gdy jest kompletna
+   */
   public record SyncState(
-      String mode,
-      String informantCode,
+      String informant,
       String centralUrl,
       boolean enabled,
-      String lastPull,
-      String lastPush,
-      long cursor,
-      int pending,
-      String lastError,
-      List<SyncQueueItem> queue) {}
+      String missing,
+      boolean sharesHidden,
+      boolean sharesAttachments,
+      String lastAttempt,
+      String lastSuccess,
+      String error,
+      long waiting,
+      List<SyncItem> queue) {}
+
+  /** Incydent czekający na wysłanie. */
+  public record SyncItem(String publicId, String title, int attempts, String error) {}
+
+  /** Informator z czasem ostatniego połączenia, na stronie synchronizacji centrali. */
+  public record SyncInformant(String code, String name, Chip status, String lastSync) {}
+
+  /** Incydent odebrany od informatora. */
+  public record ReceivedIncident(String publicId, String title, int revision, String at) {}
+
+  /**
+   * Cudzy incydent na liście.
+   *
+   * @param source instancja prowadząca; {@code null} dla osób spoza administracji
+   */
+  public record CentralRow(
+      String publicId,
+      String title,
+      Chip severity,
+      Chip status,
+      String orgName,
+      String groupName,
+      String detectedAt,
+      String source) {}
+
+  /**
+   * Cudzy incydent pobrany z centrali; pola tekstowe od {@code description} do {@code
+   * recommendations} to bezpieczny HTML.
+   *
+   * @param url strona incydentu w centrali
+   */
+  public record CentralIncident(
+      String publicId,
+      String url,
+      String title,
+      Chip severity,
+      Chip status,
+      String orgName,
+      String groupName,
+      String projectName,
+      String detectedAt,
+      String updatedAt,
+      List<String> categories,
+      List<String> affected,
+      String description,
+      String impact,
+      String rootCause,
+      String recommendations,
+      List<TimelineDay> timeline,
+      List<Ioc> iocs,
+      List<Reference> references,
+      CentralReport report,
+      LeakedDataView leakedData) {
+
+    /** Czy jest co pokazać w sekcji diagnozy. */
+    public boolean diagnosed() {
+      return !(impact.isEmpty() && rootCause.isEmpty() && recommendations.isEmpty());
+    }
+  }
+
+  /** Opublikowany raport naprawczy cudzego incydentu. */
+  public record CentralReport(
+      String publishedAt, String summary, List<VulnerabilityLink> vulnerabilities) {}
 }

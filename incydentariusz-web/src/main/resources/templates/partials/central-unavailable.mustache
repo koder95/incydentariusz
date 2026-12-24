@@ -1,0 +1,5 @@
+{{! Komunikat zamiast cudzych incydentów. Kontekst: reason (tylko dla administracji). }}
+<div class="alert-warning" role="status"><div class="min-w-0">
+  <p><strong>Centrala nie odpowiada.</strong> Nie można teraz pokazać incydentów innych instancji. Spróbuj ponownie za chwilę. <a href="/incidents" class="link">Incydenty tej instancji</a> działają normalnie.</p>
+  {{#reason}}<p class="mt-1 text-sm break-words">Przyczyna: {{reason}} <a href="/admin/sync" class="link">Stan synchronizacji</a></p>{{/reason}}
+</div></div>

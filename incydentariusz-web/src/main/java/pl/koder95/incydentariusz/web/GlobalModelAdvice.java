@@ -7,6 +7,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.common.LegalProperties;
 import pl.koder95.incydentariusz.notification.NotificationService;
 import pl.koder95.incydentariusz.task.TaskService;
 import pl.koder95.incydentariusz.user.AppUser;
@@ -19,17 +20,20 @@ import pl.koder95.incydentariusz.web.view.Views.Instance;
 public class GlobalModelAdvice {
 
   private final IncydentariuszProperties properties;
+  private final LegalProperties legal;
   private final CurrentAccount account;
   private final NotificationService notifications;
   private final TaskService tasks;
 
   GlobalModelAdvice(
       IncydentariuszProperties properties,
+      LegalProperties legal,
       CurrentAccount account,
       NotificationService notifications,
       TaskService tasks) {
     this.tasks = tasks;
     this.properties = properties;
+    this.legal = legal;
     this.account = account;
     this.notifications = notifications;
   }
@@ -66,6 +70,21 @@ public class GlobalModelAdvice {
     }
   }
 
+  /** Kto prowadzi serwis (stopka każdej strony). */
+  @ModelAttribute("operator")
+  String operator() {
+    return legal.operator();
+  }
+
+  /** Przypomnienie dla administracji o brakujących danych operatora (R-LAW-1). */
+  @ModelAttribute("legalMissing")
+  LegalMissing legalMissing() {
+    AppUser user = legal.isComplete() ? null : account.get();
+    return user == null || user.getRole() != Role.ADMIN
+        ? null
+        : new LegalMissing(!legal.allowsRegistration());
+  }
+
   /** Tytuł domyślny; kontrolery go nadpisują, bez własnego tytułu są tylko strony błędów. */
   @ModelAttribute("pageTitle")
   String pageTitle() {
@@ -96,6 +115,8 @@ public class GlobalModelAdvice {
         ? new Instance("CENTRAL", "Centralny rejestr", null)
         : new Instance("INFORMANT", "Informator", null);
   }
+
+  public record LegalMissing(boolean closed) {}
 
   public record CurrentUser(
       String name,

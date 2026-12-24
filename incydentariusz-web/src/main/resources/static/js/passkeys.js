@@ -1,4 +1,4 @@
-// Klucze dostępu (WebAuthn) dla strony /login/passkey. Format żądań odpowiada endpointom
+// Klucze dostępu (WebAuthn) dla stron /login/passkey i /account/security. Format żądań odpowiada endpointom
 // Spring Security: /webauthn/register/options, /webauthn/register,
 // /webauthn/authenticate/options i /login/webauthn.
 (() => {
@@ -109,9 +109,12 @@
         await action();
       } catch (error) {
         const cancelled = error && error.name === "NotAllowedError";
+        const known = error && error.name === "InvalidStateError";
         errorBox.textContent = cancelled
           ? "Operacja przerwana albo czas minął. Spróbuj ponownie."
-          : `Nie udało się: ${error.message}`;
+          : known
+            ? "To urządzenie ma już klucz dostępu do tego konta. Użyj innego."
+            : `Nie udało się: ${error.message}`;
         errorBox.classList.remove("hidden");
         button.disabled = false;
       }
@@ -131,6 +134,11 @@
         throw new Error("Podaj nazwę klucza.");
       }
       await register(name);
+      if (registerButton.dataset.passkeyRegister === "reload") {
+        // Kolejny klucz w ustawieniach konta: lista go pokaże.
+        window.location.reload();
+        return;
+      }
       // Nowy klucz od razu potwierdza bieżące logowanie.
       await authenticate();
     });

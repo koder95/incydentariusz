@@ -1,0 +1,25 @@
+{{! Drugi krok logowania: kod z aplikacji uwierzytelniającej (R-AUTH-12). }}
+{{> layout/header}}
+<div class="mx-auto w-full max-w-sm py-6 sm:py-12">
+  <div class="mb-6 text-center">
+    <img src="/img/logo.svg" alt="" class="mx-auto size-12">
+    <h1 class="mt-4">{{pageTitle}}</h1>
+    <p class="mt-1 text-sm muted">Hasło do konta <strong>{{accountEmail}}</strong> jest poprawne. Przepisz kod z aplikacji uwierzytelniającej.</p>
+  </div>
+  {{#codeError}}<div class="alert-danger mb-4" role="alert">{{.}}</div>{{/codeError}}
+  <form method="post" action="/login/code" class="card grid gap-4">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <div class="field">
+      <label for="code" class="label">Kod</label>
+      <input id="code" name="code" class="input" autocomplete="one-time-code" maxlength="30" spellcheck="false" aria-describedby="code-hint" required autofocus>
+      <p id="code-hint" class="hint">6 cyfr z aplikacji. Bez dostępu do telefonu wpisz jeden z kodów zapasowych.</p>
+    </div>
+    <button type="submit" class="btn-primary w-full">Potwierdź</button>
+  </form>
+  <form method="post" action="/logout" class="mt-4 text-center">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <button type="submit" class="link text-sm">Anuluj i wyloguj</button>
+  </form>
+  <p class="mt-4 text-center text-xs muted">Nie masz telefonu ani kodów zapasowych? Poproś administrację serwisu o wyłączenie weryfikacji.</p>
+</div>
+{{> layout/footer}}

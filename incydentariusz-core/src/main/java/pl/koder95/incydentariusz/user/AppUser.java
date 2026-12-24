@@ -18,6 +18,9 @@ import pl.koder95.incydentariusz.subscription.NotificationChannel;
 @Table(name = "app_user")
 public class AppUser {
 
+  /** Nazwa, pod którą zostają wpisy usuniętego konta. */
+  public static final String DELETED_NAME = "Konto usunięte";
+
   /** Adres właściciela serwisu: stały, taki sam w każdej instancji. */
   public static final String SERVICE_OWNER_EMAIL = "kontakt@koder95.pl";
 
@@ -52,6 +55,21 @@ public class AppUser {
   @Column(nullable = false)
   private boolean enabled = true;
 
+  /** Sesje rozpoczęte przed tą chwilą są nieważne. */
+  @Column(name = "credentials_changed_at")
+  private Instant credentialsChangedAt;
+
+  /** Zaakceptowana wersja regulaminu. */
+  @Column(name = "terms_version", length = 40)
+  private String termsVersion;
+
+  @Column(name = "terms_accepted_at")
+  private Instant termsAcceptedAt;
+
+  /** Kiedy konto usunięto; dane osobowe już wtedy z niego zniknęły. */
+  @Column(name = "deleted_at")
+  private Instant deletedAt;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -77,9 +95,66 @@ public class AppUser {
     }
   }
 
+  /** Zapisuje akceptację podanej wersji regulaminu. */
+  public void acceptTerms(String version, Instant at) {
+    this.termsVersion = Objects.requireNonNull(version);
+    this.termsAcceptedAt = Objects.requireNonNull(at);
+  }
+
+  public String getTermsVersion() {
+    return termsVersion;
+  }
+
+  public Instant getTermsAcceptedAt() {
+    return termsAcceptedAt;
+  }
+
+  /** Zmienia nazwę wyświetlaną. */
+  void rename(String displayName) {
+    this.displayName = Objects.requireNonNull(displayName);
+  }
+
+  /** Zmienia adres na potwierdzony linkiem i kończy sesje zaczęte ze starym adresem. */
+  void changeEmail(String email, Instant now) {
+    this.email = Objects.requireNonNull(email);
+    this.emailVerifiedAt = Objects.requireNonNull(now);
+    endSessions(now);
+  }
+
+  /**
+   * Usuwa z konta dane osobowe i zamyka je na zawsze (R-LAW-4). Wiersz zostaje, bo wskazują na
+   * niego wpisy organizacji.
+   *
+   * @param placeholder losowy adres, który nie należy do nikogo
+   */
+  public void erase(String placeholder, Instant now) {
+    this.email = Objects.requireNonNull(placeholder);
+    this.displayName = DELETED_NAME;
+    this.passwordHash = null;
+    this.emailVerifiedAt = null;
+    this.termsVersion = null;
+    this.termsAcceptedAt = null;
+    this.enabled = false;
+    this.deletedAt = Objects.requireNonNull(now);
+    endSessions(now);
+  }
+
+  public boolean isDeleted() {
+    return deletedAt != null;
+  }
+
   /** Ustawia skrót hasła (nigdy hasło jawne). */
   public void changePasswordHash(String passwordHash) {
     this.passwordHash = Objects.requireNonNull(passwordHash);
+  }
+
+  /** Unieważnia sesje rozpoczęte przed podaną chwilą. */
+  void endSessions(Instant now) {
+    this.credentialsChangedAt = Objects.requireNonNull(now);
+  }
+
+  public Instant getCredentialsChangedAt() {
+    return credentialsChangedAt;
   }
 
   /** Nadaje kontu rolę administratora instancji. */

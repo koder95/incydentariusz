@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentSnapshot;
 import pl.koder95.incydentariusz.incident.IncidentSnapshot.Named;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Revision;
 import pl.koder95.incydentariusz.incident.RevisionEntry;
 import pl.koder95.incydentariusz.incident.RevisionField;
@@ -101,7 +102,13 @@ public class RevisionViews {
       return "Utworzono szkic";
     }
     if (e.kind() == RevisionKind.BASELINE) {
-      return "Stan z chwili włączenia historii zmian";
+      return "Początek historii zmian";
+    }
+    if (e.kind() == RevisionKind.ERASED) {
+      return "Administracja usunęła treść: "
+          + e.changed().stream()
+              .map(f -> label(f).toLowerCase(java.util.Locale.ROOT))
+              .collect(Collectors.joining(", "));
     }
     if (e.changed().equals(List.of(RevisionField.STATUS))) {
       return "Status: " + Chip.of(e.status()).label();
@@ -124,6 +131,7 @@ public class RevisionViews {
       case PROJECT -> "Projekt";
       case AFFECTED -> "Dodatkowe podmioty";
       case CATEGORIES -> "Kategorie";
+      case LEAKED_DATA -> "Rodzaj danych";
       case DETECTED_AT -> "Wykrycie";
       case OCCURRED_AT -> "Wystąpienie";
       case DESCRIPTION -> "Opis";
@@ -144,8 +152,11 @@ public class RevisionViews {
           case PROJECT -> s.project() == null ? null : s.project().name();
           case AFFECTED -> names(s.affected());
           case CATEGORIES -> names(s.categories());
-          case DETECTED_AT -> views.display(s.detectedAt());
-          case OCCURRED_AT -> views.display(s.occurredAt());
+          case LEAKED_DATA ->
+              s.leakedData().stream().map(LeakedData::label).collect(Collectors.joining(", "))
+                  + (s.leakedDataNote() == null ? "" : " (" + s.leakedDataNote() + ")");
+          case DETECTED_AT -> views.display(s.detectedAt(), s.detectedDateOnly());
+          case OCCURRED_AT -> views.display(s.occurredAt(), s.occurredDateOnly());
           case DESCRIPTION -> s.description();
           case IMPACT -> s.impact();
           case ROOT_CAUSE -> s.rootCause();

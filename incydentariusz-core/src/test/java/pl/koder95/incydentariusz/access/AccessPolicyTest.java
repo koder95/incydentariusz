@@ -43,9 +43,32 @@ class AccessPolicyTest {
     assertThat(policy.canDecideAffected(manager, acme)).isTrue();
     assertThat(policy.canModerateAffected(manager)).isFalse();
     assertThat(policy.canModerateAffected(admin)).isTrue();
+    assertThat(policy.canModerateContent(manager)).isFalse();
+    assertThat(policy.canModerateContent(null)).isFalse();
+    assertThat(policy.canModerateContent(admin)).isTrue();
     assertThat(policy.canChangeStatus(manager, incident(IncidentStatus.PUBLISHED, null))).isTrue();
     assertThat(policy.canReport(outsider, acme)).isFalse();
     assertThat(policy.canReport(null, acme)).isFalse();
+  }
+
+  @Test
+  void onlyAdministratorEditsCategories() {
+    assertThat(policy.canEditCategories(admin)).isTrue();
+    assertThat(policy.canEditCategories(manager)).isFalse();
+    assertThat(policy.canEditCategories(null)).isFalse();
+  }
+
+  @Test
+  void teamSeesRequestsAndAuthorOrAnalystChangesThem() {
+    assertThat(policy.canSeeRequests(reporter, acme)).isTrue();
+    assertThat(policy.canSeeRequests(outsider, acme)).isFalse();
+    assertThat(policy.canSeeRequests(null, acme)).isFalse();
+    assertThat(policy.canChangeRequest(reporter, acme, 2)).isTrue();
+    assertThat(policy.canChangeRequest(reporter, acme, 3)).isFalse();
+    assertThat(policy.canChangeRequest(analyst, acme, 2)).isTrue();
+    // Autor spoza zespołu już nie zmienia zgłoszenia.
+    assertThat(policy.canChangeRequest(outsider, acme, 5)).isFalse();
+    assertThat(policy.canChangeRequest(null, acme, 2)).isFalse();
   }
 
   @Test

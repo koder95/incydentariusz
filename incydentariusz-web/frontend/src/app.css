@@ -30,9 +30,17 @@
   --color-warning-soft: oklch(0.78 0.16 75 / 0.2);
   --color-orange: oklch(0.7 0.19 45);
   --color-orange-soft: oklch(0.7 0.19 45 / 0.16);
-  --color-danger: oklch(0.6 0.23 20);
+  --color-danger: oklch(0.56 0.23 20);
   --color-danger-foreground: oklch(0.99 0 0);
   --color-danger-soft: oklch(0.6 0.23 20 / 0.14);
+
+  /* Odcienie do tekstu: kontrast co najmniej 4,5:1 także na tle „soft” (WCAG 1.4.3). */
+  --color-primary-ink: oklch(0.48 0.21 262);
+  --color-secondary-ink: oklch(0.48 0.22 300);
+  --color-success-ink: var(--color-emerald-800);
+  --color-warning-ink: var(--color-amber-800);
+  --color-orange-ink: var(--color-orange-800);
+  --color-danger-ink: oklch(0.48 0.23 20);
 
   --radius-xl: 0.875rem;
   --radius-2xl: 1.25rem;
@@ -42,11 +50,19 @@
 }
 
 @layer base {
+  .dark {
+    --color-primary-ink: var(--color-indigo-300);
+    --color-secondary-ink: var(--color-fuchsia-300);
+    --color-success-ink: var(--color-emerald-300);
+    --color-warning-ink: var(--color-amber-300);
+    --color-orange-ink: var(--color-orange-300);
+    --color-danger-ink: var(--color-rose-300);
+  }
   html {
     @apply bg-zinc-50 text-zinc-900 antialiased scheme-light dark:bg-zinc-950 dark:text-zinc-100 dark:scheme-dark;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-primary;
+    @apply outline-2 outline-offset-2 outline-primary dark:outline-indigo-300;
   }
   h1 {
     @apply text-2xl font-semibold tracking-tight sm:text-3xl;
@@ -57,6 +73,11 @@
   code,
   .mono {
     @apply font-mono text-[0.85em];
+  }
+  /* Siatka zwęża się do ekranu 320 px zamiast rozpychać stronę (WCAG 1.4.10). */
+  .grid > *,
+  fieldset {
+    min-width: 0;
   }
   dialog::backdrop {
     @apply bg-black/40 backdrop-blur-sm;
@@ -82,11 +103,11 @@
 }
 
 @utility muted {
-  @apply text-zinc-500 dark:text-zinc-400;
+  @apply text-zinc-600 dark:text-zinc-400;
 }
 
 @utility link {
-  @apply font-medium text-primary underline-offset-4 hover:underline dark:text-indigo-300;
+  @apply font-medium text-primary-ink underline-offset-4 hover:underline;
 }
 
 /* ---------- Przyciski ---------- */
@@ -134,22 +155,22 @@
 }
 
 @utility chip-danger {
-  @apply chip bg-danger-soft text-danger;
+  @apply chip bg-danger-soft text-danger-ink;
 }
 @utility chip-orange {
-  @apply chip bg-orange-soft text-orange;
+  @apply chip bg-orange-soft text-orange-ink;
 }
 @utility chip-warning {
-  @apply chip bg-warning-soft text-amber-700 dark:text-warning;
+  @apply chip bg-warning-soft text-warning-ink;
 }
 @utility chip-primary {
-  @apply chip bg-primary-soft text-primary dark:text-indigo-300;
+  @apply chip bg-primary-soft text-primary-ink;
 }
 @utility chip-secondary {
-  @apply chip bg-secondary-soft text-secondary dark:text-fuchsia-300;
+  @apply chip bg-secondary-soft text-secondary-ink;
 }
 @utility chip-success {
-  @apply chip bg-success-soft text-emerald-700 dark:text-success;
+  @apply chip bg-success-soft text-success-ink;
 }
 @utility chip-default {
   @apply chip bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300;
@@ -160,7 +181,7 @@
 }
 
 @utility id-tag {
-  @apply font-mono text-xs font-medium tracking-tight text-zinc-500 dark:text-zinc-400;
+  @apply font-mono text-xs font-medium tracking-tight text-zinc-600 dark:text-zinc-400;
 }
 
 /* ---------- Formularze ---------- */
@@ -174,11 +195,11 @@
 }
 
 @utility hint {
-  @apply text-xs text-zinc-500 dark:text-zinc-400;
+  @apply text-xs text-zinc-600 dark:text-zinc-400;
 }
 
 @utility input {
-  @apply min-h-10 w-full rounded-xl border-2 border-transparent bg-zinc-100 px-3 text-sm transition outline-none placeholder:text-zinc-400 hover:bg-zinc-200/70 focus:border-primary focus:bg-white dark:bg-zinc-800 dark:hover:bg-zinc-700/70 dark:focus:bg-zinc-900;
+  @apply min-h-10 w-full rounded-xl border border-zinc-500/80 bg-zinc-50 px-3 text-sm transition outline-none placeholder:text-zinc-600 hover:bg-zinc-100 focus:border-primary focus:bg-white focus:ring-1 focus:ring-primary dark:border-zinc-500 dark:bg-zinc-800 dark:placeholder:text-zinc-400 dark:hover:bg-zinc-700/70 dark:focus:border-indigo-300 dark:focus:bg-zinc-900 dark:focus:ring-indigo-300;
 }
 
 @utility textarea {
@@ -202,7 +223,7 @@
 @utility table {
   @apply w-full text-left text-sm;
   & th {
-    @apply bg-zinc-50 px-4 py-3 text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:bg-zinc-900/60 dark:text-zinc-400;
+    @apply bg-zinc-50 px-4 py-3 text-xs font-semibold tracking-wide text-zinc-600 uppercase dark:bg-zinc-900/60 dark:text-zinc-400;
   }
   & td {
     @apply border-t border-zinc-100 px-4 py-3 align-top dark:border-zinc-800;
@@ -215,7 +236,7 @@
 @utility dl-grid {
   @apply grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm;
   & dt {
-    @apply text-zinc-500 dark:text-zinc-400;
+    @apply text-zinc-600 dark:text-zinc-400;
   }
 }
 
@@ -226,7 +247,7 @@
 }
 
 @utility nav-link-active {
-  @apply nav-link bg-primary-soft text-primary dark:text-indigo-300;
+  @apply nav-link bg-primary-soft text-primary-ink;
 }
 
 @utility tabs {
@@ -234,7 +255,7 @@
 }
 
 @utility tab {
-  @apply flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100;
+  @apply flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-zinc-600 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100;
 }
 
 @utility tab-active {

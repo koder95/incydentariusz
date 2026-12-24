@@ -13,6 +13,17 @@
       </ul>
     </section>
     {{/drafts.size}}
+    {{#blocked.size}}
+    <section aria-labelledby="blocked-h">
+      <h2 id="blocked-h" class="mb-1">Zablokowane przez administrację</h2>
+      <p class="mb-3 text-sm muted">Nie są już publiczne. Powód jest na stronie incydentu.</p>
+      <ul class="grid gap-2">
+        {{#blocked}}
+        <li><a href="/incidents/{{publicId}}" class="card card-hover flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between"><span class="font-medium">{{title}}</span><span class="id-tag">{{publicId}}</span></a></li>
+        {{/blocked}}
+      </ul>
+    </section>
+    {{/blocked.size}}
     <section aria-labelledby="inc-h">
       <h2 id="inc-h" class="mb-3">Incydenty</h2>
       {{> partials/incident-list}}
@@ -53,7 +64,7 @@
         <a href="/orgs/{{org.slug}}/informants/new" class="btn-flat btn-sm">Zarejestruj</a>
       </div>
       {{#informants.size}}
-      <ul class="grid gap-2">{{#informants}}<li class="flex items-center justify-between gap-2 text-sm"><a href="/informants/{{code}}" class="mono hover:text-primary">{{code}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/informants}}</ul>
+      <ul class="grid gap-2">{{#informants}}<li class="flex items-center justify-between gap-2 text-sm"><a href="/informants/{{code}}" class="mono hover:text-primary-ink">{{code}}</a>{{#status}}{{> partials/chip}}{{/status}}</li>{{/informants}}</ul>
       {{/informants.size}}
       {{^informants.size}}<p class="text-sm muted">Ta organizacja nie prowadzi informatorów.</p>{{/informants.size}}
     </section>

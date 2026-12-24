@@ -9,7 +9,7 @@
       <li class="card grid gap-3 p-4">
         <div>
           <p class="text-xs font-semibold uppercase muted">{{targetType}}</p>
-          {{#url}}<a href="{{url}}" class="font-medium hover:text-primary">{{targetLabel}}</a>{{/url}}
+          {{#url}}<a href="{{url}}" class="font-medium hover:text-primary-ink">{{targetLabel}}</a>{{/url}}
           {{^url}}<span class="font-medium">{{targetLabel}}</span>{{/url}}
         </div>
         <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -25,7 +25,7 @@
           </form>
           <form method="post" action="/account/subscriptions/{{id}}/remove">
             {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-            <button type="submit" class="btn-light btn-sm text-danger">Usuń</button>
+            <button type="submit" class="btn-light btn-sm text-danger-ink">Usuń</button>
           </form>
         </div>
       </li>

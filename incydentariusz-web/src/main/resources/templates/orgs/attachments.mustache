@@ -5,7 +5,7 @@
   <div><h2>Załączniki</h2><p class="mt-1 max-w-3xl text-sm muted">Pliki incydentów organizacji. Widzi je tylko zespół i administrator. Nowe dodaje się na stronie incydentu.</p></div>
   {{#canAttach}}<button type="button" class="btn-primary shrink-0" data-dialog-open="attachment-new">Dodaj załącznik</button>{{/canAttach}}
 </div>
-<form method="get" action="{{url}}" class="mb-4 flex gap-2" role="search">
+<form method="get" action="{{url}}" class="mb-4 flex gap-2" role="search" aria-label="W załącznikach">
   {{#filter}}<input type="hidden" name="incident" value="{{filter}}">{{/filter}}
   <label for="att-q" class="sr-only">Szukaj po nazwie pliku albo identyfikatorze incydentu</label>
   <input id="att-q" name="q" value="{{q}}" class="input" type="search" placeholder="Nazwa pliku albo identyfikator incydentu" maxlength="200">
@@ -26,7 +26,7 @@
       {{#canDelete}}
       <form method="post" action="{{url}}/delete">
         {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-        <button type="submit" class="btn-light btn-sm text-danger">Usuń<span class="sr-only"> {{name}}</span></button>
+        <button type="submit" class="btn-light btn-sm text-danger-ink">Usuń<span class="sr-only"> {{name}}</span></button>
       </form>
       {{/canDelete}}
     </div>

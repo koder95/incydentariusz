@@ -6,7 +6,7 @@
     <span class="chip-primary">Rejestr incydentów bezpieczeństwa</span>
     <h1 class="mt-4 text-3xl sm:text-4xl">Publikuj, dokumentuj i diagnozuj incydenty</h1>
     <p class="mt-3 muted sm:text-lg">Każdy incydent ma identyfikator <code>INC-ORG-GRUPA-RRRR-NNNN</code>, oś czasu, wskaźniki kompromitacji oraz podpięte CVE/CWE z raportem naprawczym.</p>
-    <form action="/incidents" method="get" class="mt-6 flex flex-col gap-2 sm:flex-row" role="search">
+    <form action="/incidents" method="get" class="mt-6 flex flex-col gap-2 sm:flex-row" role="search" aria-label="Incydentów">
       <label for="hero-search" class="sr-only">Szukaj</label>
       <input id="hero-search" name="q" type="search" class="input sm:max-w-sm" placeholder="np. INC-ACME-WEB-2026-0042 lub phishing">
       <button class="btn-primary" type="submit">Szukaj</button>

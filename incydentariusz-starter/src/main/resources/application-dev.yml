@@ -20,7 +20,9 @@ management:
       show-details: always
 
 incydentariusz:
-  # Administrator lokalnej instancji i dane jak na makietach: organizacje, grupy, incydenty.
+  # Administrator lokalnej instancji i dane demonstracyjne: organizacje, grupy, incydenty.
   main-informant-email: ${INCYDENTARIUSZ_MAIN_INFORMANT_EMAIL:informator@incydentariusz.local}
   admin-password: ${INCYDENTARIUSZ_ADMIN_PASSWORD:informator-dev}
+  # Jawny, więc tylko do pracy lokalnej.
+  secrets-key: ${INCYDENTARIUSZ_SECRETS_KEY:a2x1Y3otdHlsa28tZG8tcHJhY3ktbG9rYWxuZWotMzI=}
   demo-data: ${INCYDENTARIUSZ_DEMO_DATA:true}

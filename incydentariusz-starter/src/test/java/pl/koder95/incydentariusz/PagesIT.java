@@ -1,7 +1,9 @@
 package pl.koder95.incydentariusz;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
 import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
@@ -14,10 +16,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,12 +38,15 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -45,6 +54,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import pl.koder95.incydentariusz.common.LegalProperties;
 import pl.koder95.incydentariusz.federation.InformantService;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
@@ -61,6 +71,8 @@ import pl.koder95.incydentariusz.subscription.SubscriptionService;
 import pl.koder95.incydentariusz.subscription.SubscriptionTarget;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
+import pl.koder95.incydentariusz.user.Role;
+import pl.koder95.incydentariusz.user.TestTotp;
 import pl.koder95.incydentariusz.vulnerability.RemediationService;
 import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
@@ -74,7 +86,9 @@ import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
       "incydentariusz.main-informant-email=informator@example.test",
       "incydentariusz.admin-password=haslo-testowe-1",
       "incydentariusz.scheduling.enabled=false",
-      "incydentariusz.catalog.online=false"
+      "incydentariusz.catalog.online=false",
+      "incydentariusz.legal.operator=Osoba <testowa>",
+      "incydentariusz.legal.email=kontakt@operator.test"
     })
 @AutoConfigureMockMvc
 @Import({PagesIT.Postgres.class, CentralTestConfiguration.class})
@@ -95,6 +109,7 @@ class PagesIT {
   static final String ADMIN = "informator@example.test";
   static final String DEMO_PASSWORD = "demo-haslo-dev";
 
+  @Autowired JdbcTemplate jdbcTemplate;
   @Autowired MockMvcTester mvc;
 
   @MockitoBean JavaMailSender mailSender;
@@ -108,6 +123,7 @@ class PagesIT {
   @Autowired MembershipService membershipService;
   @Autowired RemediationService remediationService;
   @Autowired InformantService informantService;
+  @Autowired PasswordEncoder encoder;
 
   static Stream<String> publicPages() {
     return Stream.of(
@@ -142,7 +158,15 @@ class PagesIT {
         "/taxonomy",
         "/login",
         "/login?error",
-        "/register");
+        "/register",
+        "/password/forgot",
+        "/privacy",
+        "/terms",
+        "/contact",
+        "/accessibility",
+        "/report",
+        "/report?address=/orgs/acme",
+        "/account-deleted");
   }
 
   @ParameterizedTest
@@ -410,7 +434,8 @@ class PagesIT {
                 .with(csrf())
                 .param("displayName", "Nowa Osoba")
                 .param("email", email)
-                .param("password", "haslo-nowej-osoby"))
+                .param("password", "haslo-nowej-osoby")
+                .param("terms", "true"))
         .hasRedirectedUrl("/register?sent=1");
     assertThat(mvc.get().uri("/register?sent=1")).bodyText().contains("Sprawdź skrzynkę");
 
@@ -435,6 +460,53 @@ class PagesIT {
   }
 
   @Test
+  void registrationNeedsTermsAndExplainsDataUse() {
+    assertThat(mvc.get().uri("/register"))
+        .bodyText()
+        .contains("name=\"terms\"", "co najmniej 16 lat", "href=\"/privacy\"");
+    assertThat(
+            mvc.post()
+                .uri("/register")
+                .with(csrf())
+                .param("displayName", "Bez Zgody")
+                .param("email", "bez.zgody@example.test")
+                .param("password", "haslo-bez-zgody"))
+        .hasStatusOk()
+        .bodyText()
+        .contains("zaakceptuj regulamin");
+    assertThat(users.findByEmail("bez.zgody@example.test")).isEmpty();
+  }
+
+  @Test
+  void legalPagesNameOperatorAndRealRetention() {
+    assertThat(mvc.get().uri("/"))
+        .bodyText()
+        .contains("Serwis prowadzi Osoba &lt;testowa&gt;", "href=\"/terms\"");
+    assertThat(mvc.get().uri("/privacy"))
+        .bodyText()
+        .contains("Osoba &lt;testowa&gt;", "po 7 dniach", "<h2>Twoje prawa</h2>", "JSESSIONID")
+        .doesNotContain("Osoba <testowa>", "niepełny");
+    assertThat(mvc.get().uri("/contact")).bodyText().contains("kontakt&#64;operator.test");
+  }
+
+  @Test
+  void reporterNameIsOnlyForTeam() {
+    String page = "/incidents/" + LOG4SHELL;
+    String author =
+        jdbcTemplate.queryForObject(
+            "select u.display_name from incident i join app_user u on u.id = i.author_id"
+                + " where i.public_id = ?",
+            String.class,
+            LOG4SHELL);
+    assertThat(mvc.get().uri(page).with(user(ANALYST).roles("READER")))
+        .bodyText()
+        .contains("<dt>Zgłosił</dt><dd>" + author);
+    for (var guest : List.of(anonymous(), user(REPORTER).roles("READER"))) {
+      assertThat(mvc.get().uri(page).with(guest)).bodyText().doesNotContain("Zgłosił", author);
+    }
+  }
+
+  @Test
   void registrationRejectsWeakPasswordAndUnknownLinks() {
     assertThat(
             mvc.post()
@@ -442,7 +514,8 @@ class PagesIT {
                 .with(csrf())
                 .param("displayName", "Krótkie Hasło")
                 .param("email", "krotkie@example.test")
-                .param("password", "krotkie"))
+                .param("password", "krotkie")
+                .param("terms", "true"))
         .hasStatusOk()
         .bodyText()
         .contains("co najmniej 12 znaków", "value=\"krotkie@example.test\"");
@@ -522,7 +595,8 @@ class PagesIT {
           .bodyText()
           .contains(
               "value=\"Zdalne wykonanie kodu w sklepie",
-              "value=\"2026-11-28T09:14\"",
+              "value=\"2026-11-28\"",
+              "value=\"09:14\"",
               "value=\"rce\" checked",
               "<option value=\"shop\" selected>")
           .doesNotContain("name=\"cvssScore\"");
@@ -538,6 +612,115 @@ class PagesIT {
     }
 
     @Test
+    void timeOfDayCanBeOmitted() {
+      RequestPostProcessor self = user(ANALYST).roles("READER");
+      Map<String, String> fields =
+          new HashMap<>(
+              Map.of(
+                  "target", "acme/infra",
+                  "title", "Zdarzenie bez godziny",
+                  "severity", "LOW",
+                  "detectedOn", YEAR + "-03-07",
+                  "detectedTime", "",
+                  "occurredOn", YEAR + "-03-07",
+                  "occurredTime", "23:10"));
+      String location = post("/incidents", self, fields).getResponse().getRedirectedUrl();
+      assertThat(mvc.get().uri("/incidents/new"))
+          .bodyText()
+          .containsPattern("name=\"detectedTime\"[^>]*value=\"\\d\\d:\\d\\d\"")
+          .containsPattern("name=\"occurredTime\"[^>]*value=\"\"");
+      assertThat(location).startsWith("/incidents/INC-ACME-");
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("Wykryto 07.03." + YEAR)
+          .doesNotContain("07.03." + YEAR + " 12:00");
+      assertThat(mvc.get().uri(location + "/edit"))
+          .bodyText()
+          .containsPattern("name=\"detectedOn\"[^>]*value=\"" + YEAR + "-03-07\"")
+          .containsPattern("name=\"detectedTime\"[^>]*value=\"\"")
+          .containsPattern("name=\"occurredTime\"[^>]*value=\"23:10\"");
+
+      post(location + "/status", self, Map.of("status", "PUBLISHED"));
+      String id = location.substring("/incidents/".length());
+      assertThat(mvc.get().uri("/api/v1/incidents/" + id))
+          .bodyJson()
+          .hasPathSatisfying("$.incident.detectedDateOnly", v -> v.assertThat().isEqualTo(true))
+          .hasPathSatisfying(
+              "$.incident.detectedAt", v -> v.assertThat().isEqualTo(YEAR + "-03-07T11:00:00Z"));
+
+      // Ten sam dzień z godziną to zmiana widoczna w historii.
+      fields.put("detectedTime", "12:00");
+      fields.put("occurredTime", "");
+      assertThat(post(location, self, fields)).hasRedirectedUrl(location);
+      assertThat(mvc.get().uri(location)).bodyText().contains("Wykryto 07.03." + YEAR + " 12:00");
+      assertThat(mvc.get().uri(location)).bodyText().contains("wykrycie, wystąpienie");
+
+      fields.put("occurredOn", "");
+      fields.put("occurredTime", "10:00");
+      assertThat(post(location, self, fields)).bodyText().contains("Podaj datę wystąpienia");
+      fields.put("occurredTime", "późno");
+      assertThat(post(location, self, fields))
+          .bodyText()
+          .contains("Popraw pola: godzina wystąpienia.");
+    }
+
+    @Test
+    void leakedDataIsShownAndHiddenWithDetails() {
+      Map<String, String> fields =
+          new HashMap<>(
+              Map.of(
+                  "target",
+                  "acme/infra",
+                  "title",
+                  "Wyciek z kopii zapasowej",
+                  "severity",
+                  "HIGH",
+                  "detectedOn",
+                  YEAR + "-12-07",
+                  "detectedTime",
+                  "08:15",
+                  "categories",
+                  "phishing",
+                  "leakedData",
+                  "HEALTH",
+                  "leakedDataNote",
+                  "około <i>200</i> osób"));
+      assertThat(mvc.post().uri("/incidents").with(csrf()).params(form(fields)))
+          .bodyText()
+          .contains("tylko przy kategorii dotyczącej wycieku danych");
+      fields.put("categories", "data-leak");
+      String location =
+          mvc.post()
+              .uri("/incidents")
+              .with(csrf())
+              .params(form(fields))
+              .exchange()
+              .getResponse()
+              .getRedirectedUrl();
+      String id = location.substring(location.lastIndexOf('/') + 1);
+      incidentService.changeStatus(IncidentId.parse(id), IncidentStatus.PUBLISHED);
+      String[] secret = {"Rodzaj danych", "Dane o zdrowiu", "około &lt;i&gt;200&lt;/i&gt; osób"};
+      assertThat(mvc.get().uri(location)).bodyText().contains(secret);
+      assertThat(mvc.get().uri(location).with(anonymous())).bodyText().contains(secret);
+      assertThat(mvc.get().uri("/api/v1/incidents/" + id)).bodyText().contains("HEALTH", "200");
+      assertThat(mvc.get().uri(location + "/edit"))
+          .bodyText()
+          .contains("name=\"leakedData\" value=\"HEALTH\" checked");
+
+      incidentService.hideDetails(IncidentId.parse(id), true);
+      assertThat(mvc.get().uri(location)).bodyText().contains(secret);
+      assertThat(mvc.get().uri(location).with(anonymous()))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Wyciek danych")
+          .doesNotContain("Rodzaj danych", "Dane o zdrowiu", "około &lt;i&gt;");
+      assertThat(mvc.get().uri("/api/v1/incidents/" + id))
+          .bodyText()
+          .contains("data-leak")
+          .doesNotContain("HEALTH", "osób");
+    }
+
+    @Test
     void reportEditPublishAndResolveIncident() {
       MvcTestResult created =
           mvc.post()
@@ -546,13 +729,22 @@ class PagesIT {
               .params(
                   form(
                       Map.of(
-                          "target", "acme/infra",
-                          "title", "Nieudana próba logowania <b>siłowego</b>",
-                          "summary", "Seria prób logowania na konto serwisowe.",
-                          "description", "### Przebieg\n\n<script>alert(1)</script>",
-                          "severity", "LOW",
-                          "detectedAt", YEAR + "-12-07T08:15",
-                          "categories", "recon")))
+                          "target",
+                          "acme/infra",
+                          "title",
+                          "Nieudana próba logowania <b>siłowego</b>",
+                          "summary",
+                          "Seria prób logowania na konto serwisowe.",
+                          "description",
+                          "### Przebieg\n\n<script>alert(1)</script>",
+                          "severity",
+                          "LOW",
+                          "detectedOn",
+                          YEAR + "-12-07",
+                          "detectedTime",
+                          "08:15",
+                          "categories",
+                          "recon")))
               .exchange();
       assertThat(created).hasStatus3xxRedirection();
       String location = created.getResponse().getRedirectedUrl();
@@ -577,16 +769,21 @@ class PagesIT {
                   .params(
                       form(
                           Map.of(
-                              "title", "Atak siłowy na konto serwisowe",
-                              "severity", "MEDIUM",
-                              "detectedAt", YEAR + "-12-07T08:15"))))
+                              "title",
+                              "Atak siłowy na konto serwisowe",
+                              "severity",
+                              "MEDIUM",
+                              "detectedOn",
+                              YEAR + "-12-07",
+                              "detectedTime",
+                              "08:15"))))
           .hasStatus3xxRedirection()
           .hasRedirectedUrl(location);
 
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "PUBLISHED"))
           .hasStatus3xxRedirection();
       // Bez określonej słabości nie ma analizy: odmowa prowadzi do zakładki CVE/CWE.
-      RequestPostProcessor visitor = user("anonim").roles();
+      RequestPostProcessor visitor = user("ktos@example.test").roles();
       assertThat(mvc.get().uri(location))
           .bodyText()
           .contains(
@@ -632,7 +829,7 @@ class PagesIT {
       assertThat(mvc.post().uri(location + "/status").with(csrf()).param("status", "RESOLVED"))
           .hasStatus3xxRedirection();
 
-      assertThat(mvc.get().uri(location).with(user("anonim").roles()))
+      assertThat(mvc.get().uri(location).with(user("ktos@example.test").roles()))
           .bodyText()
           .contains("Atak siłowy na konto serwisowe", "Rozwiązany")
           .doesNotContain("Zmień status", "/edit\"");
@@ -647,10 +844,16 @@ class PagesIT {
               .params(
                   form(
                       Map.of(
-                          "target", "acme/web",
-                          "title", "Luka w module płatności",
-                          "severity", "HIGH",
-                          "detectedAt", YEAR + "-12-10T12:00")))
+                          "target",
+                          "acme/web",
+                          "title",
+                          "Luka w module płatności",
+                          "severity",
+                          "HIGH",
+                          "detectedOn",
+                          YEAR + "-12-10",
+                          "detectedTime",
+                          "12:00")))
               .exchange()
               .getResponse()
               .getRedirectedUrl();
@@ -773,13 +976,22 @@ class PagesIT {
       Map<String, String> form =
           new java.util.HashMap<>(
               Map.of(
-                  "target", "acme/web",
-                  "title", "Incydent do API",
-                  "summary", "Jawnepodsumowanie76",
-                  "description", "Opis76 **ważny**<script>x</script>",
-                  "impact", "Wplyw76",
-                  "severity", "HIGH",
-                  "detectedAt", "2026-12-01T10:00"));
+                  "target",
+                  "acme/web",
+                  "title",
+                  "Incydent do API",
+                  "summary",
+                  "Jawnepodsumowanie76",
+                  "description",
+                  "Opis76 **ważny**<script>x</script>",
+                  "impact",
+                  "Wplyw76",
+                  "severity",
+                  "HIGH",
+                  "detectedOn",
+                  "2026-12-01",
+                  "detectedTime",
+                  "10:00"));
       String location = post("/incidents", self, form).getResponse().getRedirectedUrl();
       String api = "/api/v1" + location;
       String id = location.substring("/incidents/".length());
@@ -790,7 +1002,7 @@ class PagesIT {
       post(
           location + "/timeline",
           self,
-          Map.of("type", "DETECTION", "at", "2026-12-01T10:00", "text", "Wpis76"));
+          Map.of("type", "DETECTION", "on", "2026-12-01", "time", "10:00", "text", "Wpis76"));
       post(
           location + "/vulnerabilities",
           self,
@@ -802,6 +1014,18 @@ class PagesIT {
           // Autorzy wpisów i nieopublikowane CWE nie są częścią API.
           .doesNotContain("<script>", "Anna Analityk", "CWE-79");
       assertThat(mvc.get().uri("/api/v1/incidents?ioc=api76.example")).bodyText().contains(id);
+      // Na stronie autora wpisu widzi zespół, a goście i osoby spoza zespołu nie (R-DIAG-1).
+      String author = "<p class=\"text-xs muted\">Anna Analityk</p>";
+      assertThat(mvc.get().uri(location).with(self)).bodyText().contains("Wpis76", author);
+      assertThat(mvc.get().uri(location).with(anonymous()))
+          .bodyText()
+          .contains("Wpis76")
+          .doesNotContain(author);
+      AppUser outsider = confirmed("obca76@example.test");
+      assertThat(mvc.get().uri(location).with(user(outsider.getEmail())))
+          .bodyText()
+          .contains("Wpis76")
+          .doesNotContain(author);
 
       form.put("hideDetails", "true");
       post(location, self, form);
@@ -1105,10 +1329,10 @@ class PagesIT {
                               "target", "acme/web",
                               "title", "  ",
                               "severity", "HIGH",
-                              "detectedAt", "jutro"))))
+                              "detectedOn", "jutro"))))
           .hasStatusOk()
           .bodyText()
-          .contains("Popraw pola: wykrycie.", "Zgłoś incydent");
+          .contains("Popraw pola: data wykrycia.", "Zgłoś incydent");
 
       assertThat(
               mvc.post()
@@ -1117,10 +1341,16 @@ class PagesIT {
                   .params(
                       form(
                           Map.of(
-                              "target", "acme/old",
-                              "title", "Do archiwum",
-                              "severity", "LOW",
-                              "detectedAt", YEAR + "-01-01T00:00"))))
+                              "target",
+                              "acme/old",
+                              "title",
+                              "Do archiwum",
+                              "severity",
+                              "LOW",
+                              "detectedOn",
+                              YEAR + "-01-01",
+                              "detectedTime",
+                              "00:00"))))
           .hasStatusOk()
           .bodyText()
           .contains("zarchiwizowana");
@@ -1135,10 +1365,16 @@ class PagesIT {
                   "/incidents",
                   self,
                   Map.of(
-                      "target", "acme/web",
-                      "title", "Incydent z diagnozą",
-                      "severity", "HIGH",
-                      "detectedAt", "2026-12-01T10:00"))
+                      "target",
+                      "acme/web",
+                      "title",
+                      "Incydent z diagnozą",
+                      "severity",
+                      "HIGH",
+                      "detectedOn",
+                      "2026-12-01",
+                      "detectedTime",
+                      "10:00"))
               .getMvcResult()
               .getResponse()
               .getRedirectedUrl();
@@ -1152,9 +1388,14 @@ class PagesIT {
                   location + "/timeline",
                   self,
                   Map.of(
-                      "type", "DETECTION",
-                      "at", "2026-12-01T10:05",
-                      "text", "**Alarm** osiczasu77 <script>alert(1)</script>")))
+                      "type",
+                      "DETECTION",
+                      "on",
+                      "2026-12-01",
+                      "time",
+                      "10:05",
+                      "text",
+                      "**Alarm** osiczasu77 <script>alert(1)</script>")))
           .hasRedirectedUrl(location + "#timeline");
       post(location + "/iocs", self, Map.of("type", "URL", "value", "hxxps://ioc77[.]example/A"));
       post(
@@ -1180,13 +1421,44 @@ class PagesIT {
               "timeline-new",
               "Usuń wpis");
 
+      // Godziny są podane pod datą, a wpis bez godziny jest pierwszy w swoim dniu (R-DIAG-1).
+      post(
+          location + "/timeline",
+          self,
+          Map.of("type", "NOTE", "on", "2026-12-01", "time", "", "text", "Bezgodziny77"));
+      assertThat(mvc.get().uri(location).with(visitor))
+          .bodyText()
+          .containsOnlyOnce(">01.12.2026</time>")
+          .contains(">10:05</time>")
+          .doesNotContain(">12:00</time>")
+          .containsSubsequence(">01.12.2026</time>", "Bezgodziny77", "osiczasu77");
+      assertThat(mvc.get().uri(location))
+          .bodyText()
+          .contains("data-dialog-date=\"2026-12-01\"")
+          .containsPattern("id=\"timeline-new-time\"[^>]*value=\"\\d\\d:\\d\\d\"")
+          .containsPattern("name=\"time\"[^>]*value=\"10:05\"");
+      assertThat(
+              post(
+                  location + "/timeline",
+                  self,
+                  Map.of("type", "NOTE", "on", "", "time", "10:00", "text", "x")))
+          .flash()
+          .containsEntry("flashError", "Podaj datę wpisu.");
+
       // Odrzucony formularz wraca z wpisaną treścią i powodem.
       MvcTestResult rejected =
           post(
               location + "/timeline",
               self,
               Map.of(
-                  "type", "NOTE", "at", "2999-01-01T00:00", "text", "Długa treść do zachowania"));
+                  "type",
+                  "NOTE",
+                  "on",
+                  "2999-01-01",
+                  "time",
+                  "00:00",
+                  "text",
+                  "Długa treść do zachowania"));
       assertThat(rejected).flash().containsKeys("flashError", "rejected");
       assertThat(
               mvc.get()
@@ -1223,12 +1495,20 @@ class PagesIT {
       RequestPostProcessor visitor = user("ktos@example.test").roles();
       Map<String, String> form =
           Map.of(
-              "target", "acme/web",
-              "title", "Incydent z historią",
-              "description", "Dawnatresc88",
-              "severity", "HIGH",
-              "detectedAt", "2026-12-01T10:00",
-              "affected", "wsk");
+              "target",
+              "acme/web",
+              "title",
+              "Incydent z historią",
+              "description",
+              "Dawnatresc88",
+              "severity",
+              "HIGH",
+              "detectedOn",
+              "2026-12-01",
+              "detectedTime",
+              "10:00",
+              "affected",
+              "wsk");
       String location =
           post("/incidents", self, form).getMvcResult().getResponse().getRedirectedUrl();
       String id = location.substring("/incidents/".length());
@@ -1334,14 +1614,24 @@ class PagesIT {
               .params(
                   form(
                       Map.of(
-                          "target", "acme/web",
-                          "title", "Wyciek kluczy w repozytorium",
-                          "summary", "Jawne podsumowanie wycieku.",
-                          "description", "Klucz zaszyfrowanyklucz42 trafił do historii.",
-                          "impact", "Dostęp do kopii zapasowych.",
-                          "severity", "HIGH",
-                          "detectedAt", YEAR + "-12-09T09:30",
-                          "hideDetails", "true")))
+                          "target",
+                          "acme/web",
+                          "title",
+                          "Wyciek kluczy w repozytorium",
+                          "summary",
+                          "Jawne podsumowanie wycieku.",
+                          "description",
+                          "Klucz zaszyfrowanyklucz42 trafił do historii.",
+                          "impact",
+                          "Dostęp do kopii zapasowych.",
+                          "severity",
+                          "HIGH",
+                          "detectedOn",
+                          YEAR + "-12-09",
+                          "detectedTime",
+                          "09:30",
+                          "hideDetails",
+                          "true")))
               .exchange();
       String location = created.getResponse().getRedirectedUrl();
       assertThat(location).startsWith("/incidents/INC-ACME-WEB-" + YEAR + "-");
@@ -1386,11 +1676,18 @@ class PagesIT {
                   .params(
                       form(
                           Map.of(
-                              "title", "Wyciek kluczy w repozytorium",
-                              "summary", "Jawne podsumowanie wycieku.",
-                              "description", "Klucz zaszyfrowanyklucz42 trafił do historii.",
-                              "severity", "HIGH",
-                              "detectedAt", YEAR + "-12-09T09:30"))))
+                              "title",
+                              "Wyciek kluczy w repozytorium",
+                              "summary",
+                              "Jawne podsumowanie wycieku.",
+                              "description",
+                              "Klucz zaszyfrowanyklucz42 trafił do historii.",
+                              "severity",
+                              "HIGH",
+                              "detectedOn",
+                              YEAR + "-12-09",
+                              "detectedTime",
+                              "09:30"))))
           .hasRedirectedUrl(location);
       assertThat(mvc.get().uri(location).with(outsider))
           .bodyText()
@@ -1418,10 +1715,16 @@ class PagesIT {
                   .params(
                       form(
                           Map.of(
-                              "target", "or1/ops",
-                              "title", "Obcy incydent",
-                              "severity", "LOW",
-                              "detectedAt", YEAR + "-01-01T00:00"))))
+                              "target",
+                              "or1/ops",
+                              "title",
+                              "Obcy incydent",
+                              "severity",
+                              "LOW",
+                              "detectedOn",
+                              YEAR + "-01-01",
+                              "detectedTime",
+                              "00:00"))))
           .hasStatus(403);
       assertThat(
               mvc.post()
@@ -1450,11 +1753,19 @@ class PagesIT {
           List.of(
               "/admin/reserved-slugs?slug=bank",
               "/admin/reserved-slugs/bank/release",
+              "/admin/categories?slug=nowa&name=Nowa",
+              "/admin/categories/rce?name=Zmiana",
+              "/admin/categories/recon/delete",
               "/admin/users/1/enabled?enabled=false",
               "/orgs/acme/verified?verified=false")) {
         assertThat(mvc.post().uri(url).with(csrf())).hasStatus(403);
       }
       assertThat(mvc.get().uri("/admin")).hasStatus(403);
+      assertThat(mvc.get().uri("/admin/categories")).hasStatus(403);
+      assertThat(mvc.get().uri("/taxonomy"))
+          .bodyText()
+          .contains("Wyciek danych", "Ransomware")
+          .doesNotContain("Edytuj kategorie");
     }
 
     @ParameterizedTest
@@ -1487,10 +1798,16 @@ class PagesIT {
               .params(
                   form(
                       Map.of(
-                          "target", "or1/ops",
-                          "title", "Zgubiony laptop z dostępem do portalu",
-                          "severity", "MEDIUM",
-                          "detectedAt", YEAR + "-12-08T10:00")))
+                          "target",
+                          "or1/ops",
+                          "title",
+                          "Zgubiony laptop z dostępem do portalu",
+                          "severity",
+                          "MEDIUM",
+                          "detectedOn",
+                          YEAR + "-12-08",
+                          "detectedTime",
+                          "10:00")))
               .exchange();
       String location = created.getResponse().getRedirectedUrl();
       assertThat(location).startsWith("/incidents/INC-OR1-OPS-" + YEAR + "-");
@@ -1706,10 +2023,16 @@ class PagesIT {
                 "/incidents",
                 as,
                 Map.of(
-                    "target", "nowa/web",
-                    "title", "Pierwszy incydent",
-                    "severity", "LOW",
-                    "detectedAt", "2026-12-01T10:00"))
+                    "target",
+                    "nowa/web",
+                    "title",
+                    "Pierwszy incydent",
+                    "severity",
+                    "LOW",
+                    "detectedOn",
+                    "2026-12-01",
+                    "detectedTime",
+                    "10:00"))
             .getMvcResult()
             .getResponse()
             .getRedirectedUrl();
@@ -1758,7 +2081,18 @@ class PagesIT {
         new AppUser(
             email, "Konto testowe", pl.koder95.incydentariusz.user.Role.READER, Instant.now());
     account.verifyEmail(Instant.now());
+    account.acceptTerms(LegalProperties.BUILT_IN_TERMS, Instant.now());
     return users.save(account);
+  }
+
+  /** Osoby spoza zespołów; sesja bez istniejącego konta kończy się wylogowaniem (R-LAW-4). */
+  @BeforeEach
+  void outsidersHaveAccounts() {
+    for (String email : List.of("ktos@example.test", "czytelnik@example.test")) {
+      if (users.findByEmail(email).isEmpty()) {
+        confirmed(email);
+      }
+    }
   }
 
   private MvcTestResult post(String url, RequestPostProcessor as, Map<String, String> params) {
@@ -1956,10 +2290,55 @@ class PagesIT {
     assertThat(page("/informants", admin)).contains(code, "GMINA");
     assertThat(page("/orgs/gmina", admin)).contains("prowadzona przez " + code);
     assertThat(page("/orgs/operat", admin)).contains(informant);
-    // Zespół dowiaduje się, że tu nie zgłosi incydentu, ale nie, kto go prowadzi.
+    // Zespół może zgłosić incydent instancji, która go prowadzi, ale nie wie której (R-FED-8).
     assertThat(page("/incidents/new", manager))
-        .contains("nie można ich tu zgłosić: Gmina")
-        .doesNotContain("INC-GMINA-WEB-", code);
+        .contains("prowadzi inna instancja serwisu: Gmina", "(inna instancja)")
+        .doesNotContain(code);
+    String requests = "/incidents/requests";
+    assertThat(page("/incidents", manager)).doesNotContain(requests);
+    Map<String, String> incident =
+        Map.of(
+            "target",
+            "gmina/web",
+            "title",
+            "Zgłoszenie <b>zdalne</b>",
+            "severity",
+            "LOW",
+            "detectedOn",
+            YEAR + "-12-07",
+            "detectedTime",
+            "08:15",
+            "description",
+            "Tajny opis zgłoszenia");
+    assertThat(post("/incidents", manager, incident)).hasRedirectedUrl(requests);
+    assertThat(page("/incidents", manager)).contains(requests);
+    String waiting = page(requests, manager);
+    assertThat(waiting)
+        .contains("Oczekuje", "Zgłoszenie &lt;b&gt;zdalne&lt;/b&gt;", "Wycofaj")
+        .doesNotContain("Zgłoszenie <b>", code);
+    Matcher link = Pattern.compile(requests + "/([0-9a-f-]{36})/remove").matcher(waiting);
+    assertThat(link.find()).isTrue();
+    String request = link.group(1);
+    // Obca osoba nie widzi zgłoszenia ani go nie wycofa, a gość musi się zalogować.
+    RequestPostProcessor alien = user(ANALYST);
+    assertThat(page(requests, alien)).doesNotContain("zdalne");
+    assertThat(post("/incidents", alien, incident)).hasStatus(403);
+    assertThat(post(requests + "/" + request + "/remove", alien, Map.of())).hasStatus(404);
+    assertThat(mvc.get().uri(requests).with(anonymous())).hasStatus3xxRedirection();
+    assertThat(mvc.get().uri("/incidents/new?request=" + request).with(manager)).hasStatus(404);
+    jdbcTemplate.update(
+        "update incident_request set state = 'REFUSED', note = 'Zła <grupa>' where id = ?::uuid",
+        request);
+    assertThat(page(requests, manager)).contains("Odrzucone", "Zła &lt;grupa&gt;", "Popraw");
+    assertThat(mvc.get().uri("/incidents/new?request=" + request).with(alien)).hasStatus(404);
+    assertThat(page("/incidents/new?request=" + request, manager))
+        .contains("Tajny opis zgłoszenia", "name=\"request\" value=\"" + request + "\"");
+    Map<String, String> corrected = new HashMap<>(incident);
+    corrected.put("request", request);
+    corrected.put("title", "Poprawione");
+    assertThat(post("/incidents", alien, corrected)).hasStatus(403);
+    assertThat(post("/incidents", manager, corrected)).hasRedirectedUrl(requests);
+    assertThat(page(requests, manager)).contains("Poprawione").doesNotContain("Zła", request);
     for (RequestPostProcessor as : List.of(manager, anonymous())) {
       for (String url : List.of("/", "/orgs", "/orgs/gmina", "/orgs/operat")) {
         assertThat(page(url, as)).doesNotContain(code, "prowadzona przez", "/informants");
@@ -1986,6 +2365,109 @@ class PagesIT {
     MvcTestResult result = mvc.get().uri(url).with(as).exchange();
     assertThat(result).hasStatusOk();
     return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+  }
+
+  /** Zgłoszenie bez konta, decyzja administracji i blokada niewidoczna z zewnątrz (R-LAW-6, 7). */
+  @Test
+  void reportedIncidentIsBlockedForEveryoneOutsideTheTeam() throws Exception {
+    RequestPostProcessor admin = user(ADMIN).roles("ADMIN");
+    RequestPostProcessor analyst = user(ANALYST).roles("READER");
+    RequestPostProcessor outsider = user("ktos@example.test").roles("READER");
+    IncidentId id =
+        incidentService
+            .create(
+                "acme",
+                "web",
+                new IncidentDetails(
+                    "Zgłoszony-tytuł",
+                    "Podsumowanie",
+                    "Nazwisko-ofiary",
+                    Severity.LOW,
+                    null,
+                    Instant.now(),
+                    null,
+                    Set.of()),
+                users.findByEmail(ANALYST).orElseThrow())
+            .getIncidentId();
+    incidentService.changeStatus(id, IncidentStatus.PUBLISHED, null);
+    String page = "/incidents/" + id.format();
+    assertThat(page(page, anonymous()))
+        .contains("/report?address=" + page)
+        .doesNotContain("Moderacja", "/admin/incidents");
+
+    Map<String, String> form =
+        Map.of(
+            "address",
+            page,
+            "reason",
+            "PERSONAL_DATA",
+            "explanation",
+            "W opisie jest <b>nazwisko</b> ofiary.",
+            "name",
+            "Jan Zgłaszający",
+            "email",
+            "jan@zglaszajacy.test");
+    assertThat(post("/report", anonymous(), form))
+        .hasStatusOk()
+        .bodyText()
+        .contains("Potwierdź, że zgłoszenie jest prawdziwe", "&lt;b&gt;nazwisko");
+    var complete = new java.util.HashMap<>(form);
+    complete.put("goodFaith", "true");
+    assertThat(post("/report", anonymous(), complete))
+        .hasRedirectedUrl("/report")
+        .flash()
+        .containsKey("flash");
+
+    assertThat(mvc.get().uri("/admin/reports").with(analyst)).hasStatus(403);
+    assertThat(page("/admin/reports", admin))
+        .contains("&lt;b&gt;nazwisko", "jan@zglaszajacy.test", "Zablokuj incydent");
+    long number =
+        jdbcTemplate.queryForObject(
+            "select max(id) from content_report where path = ?", Long.class, page);
+    Map<String, String> decision =
+        Map.of("decision", "BLOCKED", "justification", "Dane-osobowe bez podstawy prawnej.");
+    assertThat(post("/admin/reports/" + number, analyst, decision)).hasStatus(403);
+    assertThat(post(page.replace("/inc", "/admin/inc") + "/block", analyst, decision))
+        .hasStatus(403);
+    assertThat(mvc.get().uri(page).with(anonymous())).hasStatusOk();
+    assertThat(post("/admin/reports/" + number, admin, decision))
+        .hasRedirectedUrl("/admin/reports")
+        .flash()
+        .containsKey("flash");
+
+    for (RequestPostProcessor as : List.of(anonymous(), outsider)) {
+      for (String url : List.of(page, page + "/vulnerabilities", page + "/remediation")) {
+        assertThat(mvc.get().uri(url).with(as)).hasStatus(404);
+      }
+      for (String url :
+          List.of("/", "/incidents?org=acme", "/orgs/acme", "/incidents?q=Zgłoszony")) {
+        assertThat(page(url, as)).doesNotContain("Zgłoszony-tytuł", id.format());
+      }
+    }
+    assertThat(mvc.get().uri("/api/v1" + page).with(anonymous())).hasStatus(404);
+    for (String url : List.of("/api/v1/incidents?org=acme", "/feeds/incidents.atom?org=acme")) {
+      assertThat(page(url, anonymous())).doesNotContain(id.format());
+    }
+    assertThat(page(page, analyst))
+        .contains("Incydent zablokowany przez administrację", "Dane-osobowe bez podstawy")
+        .doesNotContain("/admin/incidents", "jan@zglaszajacy.test");
+    assertThat(page("/orgs/acme", analyst))
+        .contains("Zablokowane przez administrację", id.format());
+    assertThat(page("/admin/reports", admin)).contains("Zablokowano incydent", id.format());
+
+    // Usunięcie treści i zdjęcie blokady.
+    String actions = "/admin" + page;
+    Map<String, String> erase =
+        Map.of("fields", "DESCRIPTION", "justification", "Usunięto dane osobowe.");
+    assertThat(post(actions + "/erase", analyst, erase)).hasStatus(403);
+    assertThat(post(actions + "/erase", admin, erase)).hasRedirectedUrl(page);
+    assertThat(page(page, analyst))
+        .contains("Administracja usunęła treść: opis")
+        .doesNotContain("Nazwisko-ofiary");
+    assertThat(post(actions + "/unblock", analyst, decision)).hasStatus(403);
+    assertThat(post(actions + "/unblock", admin, decision)).hasRedirectedUrl(page);
+    assertThat(page(page, anonymous()))
+        .doesNotContain("Nazwisko-ofiary", "Administracja usunęła", "Incydent zablokowany");
   }
 
   /** Konto bez zespołu: czyta, subskrybuje, ale nie zgłasza. */
@@ -2055,6 +2537,65 @@ class PagesIT {
     }
 
     @Test
+    void sparePasskeyIsManagedButLastOneStays() {
+      String page = "/account/security";
+      RequestPostProcessor full = owner(PASSWORD_AUTHORITY, WEBAUTHN_AUTHORITY);
+      jdbcTemplate.update("delete from user_entities where name = ?", OWNER);
+      jdbcTemplate.update(
+          "insert into user_entities (id, name, display_name) values ('b3du', ?, 'x')", OWNER);
+      try {
+        addPasskey("a2V5MQ", "Laptop");
+        assertThat(mvc.get().uri(page).with(full))
+            .bodyText()
+            .contains("Laptop", "Dodaj klucz dostępu", "/js/passkeys.js")
+            .doesNotContain("passkeys/delete", "Weryfikacja kodem");
+        assertThat(delete("a2V5MQ", full)).flash().containsKey("flashError");
+
+        addPasskey("a2V5Mg", "Klucz w sejfie");
+        assertThat(mvc.get().uri(page).with(full))
+            .bodyText()
+            .contains("Klucz w sejfie", "passkeys/delete");
+        // Samo hasło, inne konto i wbudowany adres Spring Security nie usuwają kluczy.
+        assertThat(delete("a2V5MQ", owner(PASSWORD_AUTHORITY))).hasStatus3xxRedirection();
+        delete("a2V5MQ", user(ADMIN).roles("ADMIN"));
+        assertThat(mvc.delete().uri("/webauthn/register/a2V5MQ").with(full).with(csrf()))
+            .hasStatus(403);
+        assertThat(passkeys()).isEqualTo(2);
+
+        assertThat(delete("a2V5MQ", full)).hasRedirectedUrl(page).flash().containsKey("flash");
+        assertThat(delete("a2V5Mg", full)).flash().containsKey("flashError");
+        assertThat(passkeys()).isEqualTo(1);
+      } finally {
+        jdbcTemplate.update("delete from user_entities where id = 'b3du'");
+      }
+    }
+
+    private void addPasskey(String id, String label) {
+      jdbcTemplate.update(
+          """
+          insert into user_credentials (credential_id, user_entity_user_id, public_key,
+            signature_count, uv_initialized, backup_eligible, authenticator_transports,
+            public_key_credential_type, backup_state, created, last_used, label)
+          values (?, 'b3du', '\\x01', 0, true, false, '', 'public-key', false, now(), now(), ?)
+          """,
+          id,
+          label);
+    }
+
+    private MvcTestResult delete(String id, RequestPostProcessor who) {
+      return mvc.post()
+          .uri("/account/security/passkeys/delete")
+          .with(who)
+          .with(csrf())
+          .param("id", id)
+          .exchange();
+    }
+
+    private int passkeys() {
+      return jdbcTemplate.queryForObject("select count(*) from user_credentials", Integer.class);
+    }
+
+    @Test
     void otherAdministratorsNeedOnlyPassword() {
       assertThat(
               mvc.get()
@@ -2068,9 +2609,361 @@ class PagesIT {
     }
   }
 
+  /** Odzyskiwanie hasła i weryfikacja kodem (R-AUTH-11, R-AUTH-12). */
+  @Nested
+  class AccountSecurity {
+
+    static final String PASSWORD = "haslo-osoby-testowej";
+    static final String SECURITY = "/account/security";
+
+    @Test
+    void forgottenPasswordIsReplacedByMailedLink() {
+      AppUser user = account("reset");
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      assertThat(mvc.get().uri(SECURITY).session(session)).hasStatusOk();
+      assertThat(mvc.get().uri("/login")).bodyText().contains("href=\"/password/forgot\"");
+
+      // Odpowiedź dla nieznanego adresu jest taka sama.
+      for (String email : List.of("nikt@example.test", user.getEmail())) {
+        assertThat(post("/password/forgot", null, "email", email))
+            .hasRedirectedUrl("/password/forgot?sent=1");
+      }
+      assertThat(mvc.get().uri("/password/forgot?sent=1")).bodyText().contains("Jeśli podany");
+      String link = mailedLink(user);
+      String token = link.substring(link.indexOf("token=") + 6);
+      assertThat(mvc.get().uri("/password/reset?token=" + token))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Ustaw nowe hasło");
+      assertThat(post("/password/reset", null, "token", token, "password", "krotkie"))
+          .hasStatusOk()
+          .bodyText()
+          .contains("co najmniej 12 znaków", token);
+      assertThat(post("/password/reset", null, "token", token, "password", "nowe-haslo-osoby"))
+          .hasRedirectedUrl("/login");
+
+      // Trwająca sesja przestaje działać, a link nie działa drugi raz.
+      assertThat(mvc.get().uri(SECURITY).session(session))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .contains("/login");
+      assertThat(mvc.get().uri("/password/reset?token=" + token))
+          .hasRedirectedUrl("/password/forgot");
+      assertThat(login(user.getEmail(), PASSWORD)).hasRedirectedUrl("/login?error");
+      assertThat(mvc.get().uri(SECURITY).session(signIn(user, "nowe-haslo-osoby", "/")))
+          .hasStatusOk();
+    }
+
+    @Test
+    void passwordRequestsAreLimitedPerAddress() {
+      for (int i = 0; i < 5; i++) {
+        assertThat(forgotFrom("203.0.113.7")).hasRedirectedUrl("/password/forgot?sent=1");
+      }
+      assertThat(forgotFrom("203.0.113.7"))
+          .hasRedirectedUrl("/password/forgot")
+          .flash()
+          .containsKey("flashError");
+      assertThat(forgotFrom("203.0.113.8")).hasRedirectedUrl("/password/forgot?sent=1");
+    }
+
+    private MvcTestResult forgotFrom(String address) {
+      return mvc.post()
+          .uri("/password/forgot")
+          .with(csrf())
+          .with(request -> {
+            request.setRemoteAddr(address);
+            return request;
+          })
+          .param("email", "nikt@example.test")
+          .exchange();
+    }
+
+    @Test
+    void codeIsRequiredAfterPassword() {
+      AppUser user = account("kod");
+      user.makeAdministrator();
+      users.save(user);
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      assertThat(post(SECURITY + "/codes", session, "password", "zle-haslo-osoby"))
+          .hasRedirectedUrl(SECURITY);
+      assertThat(mvc.get().uri(SECURITY).session(session))
+          .bodyText()
+          .contains("Nieprawidłowe hasło", "Wyłączona");
+      assertThat(mvc.get().uri(SECURITY + "/codes").session(session)).hasRedirectedUrl(SECURITY);
+      String secret = startCodes(session);
+      assertThat(post(SECURITY + "/codes/confirm", session, "code", "abc"))
+          .hasRedirectedUrl(SECURITY + "/codes");
+      MvcTestResult enabled =
+          post(SECURITY + "/codes/confirm", session, "code", TestTotp.code(secret));
+      assertThat(enabled).hasRedirectedUrl(SECURITY);
+      @SuppressWarnings("unchecked")
+      List<String> recovery =
+          (List<String>) enabled.getMvcResult().getFlashMap().get("recoveryCodes");
+      assertThat(mvc.get().uri(SECURITY).session(session))
+          .bodyText()
+          .contains(recovery.get(0), "Pokazujemy je tylko raz", "Włączona");
+      assertThat(mvc.get().uri(SECURITY).session(session))
+          .bodyText()
+          .doesNotContain(recovery.get(0), secret);
+
+      // Samo hasło nie daje żadnych uprawnień.
+      MockHttpSession halfway = signIn(user, PASSWORD, "/login/code");
+      assertThat(mvc.get().uri("/login/code").session(halfway))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Podaj kod", user.getEmail())
+          .doesNotContain("Zalogowano jako");
+      assertThat(mvc.get().uri("/login").session(halfway)).hasRedirectedUrl("/login/code");
+      assertThat(mvc.get().uri("/incidents/" + DRAFT).session(halfway)).hasStatus(404);
+      assertThat(mvc.get().uri("/orgs/acme/members").session(halfway)).hasStatus(403);
+      for (String page : List.of(SECURITY, "/admin", "/incidents/new", "/orgs/acme/tasks")) {
+        assertThat(mvc.get().uri(page).session(halfway))
+            .hasStatus3xxRedirection()
+            .redirectedUrl()
+            .contains("/login/code");
+      }
+      for (String action :
+          List.of(SECURITY + "/codes/disable", "/webauthn/register", "/account/preferences")) {
+        MvcTestResult refused = post(action, halfway, "code", recovery.get(9));
+        assertThat(refused.getResponse().getStatus()).as(action).isIn(302, 403);
+        assertThat(String.valueOf(refused.getResponse().getRedirectedUrl()))
+            .as(action)
+            .doesNotEndWith(SECURITY);
+      }
+
+      assertThat(post("/login/code", halfway, "code", "zly-kod"))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Kod nie pasuje");
+      assertThat(mvc.get().uri("/admin/sync").session(halfway)).hasStatus3xxRedirection();
+      // Po kodzie wraca na stronę, od której zaczęło się logowanie.
+      assertThat(post("/login/code", halfway, "code", recovery.get(0)))
+          .hasStatus3xxRedirection()
+          .redirectedUrl()
+          .contains("/admin/sync");
+      assertThat(mvc.get().uri("/admin").session(halfway)).hasStatusOk();
+      assertThat(mvc.get().uri("/login/code").session(halfway)).hasRedirectedUrl("/");
+
+      // Nowe hasło nie omija kodu.
+      assertThat(post(SECURITY + "/password", halfway)).hasRedirectedUrl(SECURITY);
+      String link = mailedLink(user);
+      assertThat(
+              post(
+                  "/password/reset",
+                  null,
+                  "token",
+                  link.substring(link.indexOf("token=") + 6),
+                  "password",
+                  "nowe-haslo-osoby"))
+          .hasRedirectedUrl("/login");
+      MockHttpSession again = signIn(user, "nowe-haslo-osoby", "/login/code");
+      assertThat(post("/login/code", again, "code", recovery.get(0)))
+          .bodyText()
+          .contains("Kod nie pasuje");
+      assertThat(post("/login/code", again, "code", recovery.get(1))).hasRedirectedUrl("/");
+      assertThat(post(SECURITY + "/codes/disable", again, "code", recovery.get(2)))
+          .hasRedirectedUrl(SECURITY);
+      signIn(user, "nowe-haslo-osoby", "/");
+    }
+
+    @Test
+    void codeAttemptsAreLimitedEvenAfterNewLogin() {
+      AppUser user = account("limit");
+      List<String> recovery = enableCodes(user);
+      for (int i = 0; i < 5; i++) {
+        // Ponowne zalogowanie hasłem nie zeruje licznika kodów.
+        assertThat(post("/login/code", signIn(user, PASSWORD, "/login/code"), "code", "zly" + i))
+            .bodyText()
+            .contains("Kod nie pasuje");
+      }
+      assertThat(
+              post("/login/code", signIn(user, PASSWORD, "/login/code"), "code", recovery.get(0)))
+          .hasStatusOk()
+          .bodyText()
+          .contains("Za dużo prób");
+    }
+
+    @Test
+    void administratorHelpsAfterLostPhone() {
+      AppUser user = account("telefon");
+      enableCodes(user);
+      String action = "/admin/users/" + user.getId() + "/codes/disable";
+      assertThat(mvc.post().uri(action).with(csrf()).with(user(ANALYST).roles("READER")))
+          .hasStatus(403);
+      signIn(user, PASSWORD, "/login/code");
+      assertThat(mvc.get().uri("/admin").with(user(ADMIN).roles("ADMIN")))
+          .bodyText()
+          .contains(action);
+      MockHttpSession halfway = signIn(user, PASSWORD, "/login/code");
+      assertThat(mvc.post().uri(action).with(csrf()).with(user(ADMIN).roles("ADMIN")))
+          .hasRedirectedUrl("/admin");
+      assertThat(post("/login/code", halfway, "code", "123456")).hasRedirectedUrl("/login");
+      signIn(user, PASSWORD, "/");
+    }
+
+    @Test
+    void newTermsNeedAcceptanceBeforeAnythingElse() {
+      AppUser user = account("regulamin");
+      user.acceptTerms("dawna", Instant.now());
+      users.save(user);
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      assertThat(mvc.get().uri("/").session(session)).hasRedirectedUrl("/account/terms");
+      assertThat(mvc.get().uri("/account/terms").session(session))
+          .bodyText()
+          .contains("Zmieniliśmy regulamin", "akceptuję regulamin");
+      for (String open : List.of("/privacy", "/account/data", "/account/data/export")) {
+        assertThat(mvc.get().uri(open).session(session)).hasStatusOk();
+      }
+      assertThat(post("/account/terms", session)).hasRedirectedUrl("/");
+      assertThat(mvc.get().uri("/").session(session)).hasStatusOk();
+      assertThat(mvc.get().uri("/account/terms").session(session)).hasRedirectedUrl("/");
+    }
+
+    @Test
+    void ownDataCanBeDownloadedCorrectedAndDeleted() {
+      AppUser user = account("dane");
+      String data = "/account/data";
+      assertThat(mvc.get().uri(data)).hasStatus3xxRedirection();
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      assertThat(mvc.get().uri(data).session(session)).hasStatusOk();
+      MvcTestResult export = mvc.get().uri(data + "/export").session(session).exchange();
+      assertThat(export)
+          .hasStatusOk()
+          .bodyText()
+          .contains(user.getEmail())
+          .doesNotContain("bcrypt");
+      assertThat(export.getResponse().getHeader("Content-Disposition")).contains("attachment");
+
+      post(data + "/name", session, "displayName", "Inna <nazwa>");
+      assertThat(mvc.get().uri(data).session(session)).bodyText().contains("Inna &lt;nazwa&gt;");
+
+      assertThat(post(data + "/delete", session, "password", "zle-haslo-osoby"))
+          .hasRedirectedUrl(data)
+          .flash()
+          .containsKey("flashError");
+      MockHttpSession other = signIn(user, PASSWORD, "/");
+      assertThat(post(data + "/delete", session, "password", PASSWORD))
+          .hasRedirectedUrl("/account-deleted");
+      assertThat(mvc.get().uri(data).session(other)).hasStatus3xxRedirection();
+      assertThat(login(user.getEmail(), PASSWORD)).hasRedirectedUrl("/login?error");
+      assertThat(mvc.get().uri("/admin").with(user(ADMIN).roles("ADMIN")))
+          .bodyText()
+          .doesNotContain(user.getEmail(), "Konto usunięte");
+
+      // Dawna sesja nie działa także wtedy, gdy ktoś założy nowe konto z tym adresem.
+      account("dane");
+      assertThat(mvc.get().uri(data).session(other)).hasStatus3xxRedirection();
+    }
+
+    @Test
+    void deletingAccountNeedsCodeWhenEnabled() {
+      AppUser user = account("dane-kod");
+      List<String> recovery = enableCodes(user);
+      MockHttpSession session = signIn(user, PASSWORD, "/login/code");
+      post("/login/code", session, "code", recovery.get(0));
+      assertThat(post("/account/data/delete", session, "password", PASSWORD))
+          .hasRedirectedUrl("/account/data");
+      assertThat(
+              post("/account/data/delete", session, "password", PASSWORD, "code", recovery.get(1)))
+          .hasRedirectedUrl("/account-deleted");
+    }
+
+    @Test
+    void administratorDeletesAccountOnRequestButOthersCannot() {
+      AppUser user = account("wniosek");
+      String action = "/admin/users/" + user.getId() + "/delete";
+      assertThat(mvc.post().uri(action).with(csrf()).with(user(ANALYST).roles("READER")))
+          .hasStatus(403);
+      assertThat(users.findByEmail(user.getEmail())).isPresent();
+      assertThat(mvc.post().uri(action).with(csrf()).with(user(ADMIN).roles("ADMIN")))
+          .flash()
+          .containsKey("flash");
+      assertThat(users.findByEmail(user.getEmail())).isEmpty();
+    }
+
+    private AppUser account(String name) {
+      AppUser user =
+          new AppUser(name + "@bezpieczenstwo.test", "Osoba " + name, Role.READER, Instant.now());
+      user.changePasswordHash(encoder.encode(PASSWORD));
+      user.verifyEmail(Instant.now());
+      user.acceptTerms(LegalProperties.BUILT_IN_TERMS, Instant.now());
+      return users.save(user);
+    }
+
+    private MockHttpSession signIn(AppUser user, String password, String next) {
+      MvcTestResult result = login(user.getEmail(), password);
+      assertThat(result).hasRedirectedUrl(next);
+      return (MockHttpSession) result.getRequest().getSession(false);
+    }
+
+    private String startCodes(MockHttpSession session) {
+      assertThat(post(SECURITY + "/codes", session, "password", PASSWORD))
+          .hasRedirectedUrl(SECURITY + "/codes");
+      MvcTestResult page = mvc.get().uri(SECURITY + "/codes").session(session).exchange();
+      assertThat(page).hasStatusOk().bodyText().contains("src=\"data:image/svg+xml;base64,");
+      assertThat(page.getResponse().getHeader("Cache-Control")).contains("no-store");
+      return page.getMvcResult().getModelAndView().getModel().get("secret").toString();
+    }
+
+    private List<String> enableCodes(AppUser user) {
+      MockHttpSession session = signIn(user, PASSWORD, "/");
+      String secret = startCodes(session);
+      @SuppressWarnings("unchecked")
+      List<String> codes =
+          (List<String>)
+              post(SECURITY + "/codes/confirm", session, "code", TestTotp.code(secret))
+                  .getMvcResult()
+                  .getFlashMap()
+                  .get("recoveryCodes");
+      return codes;
+    }
+
+    private MvcTestResult post(String uri, MockHttpSession session, String... params) {
+      var request = mvc.post().uri(uri).with(csrf());
+      if (session != null) {
+        request = request.session(session);
+      }
+      for (int i = 0; i < params.length; i += 2) {
+        request = request.param(params[i], params[i + 1]);
+      }
+      return request.exchange();
+    }
+
+    private String mailedLink(AppUser user) {
+      ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
+      verify(mailSender, timeout(5000).atLeastOnce())
+          .send(
+              argThat((SimpleMailMessage m) ->
+                  m != null
+                      && m.getTo()[0].equals(user.getEmail())
+                      && m.getText().contains("/password/reset?token=")));
+      verify(mailSender, atLeastOnce()).send(mail.capture());
+      return mail.getAllValues().stream()
+          .filter(m -> m.getTo()[0].equals(user.getEmail()))
+          .flatMap(m -> m.getText().lines())
+          .filter(l -> l.contains("/password/reset?token="))
+          .reduce((a, b) -> b)
+          .orElseThrow()
+          .strip();
+    }
+  }
+
   @Nested
   @WithMockUser(username = ADMIN, roles = "ADMIN")
   class Admin {
+
+    @Test
+    void foreignIncidentsNeedConnection() {
+      assertThat(mvc.get().uri("/incidents/central")).hasStatus(404);
+      assertThat(mvc.get().uri("/incidents")).bodyText().doesNotContain("Inne instancje");
+    }
+
+    @Test
+    void onlyAdministratorStartsSync() {
+      assertThat(mvc.post().uri("/admin/sync/run").with(csrf()).with(user(ANALYST).roles()))
+          .hasStatus(403);
+      assertThat(mvc.post().uri("/admin/sync/run").with(csrf())).hasRedirectedUrl("/admin/sync");
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"/admin", "/admin/sync", "/admin/reserved-slugs"})
@@ -2106,6 +2999,34 @@ class PagesIT {
     }
 
     @Test
+    void editsCategories() {
+      RequestPostProcessor self = user(ADMIN).roles("ADMIN");
+      Map<String, String> fields =
+          Map.of("slug", "drony", "name", "Drony <b>", "parent", "physical", "dataLeak", "true");
+      assertThat(post("/admin/categories", self, fields)).flash().containsKey("flash");
+      assertThat(post("/admin/categories", self, fields)).flash().containsKey("flashError");
+      assertThat(mvc.get().uri("/admin/categories"))
+          .bodyText()
+          .contains(
+              "Drony &lt;b&gt;",
+              "/admin/categories/drony/delete",
+              "<option value=\"physical\" selected>")
+          .doesNotContain("Drony <b>", "/admin/categories/access/delete");
+      post("/admin/categories/drony", self, Map.of("name", "Bezzałogowce"));
+      assertThat(mvc.get().uri("/taxonomy"))
+          .bodyText()
+          .contains("Bezzałogowce", "Edytuj kategorie")
+          .doesNotContain("Drony");
+      assertThat(post("/admin/categories/access/delete", self, Map.of()))
+          .flash()
+          .containsKey("flashError");
+      assertThat(post("/admin/categories/drony/delete", self, Map.of()))
+          .flash()
+          .containsKey("flash");
+      assertThat(mvc.get().uri("/taxonomy")).bodyText().doesNotContain("Bezzałogowce");
+    }
+
+    @Test
     void reservesAndReleasesSlugs() {
       RequestPostProcessor self = user(ADMIN).roles("ADMIN");
       assertThat(post("/admin/reserved-slugs", self, Map.of("slug", "BANK", "reason", "Znak")))
@@ -2113,7 +3034,7 @@ class PagesIT {
       assertThat(mvc.get().uri("/admin/reserved-slugs"))
           .bodyText()
           .contains("/admin/reserved-slugs/BANK/release", "Znak")
-          .doesNotContain("/admin/reserved-slugs/ACME/release", "data-mock");
+          .doesNotContain("/admin/reserved-slugs/ACME/release");
       assertThat(post("/admin/reserved-slugs/BANK/release", self, Map.of()))
           .flash()
           .containsKey("flash");

@@ -1,0 +1,65 @@
+# Zgłoszenia treści i blokada incydentu (R-LAW-6, R-LAW-7).
+databaseChangeLog:
+  - changeSet:
+      id: 028-incident-block
+      author: incydentariusz
+      changes:
+        - addColumn:
+            tableName: incident
+            columns:
+              - column:
+                  name: blocked_at
+                  type: timestamp with time zone
+                  remarks: Zablokowany przez administrację; widzi go tylko zespół organizacji.
+              - column: { name: block_reason, type: varchar(2000) }
+        - sql:
+            sql: >-
+              alter table incident add constraint ck_incident_block
+              check ((blocked_at is null) = (block_reason is null))
+        - sql:
+            sql: alter table incident_revision drop constraint ck_incident_revision_kind
+        - sql:
+            sql: >-
+              alter table incident_revision add constraint ck_incident_revision_kind
+              check (kind in ('CREATED', 'BASELINE', 'CHANGED', 'ERASED'))
+
+  - changeSet:
+      id: 028-content-report
+      author: incydentariusz
+      changes:
+        - createTable:
+            tableName: content_report
+            remarks: Zgłoszenia treści bezprawnych albo sprzecznych z regulaminem.
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_content_report } }
+              - column: { name: path, type: varchar(500), remarks: Adres zgłoszonej strony w tym serwisie., constraints: { nullable: false } }
+              - column:
+                  name: incident_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_content_report_incident, references: incident(id), deleteSetNull: true }
+              - column:
+                  name: organization_id
+                  type: bigint
+                  constraints: { foreignKeyName: fk_content_report_organization, references: organization(id), deleteSetNull: true }
+              - column: { name: reason, type: varchar(32), constraints: { nullable: false } }
+              - column: { name: explanation, type: varchar(4000), constraints: { nullable: false } }
+              - column: { name: reporter_name, type: varchar(200) }
+              - column: { name: reporter_email, type: varchar(254) }
+              - column:
+                  name: reporter_id
+                  type: bigint
+                  remarks: Konto osoby zgłaszającej, jeśli była zalogowana.
+                  constraints: { foreignKeyName: fk_content_report_reporter, references: app_user(id), deleteSetNull: true }
+              - column: { name: decision, type: varchar(16), remarks: Puste dla zgłoszeń czekających na decyzję. }
+              - column: { name: justification, type: varchar(2000) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+              - column: { name: decided_at, type: timestamp with time zone }
+        - sql:
+            sql: >-
+              alter table content_report add constraint ck_content_report_decision
+              check ((decision is null) = (decided_at is null) and (decision is null) = (justification is null))
+        - createIndex:
+            tableName: content_report
+            indexName: ix_content_report_decided
+            columns:
+              - column: { name: decided_at }

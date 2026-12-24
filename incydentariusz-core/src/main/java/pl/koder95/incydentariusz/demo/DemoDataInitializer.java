@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.common.LegalProperties;
 import pl.koder95.incydentariusz.dependency.DependencyDetails;
 import pl.koder95.incydentariusz.dependency.DependencyEcosystem;
 import pl.koder95.incydentariusz.dependency.DependencyService;
@@ -28,6 +29,7 @@ import pl.koder95.incydentariusz.incident.IncidentRepository;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
 import pl.koder95.incydentariusz.incident.IocType;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Severity;
 import pl.koder95.incydentariusz.incident.TimelineEntryType;
 import pl.koder95.incydentariusz.organization.IncidentGroup;
@@ -49,9 +51,7 @@ import pl.koder95.incydentariusz.vulnerability.RemediationStatus;
 
 /**
  * Zakłada fikcyjne dane demonstracyjne przy pustej bazie, gdy {@code incydentariusz.demo-data} jest
- * włączone (profil {@code dev}). Identyfikatory incydentów są takie jak w makietach z Etapu 2, więc
- * odnośniki z niepodłączonych jeszcze widoków (CVE/CWE, powiadomienia) prowadzą do istniejących
- * incydentów.
+ * włączone (profil {@code dev}). Identyfikatory incydentów są stałe, bo odwołują się do nich testy.
  */
 @Component
 @Order(10)
@@ -71,6 +71,7 @@ class DemoDataInitializer implements ApplicationRunner {
   private final MembershipService memberships;
   private final PasswordEncoder passwordEncoder;
   private final IncydentariuszProperties properties;
+  private final LegalProperties legal;
   private final Clock clock;
   private final RemediationService remediation;
   private final DiagnosisService diagnosis;
@@ -87,6 +88,7 @@ class DemoDataInitializer implements ApplicationRunner {
       MembershipService memberships,
       PasswordEncoder passwordEncoder,
       IncydentariuszProperties properties,
+      LegalProperties legal,
       Clock clock,
       RemediationService remediation,
       IncidentVulnerabilityRepository vulnerabilityLinks,
@@ -106,6 +108,7 @@ class DemoDataInitializer implements ApplicationRunner {
     this.memberships = memberships;
     this.passwordEncoder = passwordEncoder;
     this.properties = properties;
+    this.legal = legal;
     this.clock = clock;
   }
 
@@ -243,6 +246,7 @@ class DemoDataInitializer implements ApplicationRunner {
     AppUser user = new AppUser(email, name, Role.READER, clock.instant());
     user.changePasswordHash(passwordEncoder.encode(DEMO_PASSWORD));
     user.verifyEmail(clock.instant());
+    user.acceptTerms(legal.termsVersion(), clock.instant());
     users.save(user);
     memberships.add(org, email, role);
   }
@@ -412,7 +416,9 @@ class DemoDataInitializer implements ApplicationRunner {
             Severity.MEDIUM,
             null,
             at(2026, 10, 22, 13, 47),
-            Set.of("cred-leak")),
+            Set.of("cred-leak"),
+            Set.of(LeakedData.KEYS),
+            null),
         IncidentStatus.RESOLVED,
         "CWE-532",
         owner);
@@ -426,7 +432,9 @@ class DemoDataInitializer implements ApplicationRunner {
             Severity.MEDIUM,
             "portal",
             at(2026, 12, 3, 10, 21),
-            Set.of("phishing", "cred-leak")),
+            Set.of("phishing", "cred-leak"),
+            Set.of(LeakedData.CREDENTIALS, LeakedData.CONTACT),
+            "2 konta członkowskie"),
         IncidentStatus.PUBLISHED,
         null,
         owner);
@@ -703,6 +711,32 @@ class DemoDataInitializer implements ApplicationRunner {
       Set<String> categories) {
     return new IncidentDetails(
         title, summary, summary, severity, project, detectedAt, null, categories);
+  }
+
+  private static IncidentDetails details(
+      String title,
+      String summary,
+      Severity severity,
+      String project,
+      Instant detectedAt,
+      Set<String> categories,
+      Set<LeakedData> leakedData,
+      String leakedDataNote) {
+    return new IncidentDetails(
+        title,
+        summary,
+        summary,
+        null,
+        null,
+        null,
+        severity,
+        project,
+        detectedAt,
+        null,
+        categories,
+        Set.of(),
+        leakedData,
+        leakedDataNote);
   }
 
   private Instant at(int year, int month, int day, int hour, int minute) {

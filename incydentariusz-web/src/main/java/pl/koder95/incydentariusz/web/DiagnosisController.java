@@ -1,7 +1,8 @@
 package pl.koder95.incydentariusz.web;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Map;
@@ -53,7 +54,8 @@ class DiagnosisController {
       @PathVariable String publicId,
       @PathVariable(required = false) Long item,
       @RequestParam(defaultValue = "") String type,
-      @RequestParam(defaultValue = "") String at,
+      @RequestParam(defaultValue = "") String on,
+      @RequestParam(defaultValue = "") String time,
       @RequestParam(defaultValue = "") String text,
       RedirectAttributes redirect) {
     IncidentId id = editable(publicId);
@@ -61,15 +63,15 @@ class DiagnosisController {
         id,
         DiagnosisForms.TIMELINE,
         item,
-        Map.of("type", type, "at", at, "text", text),
+        Map.of("type", type, "on", on, "time", time, "text", text),
         redirect,
         () -> {
           TimelineEntryType phase = parse(TimelineEntryType.class, type);
-          Instant occurredAt = moment(at);
+          Instant occurredAt = moment(on, time);
           if (item == null) {
-            diagnosis.addEntry(id, phase, occurredAt, text, account.get());
+            diagnosis.addEntry(id, phase, occurredAt, time.isBlank(), text, account.get());
           } else {
-            diagnosis.changeEntry(id, item, phase, occurredAt, text);
+            diagnosis.changeEntry(id, item, phase, occurredAt, time.isBlank(), text);
           }
         });
   }
@@ -186,11 +188,14 @@ class DiagnosisController {
     return id;
   }
 
-  private Instant moment(String local) {
+  private Instant moment(String on, String time) {
     try {
-      return local.isBlank() ? null : views.instant(LocalDateTime.parse(local.strip()));
+      return on.isBlank()
+          ? null
+          : views.instant(
+              LocalDate.parse(on.strip()), time.isBlank() ? null : LocalTime.parse(time.strip()));
     } catch (DateTimeParseException e) {
-      throw new RuleViolationException("Podaj poprawną datę i godzinę wpisu.");
+      throw new RuleViolationException("Podaj poprawną datę wpisu, a godzinę popraw albo pomiń.");
     }
   }
 

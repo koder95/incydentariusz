@@ -9,6 +9,7 @@ public enum RevisionField {
   PROJECT,
   AFFECTED,
   CATEGORIES,
+  LEAKED_DATA,
   DETECTED_AT,
   OCCURRED_AT,
   DESCRIPTION,

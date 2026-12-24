@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
 import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.common.Slugs;
@@ -42,8 +44,7 @@ import pl.koder95.incydentariusz.user.AppUser;
 /**
  * Tworzenie, edycja, zmiana statusu i wyszukiwanie incydentów.
  *
- * <p>Uprawnienia (kto może tworzyć i publikować) sprawdzi warstwa bezpieczeństwa w kamieniu milowym
- * 4; serwis pilnuje reguł domeny.
+ * <p>Uprawnienia sprawdza wcześniej {@code AccessPolicy}; serwis pilnuje reguł domeny.
  */
 @Service
 @Validated
@@ -63,6 +64,7 @@ public class IncidentService {
   private final EntityManager entityManager;
   private final RevisionService revisions;
   private final AssignedOrganizations assigned;
+  private final IncydentariuszProperties properties;
 
   IncidentService(
       IncidentRepository incidents,
@@ -74,7 +76,9 @@ public class IncidentService {
       ApplicationEventPublisher events,
       EntityManager entityManager,
       RevisionService revisions,
-      AssignedOrganizations assigned) {
+      AssignedOrganizations assigned,
+      IncydentariuszProperties properties) {
+    this.properties = properties;
     this.assigned = assigned;
     this.revisions = revisions;
     this.entityManager = entityManager;
@@ -122,14 +126,40 @@ public class IncidentService {
               .formatted(group.getCode()));
     }
     assigned.requireLocal(group.getOrganization());
+    Incident.checkDates(details, properties.timeZone());
     Instant now = clock.instant();
     IncidentId id = idGenerator.next(group, Year.now(clock).getValue());
     Incident incident = new Incident(id, group, author, now);
     apply(incident, details);
+    checkLeakedData(details, incident.getCategories());
     incident.hideDetails(detailsHidden);
     incidents.save(incident);
     revisions.created(incident, author);
     return incident;
+  }
+
+  /**
+   * Sprawdza treść tak jak {@link #create}, ale nic nie zapisuje.
+   *
+   * @throws RuleViolationException gdy dane są sprzeczne
+   * @throws ResourceNotFoundException gdy projekt, kategoria lub podmiot nie istnieje
+   */
+  @Transactional(readOnly = true)
+  public void check(String organizationSlug, @Valid IncidentDetails details) {
+    Incident.checkDates(details, properties.timeZone());
+    String project = Slugs.normalize(details.projectSlug());
+    if (project != null) {
+      organizations.getProject(organizationSlug, project);
+    }
+    checkLeakedData(details, categories(details));
+    for (String reference : details.affected()) {
+      String[] slugs = reference.split("/", 2);
+      if (slugs.length < 2) {
+        organizations.get(slugs[0]);
+      } else {
+        organizations.getProject(slugs[0], slugs[1]);
+      }
+    }
   }
 
   /**
@@ -146,7 +176,9 @@ public class IncidentService {
   public Incident update(
       IncidentId id, @Valid IncidentDetails details, boolean detailsHidden, AppUser actor) {
     Incident incident = lock(id);
+    Incident.checkDates(details, properties.timeZone());
     apply(incident, details);
+    checkLeakedData(details, incident.getCategories());
     incident.hideDetails(detailsHidden);
     recordChange(incident, actor);
     return incident;
@@ -202,6 +234,49 @@ public class IncidentService {
     Incident incident = lock(id);
     incident.hideDetails(hidden);
     recordChange(incident, null);
+    return incident;
+  }
+
+  /**
+   * Blokuje opublikowany incydent: od tej chwili widzi go tylko zespół organizacji (R-LAW-7).
+   *
+   * @param reason uzasadnienie dla zespołu
+   * @throws RuleViolationException gdy incydent jest szkicem albo jest już zablokowany
+   */
+  public Incident block(IncidentId id, String reason) {
+    Incident incident = lock(id);
+    if (!incident.getStatus().isPublic()) {
+      throw new RuleViolationException("Szkicu nie trzeba blokować: widzi go tylko zespół.");
+    }
+    if (incident.isBlocked()) {
+      throw new RuleViolationException("Ten incydent jest już zablokowany.");
+    }
+    incident.block(reason, clock.instant());
+    return incident;
+  }
+
+  /** Zdejmuje blokadę. */
+  public Incident unblock(IncidentId id) {
+    Incident incident = lock(id);
+    if (!incident.isBlocked()) {
+      throw new RuleViolationException("Ten incydent nie jest zablokowany.");
+    }
+    incident.unblock();
+    return incident;
+  }
+
+  /**
+   * Usuwa treść pól z incydentu i całej jego historii (R-LAW-7). Historia zapisuje, które pola
+   * wyczyszczono, ale nie ich treść.
+   */
+  public Incident erase(IncidentId id, Set<ErasableField> fields, AppUser actor) {
+    if (fields.isEmpty()) {
+      throw new RuleViolationException("Wskaż co najmniej jedno pole.");
+    }
+    Incident incident = lock(id);
+    incident.erase(fields);
+    revisions.erased(incident, fields, actor);
+    incident.touch(clock.instant());
     return incident;
   }
 
@@ -341,6 +416,17 @@ public class IncidentService {
       if (!q.includeDrafts()) {
         where.add(cb.notEqual(root.get("status"), IncidentStatus.DRAFT));
       }
+      if (q.onlyBlocked()) {
+        where.add(cb.isNotNull(root.get("blockedAt")));
+      } else if (!q.includeDrafts()) {
+        where.add(cb.isNull(root.get("blockedAt")));
+      }
+      if (!q.excludedOrganizations().isEmpty()) {
+        where.add(cb.not(root.get("ownerOrganization").get("id").in(q.excludedOrganizations())));
+      }
+      if (!q.excludedIncidents().isEmpty()) {
+        where.add(cb.not(root.get("id").in(q.excludedIncidents())));
+      }
       if (q.severity() != null) {
         where.add(cb.equal(root.get("severity"), q.severity()));
       }
@@ -374,7 +460,25 @@ public class IncidentService {
     };
   }
 
-  private void apply(Incident incident, IncidentDetails details) {
+  /** Nie dotyczy incydentów odebranych od informatora: jego słownik kategorii może być inny. */
+  private static void checkLeakedData(IncidentDetails details, Collection<Category> categories) {
+    Set<LeakedData> kinds = details.leakedData();
+    if (kinds.isEmpty()) {
+      if (details.leakedDataNote() != null) {
+        throw new RuleViolationException("Zaznacz rodzaj danych, których dotyczy uściślenie.");
+      }
+      return;
+    }
+    if (categories.stream().noneMatch(Category::isDataLeak)) {
+      throw new RuleViolationException(
+          "Rodzaj danych można wskazać tylko przy kategorii dotyczącej wycieku danych.");
+    }
+    if (kinds.contains(LeakedData.OTHER) && details.leakedDataNote() == null) {
+      throw new RuleViolationException("Opisz, jakie są „inne dane”.");
+    }
+  }
+
+  void apply(Incident incident, IncidentDetails details) {
     Project project = project(incident.getGroup(), details);
     incident.applyDetails(details, project, categories(details));
     incident.applyAffected(affected(incident, details));

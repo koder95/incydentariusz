@@ -50,10 +50,7 @@ import pl.koder95.incydentariusz.web.view.Views.Crumb;
 import pl.koder95.incydentariusz.web.view.Views.Option;
 import pl.koder95.incydentariusz.web.view.Views.Org;
 
-/**
- * Organizacje (podmioty), ich grupy incydentów, projekty i zespoły. Informatorzy i kreator ich
- * rejestracji korzystają jeszcze z danych przykładowych (kamień milowy 8).
- */
+/** Organizacje (podmioty), ich grupy incydentów, projekty i zespoły. */
 @Controller
 class OrganizationController {
 
@@ -192,6 +189,11 @@ class OrganizationController {
                     .status(IncidentStatus.DRAFT))
             : List.of());
     model.addAttribute(
+        "blocked",
+        access.isMember(account.get(), organization)
+            ? search(IncidentQuery.builder().organization(org.slug()).onlyBlocked(true))
+            : List.of());
+    model.addAttribute(
         "projects",
         organizations.projects(org.slug()).stream()
             .map(p -> views.project(p, perProject))
@@ -307,11 +309,8 @@ class OrganizationController {
                     a.isHidden(),
                     a.getHideRequest() == HideRequest.PENDING,
                     a.getHideRequest() == HideRequest.DECLINED,
-                    affected.isModerated()
-                        && !a.isHidden()
-                        && a.getStatus() != AffectedStatus.REJECTED
-                        && a.getHideRequest() != HideRequest.PENDING,
-                    a.isConfirmed() && !affected.isModerated(),
+                    affected.canRequestHide(a),
+                    affected.canWithdraw(a),
                     a.getDecidedAt() == null
                         ? ""
                         : views.display(a.getDecidedAt())

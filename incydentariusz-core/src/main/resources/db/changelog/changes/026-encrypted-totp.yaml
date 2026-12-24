@@ -1,0 +1,18 @@
+# Sekrety weryfikacji kodem są od teraz zaszyfrowane kluczem ze środowiska (R-AUTH-12).
+databaseChangeLog:
+  - changeSet:
+      id: 026-encrypted-totp
+      author: incydentariusz
+      changes:
+        # Jawnych sekretów nie da się tu zaszyfrować, a nie było jeszcze wydania, które je zapisuje.
+        # Kto włączył kody w wersji deweloperskiej, włącza je ponownie.
+        - delete: { tableName: user_totp }
+        - dropColumn: { tableName: user_totp, columnName: secret }
+        - addColumn:
+            tableName: user_totp
+            columns:
+              - column:
+                  name: encrypted_secret
+                  type: varchar(200)
+                  remarks: AES-256-GCM kluczem INCYDENTARIUSZ_SECRETS_KEY; Base64 z IV na początku.
+                  constraints: { nullable: false }

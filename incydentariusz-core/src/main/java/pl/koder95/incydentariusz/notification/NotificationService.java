@@ -127,6 +127,7 @@ public class NotificationService {
       if (Objects.equals(user.getId(), actorId)
           || !user.isEnabled()
           || !user.isEmailVerified()
+          || !access.canView(user, incident)
           || type.concernsDetails() && !access.canSeeDetails(user, incident)
           || !incident.getSeverity().atLeast(s.getMinSeverity())) {
         continue;

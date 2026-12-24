@@ -1,0 +1,26 @@
+{{> layout/header}}
+<div class="mb-6"><h1>Kategorie incydentów</h1><p class="mt-1 muted">Słownik wspólny dla wszystkich organizacji. <a href="/taxonomy" class="link">Widok publiczny</a> · <a href="/admin" class="link">Administracja</a></p></div>
+<div class="grid gap-6 lg:grid-cols-3">
+  <ul class="grid h-fit min-w-0 gap-4 lg:col-span-2">
+    {{#rows}}
+    <li class="card">
+      {{> partials/category-row}}
+      {{#children.size}}
+      <ul class="mt-4 grid gap-4 border-l-2 border-zinc-200 pl-4 dark:border-zinc-800">{{#children}}<li>{{> partials/category-row}}</li>{{/children}}</ul>
+      {{/children.size}}
+    </li>
+    {{/rows}}
+  </ul>
+  <form method="post" action="/admin/categories" class="card order-first grid h-fit gap-4 lg:order-none">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <h2>Dodaj kategorię</h2>
+      <div class="field"><label for="new-name" class="label">Nazwa</label><input id="new-name" name="name" class="input" maxlength="100" required></div>
+      <div class="field"><label for="new-desc" class="label">Opis <span class="muted">(opcjonalnie)</span></label><input id="new-desc" name="description" class="input" maxlength="500"></div>
+    <div class="field"><label for="new-slug" class="label">Slug</label><input id="new-slug" name="slug" class="input mono" maxlength="40" pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?" required><p class="hint">Małe litery, cyfry i myślniki. Później nie można go zmienić.</p></div>
+    <div class="field"><label for="new-parent" class="label">Kategoria nadrzędna</label><select id="new-parent" name="parent" class="select"><option value="">Brak (kategoria główna)</option>{{#roots}}<option value="{{value}}">{{label}}</option>{{/roots}}</select></div>
+    <label class="flex items-start gap-2 text-sm"><input type="checkbox" class="checkbox mt-0.5" name="dataLeak" value="true"><span>Dotyczy wycieku danych<span class="hint block">Przy zgłoszeniu można wtedy wskazać rodzaj danych.</span></span></label>
+    <button type="submit" class="btn-primary">Dodaj</button>
+    <p class="hint">Centrala rozpoznaje kategorie po slugu. Tych, których nie zna, nie pokaże przy incydencie.</p>
+  </form>
+</div>
+{{> layout/footer}}

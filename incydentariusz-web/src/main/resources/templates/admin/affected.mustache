@@ -7,7 +7,7 @@
   {{#links}}
   <li class="card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
     <div class="min-w-0">
-      <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary">{{title}}</a>
+      <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary-ink">{{title}}</a>
       <p class="id-tag mt-1">{{publicId}}</p>
       <p class="mt-1 text-sm muted">Zgłasza: {{owner}} · Wskazano: {{subject}}</p>
       <p class="mt-2 flex flex-wrap gap-1"><span class="chip-default">{{status}}</span>{{#hidden}}<span class="chip-default">Ukryte</span>{{/hidden}}{{#hideRequested}}<span class="chip-warning">Wniosek o ukrycie</span>{{/hideRequested}}</p>
@@ -18,7 +18,7 @@
       {{^hidden}}<form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="HIDE"><button type="submit" class="btn-flat btn-sm">Ukryj<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>{{/hidden}}
       {{#hidden}}<form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="SHOW"><button type="submit" class="btn-flat btn-sm">Pokaż<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>{{/hidden}}
       {{#hideRequested}}<form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="DECLINE_HIDE"><button type="submit" class="btn-light btn-sm">Odmów ukrycia<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>{{/hideRequested}}
-      <form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="SEVER"><button type="submit" class="btn-light text-danger btn-sm">Zerwij<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>
+      <form method="post" action="/admin/affected/{{id}}">{{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}<input type="hidden" name="decision" value="SEVER"><button type="submit" class="btn-light text-danger-ink btn-sm">Zerwij<span class="sr-only"> powiązanie {{publicId}} z {{subject}}</span></button></form>
     </div>
   </li>
   {{/links}}

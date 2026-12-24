@@ -1,0 +1,49 @@
+{{! Kopia danych, poprawianie i usunięcie konta (R-LAW-4). }}
+{{> layout/header}}
+<div class="mb-6"><h1>Twoje konto</h1><p class="mt-1 muted">Twoje dane: co przechowujemy, jak to poprawić, pobrać i usunąć.</p></div>
+{{> partials/tabs}}
+<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+  <section class="card grid gap-4" aria-labelledby="copy-h">
+    <h2 id="copy-h">Kopia danych</h2>
+    <p class="text-sm muted">Plik JSON z danymi konta, zespołami, subskrypcjami, powiadomieniami i listą Twoich wpisów. Nie zawiera hasła ani treści, które należą do organizacji. Jak używamy danych, opisuje <a href="/privacy" class="link">polityka prywatności</a>.</p>
+    <p><a href="/account/data/export" class="btn-flat">Pobierz dane</a></p>
+  </section>
+  <section class="card grid gap-4" aria-labelledby="name-h">
+    <h2 id="name-h">Nazwa wyświetlana</h2>
+    <form method="post" action="/account/data/name" class="grid gap-3">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <div class="field"><label for="d-name" class="label">Nazwa</label><input id="d-name" name="displayName" class="input" autocomplete="nickname" minlength="2" maxlength="100" value="{{accountName}}" aria-describedby="d-name-hint" required><p id="d-name-hint" class="hint">Podpisuje Twoje wpisy, także dawne. Może być pseudonimem.</p></div>
+      <div><button type="submit" class="btn-flat">Zapisz nazwę</button></div>
+    </form>
+  </section>
+  {{#configured}}
+  <section class="card grid gap-2" aria-labelledby="admin-h">
+    <h2 id="admin-h">Adres i usunięcie konta</h2>
+    <p class="text-sm muted">To konto administratora. Jego adres ustala konfiguracja serwisu, dlatego nie da się go tu zmienić ani usunąć.</p>
+  </section>
+  {{/configured}}
+  {{^configured}}
+  <section class="card grid gap-4" aria-labelledby="mail-h">
+    <h2 id="mail-h">Adres e-mail</h2>
+    <p class="text-sm muted">Obecny: <span class="break-all">{{accountEmail}}</span>. Zmieni się dopiero po otwarciu linku wysłanego na nowy adres. Potem zalogujesz się nowym.</p>
+    <form method="post" action="/account/data/email" class="grid gap-3">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <div class="field"><label for="d-mail" class="label">Nowy adres</label><input id="d-mail" name="email" type="email" class="input" autocomplete="email" maxlength="254" required></div>
+      <div class="field"><label for="d-mail-pass" class="label">Potwierdź hasłem</label><input id="d-mail-pass" name="password" type="password" class="input" autocomplete="current-password" required></div>
+      <div><button type="submit" class="btn-flat">Wyślij link</button></div>
+    </form>
+  </section>
+  <section class="card grid gap-4" aria-labelledby="del-h">
+    <h2 id="del-h">Usuń konto</h2>
+    <p class="text-sm">Znikną Twoje dane, subskrypcje i powiadomienia, a dostęp do zespołów się skończy. Wpisy zostaną w organizacjach z podpisem „Konto usunięte”. <strong>Tego nie da się cofnąć.</strong></p>
+    <p class="text-sm muted">Jeśli jako jedyna osoba zarządzasz organizacją, najpierw wskaż w niej kogoś innego.</p>
+    <form method="post" action="/account/data/delete" class="grid gap-3">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+      <div class="field"><label for="d-del-pass" class="label">Potwierdź hasłem</label><input id="d-del-pass" name="password" type="password" class="input" autocomplete="current-password" required></div>
+      {{#needsCode}}<div class="field"><label for="d-del-code" class="label">Kod z aplikacji albo zapasowy</label><input id="d-del-code" name="code" class="input" autocomplete="one-time-code" maxlength="30" spellcheck="false" required></div>{{/needsCode}}
+      <div><button type="submit" class="btn-danger">Usuń konto na zawsze</button></div>
+    </form>
+  </section>
+  {{/configured}}
+</div>
+{{> layout/footer}}

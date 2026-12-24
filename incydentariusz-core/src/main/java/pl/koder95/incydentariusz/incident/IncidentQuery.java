@@ -1,6 +1,7 @@
 package pl.koder95.incydentariusz.incident;
 
 import java.time.Instant;
+import java.util.Set;
 
 /**
  * Kryteria wyszukiwania incydentów. Puste pole oznacza brak filtra.
@@ -17,7 +18,10 @@ import java.time.Instant;
  * @param detectedTo wykryte przed
  * @param ioc wskaźnik kompromitacji; pasuje dokładna wartość po normalizacji
  * @param detailsScope czyje ukryte szczegóły widzi pytający; ogranicza wyniki szukania po IoC
- * @param includeDrafts czy uwzględniać szkice (tylko dla analityków)
+ * @param includeDrafts czy uwzględniać szkice (tylko dla zespołu i administracji)
+ * @param onlyBlocked czy szukać tylko zablokowanych (jak wyżej); bez tego są pomijane
+ * @param excludedOrganizations identyfikatory pomijanych organizacji
+ * @param excludedIncidents identyfikatory pomijanych incydentów
  */
 public record IncidentQuery(
     String text,
@@ -31,7 +35,10 @@ public record IncidentQuery(
     Instant detectedTo,
     String ioc,
     DetailsScope detailsScope,
-    boolean includeDrafts) {
+    boolean includeDrafts,
+    boolean onlyBlocked,
+    Set<Long> excludedOrganizations,
+    Set<Long> excludedIncidents) {
 
   /** Zapytanie bez filtrów: wszystkie incydenty widoczne publicznie. */
   public static IncidentQuery publicIncidents() {
@@ -56,6 +63,9 @@ public record IncidentQuery(
     private String ioc;
     private DetailsScope detailsScope = DetailsScope.PUBLIC;
     private boolean includeDrafts;
+    private boolean onlyBlocked;
+    private Set<Long> excludedOrganizations = Set.of();
+    private Set<Long> excludedIncidents = Set.of();
 
     private Builder() {}
 
@@ -115,6 +125,18 @@ public record IncidentQuery(
       return this;
     }
 
+    public Builder onlyBlocked(boolean onlyBlocked) {
+      this.onlyBlocked = onlyBlocked;
+      return this;
+    }
+
+    /** Pomija incydenty wskazanych organizacji i wskazane incydenty. */
+    public Builder excluding(Set<Long> organizations, Set<Long> incidents) {
+      this.excludedOrganizations = Set.copyOf(organizations);
+      this.excludedIncidents = Set.copyOf(incidents);
+      return this;
+    }
+
     public IncidentQuery build() {
       return new IncidentQuery(
           text,
@@ -128,7 +150,10 @@ public record IncidentQuery(
           detectedTo,
           ioc,
           detailsScope,
-          includeDrafts);
+          includeDrafts,
+          onlyBlocked,
+          excludedOrganizations,
+          excludedIncidents);
     }
   }
 }

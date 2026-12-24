@@ -3,9 +3,9 @@ package pl.koder95.incydentariusz.web;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,31 +15,44 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.koder95.incydentariusz.access.AccessPolicy;
+import pl.koder95.incydentariusz.account.AccountDataService;
 import pl.koder95.incydentariusz.common.DomainException;
 import pl.koder95.incydentariusz.common.ResourceNotFoundException;
+import pl.koder95.incydentariusz.federation.CentralLink;
+import pl.koder95.incydentariusz.federation.CentralOutbox;
+import pl.koder95.incydentariusz.federation.CentralSync;
+import pl.koder95.incydentariusz.federation.InformantService;
+import pl.koder95.incydentariusz.federation.SyncProperties;
 import pl.koder95.incydentariusz.incident.AffectedDecision;
 import pl.koder95.incydentariusz.incident.AffectedService;
+import pl.koder95.incydentariusz.incident.ErasableField;
 import pl.koder95.incydentariusz.incident.HideRequest;
+import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.moderation.ContentModeration;
+import pl.koder95.incydentariusz.moderation.ContentReport;
+import pl.koder95.incydentariusz.moderation.ContentReportService;
+import pl.koder95.incydentariusz.moderation.ReportDecision;
 import pl.koder95.incydentariusz.organization.ReservedSlugService;
 import pl.koder95.incydentariusz.user.AccountService;
 import pl.koder95.incydentariusz.user.AppUser;
 import pl.koder95.incydentariusz.user.AppUserRepository;
 import pl.koder95.incydentariusz.user.Role;
-import pl.koder95.incydentariusz.web.mock.MockData;
+import pl.koder95.incydentariusz.user.TotpService;
 import pl.koder95.incydentariusz.web.security.CurrentAccount;
+import pl.koder95.incydentariusz.web.view.Chip;
 import pl.koder95.incydentariusz.web.view.ViewMapper;
 import pl.koder95.incydentariusz.web.view.Views.ModerationItem;
 import pl.koder95.incydentariusz.web.view.Views.ReservedSlug;
+import pl.koder95.incydentariusz.web.view.Views.SyncInformant;
+import pl.koder95.incydentariusz.web.view.Views.SyncItem;
+import pl.koder95.incydentariusz.web.view.Views.SyncState;
 import pl.koder95.incydentariusz.web.view.Views.Tab;
 import pl.koder95.incydentariusz.web.view.Views.User;
 
-/**
- * Panel administracyjny: moderacja szkiców, konta i zastrzeżone slugi z bazy; synchronizacja
- * korzysta jeszcze z danych przykładowych (kamień milowy 8).
- */
+/** Panel administracyjny: moderacja szkiców, konta, zastrzeżone slugi i synchronizacja. */
 @Controller
 @RequestMapping("/admin")
 class AdminController {
@@ -48,31 +61,55 @@ class AdminController {
   private final ReservedSlugService reservedSlugs;
   private final AppUserRepository users;
   private final ViewMapper views;
-  private final MockData data;
+  private final InformantService informants;
+  private final CentralSync centralSync;
+  private final CentralLink centralLink;
+  private final CentralOutbox centralOutbox;
+  private final SyncProperties syncProperties;
   private final AccountService accounts;
+  private final TotpService totp;
   private final AccessPolicy access;
   private final CurrentAccount account;
   private final AffectedService affected;
+  private final AccountDataService accountData;
+  private final ContentReportService contentReports;
+  private final ContentModeration moderation;
 
   AdminController(
       IncidentService incidents,
       ReservedSlugService reservedSlugs,
       AppUserRepository users,
       ViewMapper views,
-      MockData data,
+      InformantService informants,
+      CentralSync centralSync,
+      CentralLink centralLink,
+      CentralOutbox centralOutbox,
+      SyncProperties syncProperties,
       AccountService accounts,
+      TotpService totp,
       AccessPolicy access,
       CurrentAccount account,
-      AffectedService affected) {
+      AffectedService affected,
+      AccountDataService accountData,
+      ContentReportService contentReports,
+      ContentModeration moderation) {
+    this.contentReports = contentReports;
+    this.moderation = moderation;
+    this.accountData = accountData;
     this.affected = affected;
     this.accounts = accounts;
+    this.totp = totp;
     this.access = access;
     this.account = account;
     this.incidents = incidents;
     this.reservedSlugs = reservedSlugs;
     this.users = users;
     this.views = views;
-    this.data = data;
+    this.informants = informants;
+    this.centralSync = centralSync;
+    this.centralLink = centralLink;
+    this.centralOutbox = centralOutbox;
+    this.syncProperties = syncProperties;
   }
 
   @GetMapping
@@ -87,9 +124,52 @@ class AdminController {
   @GetMapping("/sync")
   String sync(Model model) {
     model.addAttribute("pageTitle", "Synchronizacja");
-    model.addAttribute("sync", data.syncState());
+    model.addAttribute("central", affected.isModerated());
+    model.addAttribute("sync", affected.isModerated() ? null : syncState());
+    model.addAttribute(
+        "informants",
+        informants.list().stream()
+            .map(i ->
+                new SyncInformant(
+                    i.getCode(),
+                    i.getName(),
+                    Chip.of(i.getStatus()),
+                    i.getLastSyncAt() == null ? null : views.display(i.getLastSyncAt())))
+            .toList());
     tabs(model, "sync");
     return "admin/sync";
+  }
+
+  /** Uruchamia przebieg od razu. Trwa w tle, bo centrala może odpowiadać długo. */
+  @PostMapping("/sync/run")
+  String runSync(RedirectAttributes redirect) {
+    AccessPolicy.require(access.isAdmin(account.get()));
+    if (centralSync.isEnabled()) {
+      Thread.startVirtualThread(centralSync::run);
+      redirect.addFlashAttribute(
+          "flash", "Uruchomiono synchronizację. Odśwież stronę, żeby zobaczyć wynik.");
+    } else {
+      redirect.addFlashAttribute("flashError", "Synchronizacja nie jest skonfigurowana.");
+    }
+    return "redirect:/admin/sync";
+  }
+
+  private SyncState syncState() {
+    CentralLink.State state = centralLink.state();
+    return new SyncState(
+        state.informant(),
+        syncProperties.centralUrl(),
+        centralSync.isEnabled(),
+        syncProperties.isConfigured() ? null : "INCYDENTARIUSZ_INFORMANT_TOKEN",
+        syncProperties.shareHiddenDetails(),
+        syncProperties.shareAttachments(),
+        state.attemptAt() == null ? null : views.display(state.attemptAt()),
+        state.successAt() == null ? null : views.display(state.successAt()),
+        state.error(),
+        centralOutbox.countWaiting(),
+        centralOutbox.waiting(50).stream()
+            .map(w -> new SyncItem(w.publicId(), w.title(), w.attempts(), w.error()))
+            .toList());
   }
 
   /** Powiązania incydentów z obcymi organizacjami, o których rozstrzyga centrala (R-INC-12). */
@@ -163,6 +243,140 @@ class AdminController {
       boolean hideRequested,
       String reason) {}
 
+  /** Zgłoszenia treści (R-LAW-6) i zablokowane incydenty (R-LAW-7). */
+  @GetMapping("/reports")
+  String reports(Model model) {
+    AccessPolicy.require(access.canModerateContent(account.get()));
+    model.addAttribute("pageTitle", "Zgłoszenia treści");
+    List<Report> all = contentReports.list().stream().map(this::report).toList();
+    model.addAttribute("open", all.stream().filter(r -> r.decision() == null).toList());
+    model.addAttribute("decided", all.stream().filter(r -> r.decision() != null).toList());
+    model.addAttribute(
+        "blocked",
+        incidents
+            .search(
+                IncidentQuery.builder().onlyBlocked(true).build(),
+                PageRequest.of(0, IncidentController.PAGE_SIZE))
+            .map(i ->
+                new BlockedIncident(
+                    i.getPublicId(),
+                    i.getTitle(),
+                    views.display(i.getBlockedAt()),
+                    i.getBlockReason()))
+            .getContent());
+    tabs(model, "reports");
+    return "admin/reports";
+  }
+
+  @PostMapping("/reports/{id}")
+  String decideReport(
+      @PathVariable long id,
+      @RequestParam ReportDecision decision,
+      @RequestParam(defaultValue = "") String justification,
+      RedirectAttributes redirect) {
+    AccessPolicy.require(access.canModerateContent(account.get()));
+    return moderate(
+        () -> contentReports.decide(id, decision, justification),
+        "Rozpatrzono zgłoszenie nr " + id + ".",
+        "/admin/reports",
+        redirect);
+  }
+
+  @PostMapping("/incidents/{publicId}/{action:block|unblock}")
+  String block(
+      @PathVariable String publicId,
+      @PathVariable String action,
+      @RequestParam(defaultValue = "") String justification,
+      RedirectAttributes redirect) {
+    AccessPolicy.require(access.canModerateContent(account.get()));
+    IncidentId id = incidentId(publicId);
+    boolean block = "block".equals(action);
+    return moderate(
+        () -> {
+          if (block) {
+            moderation.block(id, justification);
+          } else {
+            moderation.unblock(id, justification);
+          }
+        },
+        block ? "Zablokowano incydent." : "Zdjęto blokadę incydentu.",
+        "/incidents/" + id.format(),
+        redirect);
+  }
+
+  /** Usuwa treść wskazanych pól, także z historii zmian. */
+  @PostMapping("/incidents/{publicId}/erase")
+  String erase(
+      @PathVariable String publicId,
+      @RequestParam(required = false) Set<ErasableField> fields,
+      @RequestParam(defaultValue = "") String justification,
+      RedirectAttributes redirect) {
+    AppUser admin = account.get();
+    AccessPolicy.require(access.canModerateContent(admin));
+    IncidentId id = incidentId(publicId);
+    return moderate(
+        () -> moderation.erase(id, fields == null ? Set.of() : fields, justification, admin),
+        "Usunięto treść wskazanych pól, także z historii zmian.",
+        "/incidents/" + id.format(),
+        redirect);
+  }
+
+  private static IncidentId incidentId(String publicId) {
+    return IncidentId.tryParse(publicId)
+        .orElseThrow(() -> new ResourceNotFoundException("Nie ma incydentu " + publicId + "."));
+  }
+
+  private static String moderate(
+      Runnable action, String done, String back, RedirectAttributes redirect) {
+    try {
+      action.run();
+      redirect.addFlashAttribute("flash", done);
+    } catch (ResourceNotFoundException e) {
+      throw e;
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:" + back;
+  }
+
+  private Report report(ContentReport r) {
+    return new Report(
+        r.id(),
+        r.path(),
+        r.incident(),
+        r.incidentPublic(),
+        r.reason().label(),
+        r.explanation(),
+        r.reporterName() == null ? "bez podpisu" : r.reporterName(),
+        r.reporterEmail(),
+        views.display(r.createdAt()),
+        r.decision() == null ? null : r.decision().label(),
+        r.justification(),
+        r.decidedAt() == null ? null : views.display(r.decidedAt()));
+  }
+
+  /**
+   * Zgłoszenie treści.
+   *
+   * @param blockable czy można zablokować wskazany incydent
+   * @param decision {@code null}, dopóki czeka
+   */
+  record Report(
+      long id,
+      String path,
+      String incident,
+      boolean blockable,
+      String reason,
+      String explanation,
+      String reporter,
+      String email,
+      String at,
+      String decision,
+      String justification,
+      String decidedAt) {}
+
+  record BlockedIncident(String publicId, String title, String since, String reason) {}
+
   @GetMapping("/reserved-slugs")
   String reservedSlugs(Model model) {
     model.addAttribute("pageTitle", "Zastrzeżone slugi");
@@ -214,6 +428,34 @@ class AdminController {
     return "redirect:/admin";
   }
 
+  /** Usuwa konto na wniosek osoby, która nie może zrobić tego sama (R-LAW-4). */
+  @PostMapping("/users/{id}/delete")
+  String deleteAccount(@PathVariable long id, RedirectAttributes redirect) {
+    AccessPolicy.require(access.isAdmin(account.get()));
+    try {
+      accountData.delete(id);
+      redirect.addFlashAttribute(
+          "flash", "Usunięto konto i dane osobowe. Wpisy zostały bez autora.");
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/admin";
+  }
+
+  /** Wyłącza kody osobie, która straciła telefon i kody zapasowe (R-AUTH-12). */
+  @PostMapping("/users/{id}/codes/disable")
+  String disableCodes(@PathVariable long id, RedirectAttributes redirect) {
+    AppUser admin = account.get();
+    AccessPolicy.require(access.isAdmin(admin));
+    try {
+      redirect.addFlashAttribute(
+          "flash", "Wyłączono weryfikację kodem: " + totp.disableFor(id, admin).getEmail());
+    } catch (DomainException e) {
+      redirect.addFlashAttribute("flashError", e.getMessage());
+    }
+    return "redirect:/admin";
+  }
+
   private List<ModerationItem> queue() {
     return incidents
         .search(
@@ -230,10 +472,13 @@ class AdminController {
 
   private List<User> users() {
     AppUser viewer = account.get();
-    return users.findAll(Sort.by("createdAt", "id")).stream().map(u -> user(u, viewer)).toList();
+    Set<Long> withCodes = totp.enabledAccounts();
+    return users.findByDeletedAtIsNullOrderByCreatedAtAscIdAsc().stream()
+        .map(u -> user(u, viewer, withCodes.contains(u.getId())))
+        .toList();
   }
 
-  private User user(AppUser user, AppUser viewer) {
+  private User user(AppUser user, AppUser viewer, boolean codes) {
     String role = user.getRole() == Role.ADMIN ? "Administrator" : "Czytelnik";
     if (user.isServiceOwner()) {
       role = "Właściciel serwisu";
@@ -248,7 +493,9 @@ class AdminController {
         role,
         views.display(user.getCreatedAt()),
         user.isEnabled(),
-        !self && !user.isServiceOwner());
+        codes && !self,
+        !self && !user.isServiceOwner(),
+        !self && user.getRole() != Role.ADMIN);
   }
 
   private List<ReservedSlug> slugs() {
@@ -268,6 +515,11 @@ class AdminController {
         "tabs",
         Stream.of(
                 new Tab("Moderacja", "/admin", "moderation".equals(active), queue().size()),
+                new Tab(
+                    "Zgłoszenia treści",
+                    "/admin/reports",
+                    "reports".equals(active),
+                    contentReports.countOpen()),
                 affected.isModerated()
                     ? new Tab(
                         "Powiązania",
@@ -280,7 +532,8 @@ class AdminController {
                     "Zastrzeżone slugi",
                     "/admin/reserved-slugs",
                     "slugs".equals(active),
-                    slugs().size()))
+                    slugs().size()),
+                new Tab("Kategorie", "/admin/categories", false, null))
             .filter(Objects::nonNull)
             .toList());
   }

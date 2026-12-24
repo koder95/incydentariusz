@@ -14,7 +14,10 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import pl.koder95.incydentariusz.user.AppUser;
 
-/** Rewizja incydentu: kto, kiedy i co zmienił, z pełną treścią po zmianie. Niezmienna. */
+/**
+ * Rewizja incydentu: kto, kiedy i co zmienił, z pełną treścią po zmianie. Niezmienna, poza treścią
+ * usuniętą przez administrację (R-LAW-7).
+ */
 @Entity
 @Table(name = "incident_revision")
 class IncidentRevision {
@@ -45,7 +48,8 @@ class IncidentRevision {
   @Column(name = "details_hidden", nullable = false, updatable = false)
   private boolean detailsHidden;
 
-  @Column(nullable = false, updatable = false)
+  /** Zmienia się tylko przy usuwaniu treści przez administrację. */
+  @Column(nullable = false)
   private String snapshot;
 
   @ManyToOne(fetch = FetchType.LAZY)
@@ -78,6 +82,10 @@ class IncidentRevision {
 
   int getNumber() {
     return number;
+  }
+
+  void replaceSnapshot(String snapshot) {
+    this.snapshot = snapshot;
   }
 
   String getSnapshot() {

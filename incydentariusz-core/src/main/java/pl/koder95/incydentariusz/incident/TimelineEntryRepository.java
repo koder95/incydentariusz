@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface TimelineEntryRepository extends JpaRepository<TimelineEntry, Long> {
 
   @EntityGraph(attributePaths = "author")
-  List<TimelineEntry> findByIncidentIdOrderByOccurredAtAscIdAsc(Long incidentId);
+  List<TimelineEntry> findByIncidentIdOrderByIdAsc(Long incidentId);
 
   Optional<TimelineEntry> findByIdAndIncidentId(Long id, Long incidentId);
 }

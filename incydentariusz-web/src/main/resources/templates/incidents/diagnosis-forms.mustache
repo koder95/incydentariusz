@@ -6,9 +6,10 @@
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
       <h2 id="{{key}}-h">{{#isNew}}Nowy wpis osi czasu{{/isNew}}{{^isNew}}Wpis osi czasu{{/isNew}}</h2>
       {{#error}}<div class="alert-danger" role="alert">{{error}}</div>{{/error}}
+      <div class="field"><label for="{{key}}-type" class="label">Faza</label><select id="{{key}}-type" name="type" class="select" required>{{#options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/options}}</select></div>
       <div class="grid gap-4 sm:grid-cols-2">
-        <div class="field"><label for="{{key}}-type" class="label">Faza</label><select id="{{key}}-type" name="type" class="select" required>{{#options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/options}}</select></div>
-        <div class="field"><label for="{{key}}-at" class="label">Data i godzina</label><input id="{{key}}-at" name="at" type="datetime-local" class="input" value="{{at}}" required></div>
+        <div class="field"><label for="{{key}}-on" class="label">Data</label><input id="{{key}}-on" name="on" type="date" class="input" value="{{on}}" required></div>
+        <div class="field"><label for="{{key}}-time" class="label">Godzina <span class="font-normal muted">(opcjonalnie)</span></label><input id="{{key}}-time" name="time" type="time" class="input" value="{{time}}"></div>
       </div>
       <div class="field">
         <label for="{{key}}-text" class="label">Treść</label>
@@ -23,7 +24,7 @@
     {{^isNew}}
     <form method="post" action="{{action}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-      <button type="submit" class="btn-light btn-sm text-danger">Usuń wpis</button>
+      <button type="submit" class="btn-light btn-sm text-danger-ink">Usuń wpis</button>
     </form>
     {{/isNew}}
   </div>
@@ -40,7 +41,7 @@
       <div class="field">
         <label for="{{key}}-value" class="label">Wartość</label>
         <input id="{{key}}-value" name="value" class="input mono" maxlength="1000" value="{{value}}" autocomplete="off" required>
-        <p class="hint">Zapis rozbrojony, np. hxxps://zly[.]example, zostanie zamieniony na zwykły. Podaj ślad ataku, który inni mogą sprawdzić u siebie, bez haseł i danych ofiar.</p>
+        <p class="hint">Zapis rozbrojony, np. hxxps://zly[.]example, zostanie zamieniony na zwykły. Podaj ślad ataku, który inni mogą sprawdzić u siebie, bez haseł i danych ofiar. Konto albo adres e-mail podaj tylko wtedy, gdy użył ich atakujący.</p>
       </div>
       <div class="field">
         <label for="{{key}}-note" class="label">Notatka</label>
@@ -55,7 +56,7 @@
     {{^isNew}}
     <form method="post" action="{{action}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-      <button type="submit" class="btn-light btn-sm text-danger">Usuń wpis</button>
+      <button type="submit" class="btn-light btn-sm text-danger-ink">Usuń wpis</button>
     </form>
     {{/isNew}}
   </div>
@@ -78,7 +79,7 @@
     {{^isNew}}
     <form method="post" action="{{action}}/delete" class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
       {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
-      <button type="submit" class="btn-light btn-sm text-danger">Usuń wpis</button>
+      <button type="submit" class="btn-light btn-sm text-danger-ink">Usuń wpis</button>
     </form>
     {{/isNew}}
   </div>

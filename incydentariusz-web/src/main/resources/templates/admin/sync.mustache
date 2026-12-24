@@ -1,40 +1,66 @@
 {{> layout/header}}
-<div class="mb-6"><h1>Administracja</h1><p class="mt-1 muted">Synchronizacja tej instancji z centralnym rejestrem.</p></div>
+<div class="mb-6"><h1>Administracja</h1><p class="mt-1 muted">{{#central}}Informatorzy, którzy przekazują incydenty do tej centrali.{{/central}}{{^central}}Synchronizacja tej instancji z centralnym rejestrem.{{/central}}</p></div>
 {{> partials/tabs}}
+{{#central}}
+<p class="mb-4 max-w-3xl text-sm muted">Połączenie zawsze rozpoczyna informator. Centrala czeka, aż się zgłosi.</p>
+{{#informants.size}}
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th scope="col">Informator</th><th scope="col">Stan</th><th scope="col">Ostatnie połączenie</th></tr></thead>
+    <tbody>
+      {{#informants}}
+      <tr>
+        <td><a href="/informants/{{code}}" class="font-medium hover:text-primary-ink">{{name}}</a><p class="mono text-xs muted">{{code}}</p></td>
+        <td>{{#status}}{{> partials/chip}}{{/status}}</td>
+        <td>{{#lastSync}}{{lastSync}}{{/lastSync}}{{^lastSync}}<span class="muted">Jeszcze nie</span>{{/lastSync}}</td>
+      </tr>
+      {{/informants}}
+    </tbody>
+  </table>
+</div>
+{{/informants.size}}
+{{^informants.size}}<div class="card py-10 text-center text-sm muted">Nie ma jeszcze informatorów.</div>{{/informants.size}}
+{{/central}}
 {{#sync}}
+{{#sharesHidden}}<div class="alert-warning mb-6" role="note"><span><strong>Ukryte szczegóły są wysyłane do centrali.</strong> Nie zalecamy tego: administratorzy centrali i członkowie organizacji w centrali zobaczą treść, którą zespół ukrył. Wyłącza to <span class="mono break-all">INCYDENTARIUSZ_SHARE_HIDDEN_DETAILS=false</span>; centrala usunie wtedy przesłane szczegóły.</span></div>{{/sharesHidden}}
 <div class="grid gap-6 lg:grid-cols-3">
   <section class="card lg:col-span-1">
     <div class="mb-3 flex items-center justify-between gap-2"><h2>Stan</h2>{{#enabled}}<span class="chip-success">Włączona</span>{{/enabled}}{{^enabled}}<span class="chip-default">Wyłączona</span>{{/enabled}}</div>
     <dl class="dl-grid">
-      <dt>Tryb</dt><dd class="mono">{{mode}}</dd>
-      <dt>Informator</dt><dd class="mono">{{informantCode}}</dd>
+      <dt>Informator</dt><dd class="mono">{{#informant}}{{informant}}{{/informant}}{{^informant}}—{{/informant}}</dd>
       <dt>Centrala</dt><dd class="break-all">{{centralUrl}}</dd>
-      <dt>Pobieranie</dt><dd>{{lastPull}}</dd>
-      <dt>Wysyłanie</dt><dd>{{lastPush}}</dd>
-      <dt>Kursor</dt><dd class="mono">{{cursor}}</dd>
+      <dt>Udana</dt><dd>{{#lastSuccess}}{{lastSuccess}}{{/lastSuccess}}{{^lastSuccess}}Jeszcze nie{{/lastSuccess}}</dd>
+      <dt>Ostatnia próba</dt><dd>{{#lastAttempt}}{{lastAttempt}}{{/lastAttempt}}{{^lastAttempt}}—{{/lastAttempt}}</dd>
+      <dt>Załączniki</dt><dd>{{#sharesAttachments}}Centrala wie, które incydenty je mają{{/sharesAttachments}}{{^sharesAttachments}}Centrala o nich nie wie{{/sharesAttachments}}</dd>
     </dl>
-    {{#lastError}}<div class="alert-danger mt-4">{{lastError}}</div>{{/lastError}}
-    <form method="post" action="/admin/sync/run" class="mt-4" data-mock="Makieta: synchronizacja powstanie w kamieniu milowym 8.">
+    {{#missing}}<div class="alert-primary mt-4"><span>Aby włączyć synchronizację, ustaw <span class="mono break-all">{{missing}}</span> w środowisku serwera.</span></div>{{/missing}}
+    {{#error}}<div class="alert-danger mt-4" role="status">{{error}}</div>{{/error}}
+    {{#enabled}}
+    <form method="post" action="/admin/sync/run" class="mt-4">
+      {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
       <button type="submit" class="btn-primary w-full">Synchronizuj teraz</button>
     </form>
+    {{/enabled}}
   </section>
   <section class="lg:col-span-2" aria-labelledby="q-h">
-    <div class="mb-3 flex items-center gap-2"><h2 id="q-h">Kolejka wysyłki</h2><span class="chip-default">{{pending}}</span></div>
+    <div class="mb-3 flex items-center gap-2"><h2 id="q-h">Czekają na wysłanie</h2><span class="chip-default">{{waiting}}</span></div>
+    {{#queue.size}}
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th scope="col">Obiekt</th><th scope="col">Status</th><th scope="col" class="text-right">Próby</th></tr></thead>
+        <thead><tr><th scope="col">Incydent</th><th scope="col" class="text-right">Próby</th></tr></thead>
         <tbody>
           {{#queue}}
           <tr>
-            <td><p class="font-medium">{{entity}}</p><p class="mono text-xs muted">{{key}}</p>{{#error}}<p class="mt-1 text-xs text-danger">{{error}}</p>{{/error}}</td>
-            <td><span class="chip-default">{{status}}</span></td>
+            <td><a href="/incidents/{{publicId}}" class="font-medium break-words hover:text-primary-ink">{{title}}</a><p class="mono text-xs muted">{{publicId}}</p>{{#error}}<p class="mt-1 text-xs text-danger-ink">{{error}}</p>{{/error}}</td>
             <td class="text-right">{{attempts}}</td>
           </tr>
           {{/queue}}
         </tbody>
       </table>
     </div>
-    <p class="mt-3 hint">Szkice nigdy nie opuszczają instancji. Do centrali trafiają tylko opublikowane incydenty organizacji przypisanych do tego informatora.</p>
+    {{/queue.size}}
+    {{^queue.size}}<div class="card py-10 text-center text-sm muted">Centrala ma wszystkie zmiany.</div>{{/queue.size}}
+    <p class="mt-3 hint">Do centrali {{#sharesHidden}}trafia treść publiczna i ukryte szczegóły{{/sharesHidden}}{{^sharesHidden}}trafia tylko to, co widać publicznie{{/sharesHidden}}. Incydenty organizacji, której centrala nie przypisała do tego informatora, czekają na przypisanie. Szkice nigdy nie opuszczają instancji.</p>
   </section>
 </div>
 {{/sync}}

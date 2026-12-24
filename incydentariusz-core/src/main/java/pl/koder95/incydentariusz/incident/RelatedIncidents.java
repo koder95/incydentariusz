@@ -49,7 +49,7 @@ public class RelatedIncidents {
               select i.id, i.public_id, i.title, i.detected_at, i.owner_organization_id, i.project_id,
                 (not i.details_hidden or :all or i.owner_organization_id in (:organizations)) as open
               from incident i
-              where i.id <> :id and i.status <> 'DRAFT'
+              where i.id <> :id and i.status <> 'DRAFT' and i.blocked_at is null
             ), mine as (
               select a.organization_id, a.project_id, true as extra
               from incident_affected a where a.incident_id = :id and a.status = 'CONFIRMED' and not a.hidden

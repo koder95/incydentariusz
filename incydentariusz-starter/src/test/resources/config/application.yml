@@ -1,4 +1,5 @@
 # Nadpisuje application.yml aplikacji tylko w testach.
 incydentariusz:
+  secrets-key: a2x1Y3otdHlsa28tZG8tcHJhY3ktbG9rYWxuZWotMzI=
   attachments:
     dir: target/attachments

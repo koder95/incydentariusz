@@ -1,19 +1,22 @@
 package pl.koder95.incydentariusz.web;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.Severity;
 
 /** Dane formularza zgłoszenia i edycji incydentu, w postaci przesyłanej przez przeglądarkę. */
 public class IncidentForm {
 
-  /** Pole {@code <input type="datetime-local">} bez sekund. */
-  static final String DATE_TIME_LOCAL = "yyyy-MM-dd'T'HH:mm";
-
   /** Organizacja i grupa jako {@code org/grupa}; tylko przy zgłoszeniu. */
   private String target;
+
+  /** Numer odrzuconego zgłoszenia do innej instancji, które ten formularz poprawia. */
+  private UUID request;
 
   private String title;
   private String summary;
@@ -24,13 +27,25 @@ public class IncidentForm {
   private Severity severity = Severity.MEDIUM;
   private String project;
 
-  @DateTimeFormat(pattern = DATE_TIME_LOCAL)
-  private LocalDateTime detectedAt;
+  @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+  private LocalDate detectedOn;
 
-  @DateTimeFormat(pattern = DATE_TIME_LOCAL)
-  private LocalDateTime occurredAt;
+  /** Puste, gdy znany jest tylko dzień. */
+  @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
+  private LocalTime detectedTime;
+
+  @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+  private LocalDate occurredOn;
+
+  @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
+  private LocalTime occurredTime;
 
   private List<String> categories = new ArrayList<>();
+
+  /** Rodzaje danych, których dotyczy wyciek. */
+  private List<LeakedData> leakedData = new ArrayList<>();
+
+  private String leakedDataNote;
 
   /** Dodatkowe podmioty: {@code organizacja} albo {@code organizacja/projekt} (slugi). */
   private List<String> affected = new ArrayList<>();
@@ -50,6 +65,14 @@ public class IncidentForm {
     return target == null || !target.contains("/")
         ? null
         : target.substring(target.indexOf('/') + 1);
+  }
+
+  public UUID getRequest() {
+    return request;
+  }
+
+  public void setRequest(UUID request) {
+    this.request = request;
   }
 
   public String getTarget() {
@@ -124,20 +147,36 @@ public class IncidentForm {
     this.project = project;
   }
 
-  public LocalDateTime getDetectedAt() {
-    return detectedAt;
+  public LocalDate getDetectedOn() {
+    return detectedOn;
   }
 
-  public void setDetectedAt(LocalDateTime detectedAt) {
-    this.detectedAt = detectedAt;
+  public void setDetectedOn(LocalDate detectedOn) {
+    this.detectedOn = detectedOn;
   }
 
-  public LocalDateTime getOccurredAt() {
-    return occurredAt;
+  public LocalTime getDetectedTime() {
+    return detectedTime;
   }
 
-  public void setOccurredAt(LocalDateTime occurredAt) {
-    this.occurredAt = occurredAt;
+  public void setDetectedTime(LocalTime detectedTime) {
+    this.detectedTime = detectedTime;
+  }
+
+  public LocalDate getOccurredOn() {
+    return occurredOn;
+  }
+
+  public void setOccurredOn(LocalDate occurredOn) {
+    this.occurredOn = occurredOn;
+  }
+
+  public LocalTime getOccurredTime() {
+    return occurredTime;
+  }
+
+  public void setOccurredTime(LocalTime occurredTime) {
+    this.occurredTime = occurredTime;
   }
 
   public List<String> getCategories() {
@@ -146,6 +185,22 @@ public class IncidentForm {
 
   public void setCategories(List<String> categories) {
     this.categories = categories == null ? new ArrayList<>() : categories;
+  }
+
+  public List<LeakedData> getLeakedData() {
+    return leakedData;
+  }
+
+  public void setLeakedData(List<LeakedData> leakedData) {
+    this.leakedData = leakedData == null ? new ArrayList<>() : leakedData;
+  }
+
+  public String getLeakedDataNote() {
+    return leakedDataNote;
+  }
+
+  public void setLeakedDataNote(String leakedDataNote) {
+    this.leakedDataNote = leakedDataNote;
   }
 
   public List<String> getAffected() {

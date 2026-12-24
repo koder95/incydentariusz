@@ -5,7 +5,6 @@ import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.Year;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -14,9 +13,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
@@ -33,10 +35,18 @@ import pl.koder95.incydentariusz.access.AccessPolicy;
 import pl.koder95.incydentariusz.attachment.AttachmentFormat;
 import pl.koder95.incydentariusz.attachment.AttachmentService;
 import pl.koder95.incydentariusz.common.DomainException;
+import pl.koder95.incydentariusz.common.IncydentariuszProperties;
+import pl.koder95.incydentariusz.common.RuleViolationException;
 import pl.koder95.incydentariusz.dependency.DependencyService;
 import pl.koder95.incydentariusz.federation.AssignedOrganizations;
+import pl.koder95.incydentariusz.federation.CentralIncidents;
+import pl.koder95.incydentariusz.federation.IncidentReception;
+import pl.koder95.incydentariusz.federation.IncidentRequest;
+import pl.koder95.incydentariusz.federation.IncidentRequests;
+import pl.koder95.incydentariusz.federation.RequestedIncidents;
 import pl.koder95.incydentariusz.incident.Diagnosis;
 import pl.koder95.incydentariusz.incident.DiagnosisService;
+import pl.koder95.incydentariusz.incident.ErasableField;
 import pl.koder95.incydentariusz.incident.Incident;
 import pl.koder95.incydentariusz.incident.IncidentAffected;
 import pl.koder95.incydentariusz.incident.IncidentDetails;
@@ -44,6 +54,7 @@ import pl.koder95.incydentariusz.incident.IncidentId;
 import pl.koder95.incydentariusz.incident.IncidentQuery;
 import pl.koder95.incydentariusz.incident.IncidentService;
 import pl.koder95.incydentariusz.incident.IncidentStatus;
+import pl.koder95.incydentariusz.incident.LeakedData;
 import pl.koder95.incydentariusz.incident.RelatedIncidents;
 import pl.koder95.incydentariusz.incident.RevisionService;
 import pl.koder95.incydentariusz.incident.Severity;
@@ -92,8 +103,18 @@ class IncidentController {
           "rootCause", "przyczyna źródłowa",
           "recommendations", "rekomendacje",
           "severity", "ważność",
-          "detectedAt", "wykrycie");
+          "detectedAt", "wykrycie",
+          "leakedDataNote", "uściślenie rodzaju danych");
 
+  /** Pola dat w formularzu; niepoprawny zapis nie daje się odczytać. */
+  private static final Map<String, String> DATE_LABELS =
+      Map.of(
+          "detectedOn", "data wykrycia",
+          "detectedTime", "godzina wykrycia",
+          "occurredOn", "data wystąpienia",
+          "occurredTime", "godzina wystąpienia");
+
+  private final IncydentariuszProperties properties;
   private final IncidentService incidents;
   private final OrganizationService organizations;
   private final CategoryService categories;
@@ -114,6 +135,10 @@ class IncidentController {
   private final ChecklistService checklists;
   private final TaskViews taskViews;
   private final AssignedOrganizations assigned;
+  private final IncidentReception reception;
+  private final CentralIncidents centralIncidents;
+  private final IncidentRequests requests;
+  private final RequestedIncidents requested;
 
   IncidentController(
       IncidentService incidents,
@@ -135,7 +160,17 @@ class IncidentController {
       AttachmentService attachments,
       ChecklistService checklists,
       TaskViews taskViews,
-      AssignedOrganizations assigned) {
+      AssignedOrganizations assigned,
+      IncidentReception reception,
+      CentralIncidents centralIncidents,
+      IncidentRequests requests,
+      RequestedIncidents requested,
+      IncydentariuszProperties properties) {
+    this.properties = properties;
+    this.requests = requests;
+    this.requested = requested;
+    this.centralIncidents = centralIncidents;
+    this.reception = reception;
     this.assigned = assigned;
     this.checklists = checklists;
     this.taskViews = taskViews;
@@ -261,12 +296,15 @@ class IncidentController {
     filters.put("to", toDate == null ? null : toDate.toString());
     model.addAttribute("pager", Pagers.of(found, "/incidents", filters));
     model.addAttribute("feedUrl", Pagers.link("/feeds/incidents.atom", filters));
+    model.addAttribute("tabs", CentralIncidentController.tabs(centralIncidents, false, filters));
+    List<IncidentRequests.Entry> passed =
+        IncidentRequestController.visible(requests, organizations, access, account.get());
+    model.addAttribute("requestsUrl", passed.isEmpty() ? null : IncidentRequestController.PATH);
     model.addAttribute("filtered", filters.values().stream().anyMatch(v -> blankToNull(v) != null));
     return "incidents/list";
   }
 
-  private static List<Option> categoryOptions(
-      List<CategoryNode> nodes, String indent, String selected) {
+  static List<Option> categoryOptions(List<CategoryNode> nodes, String indent, String selected) {
     List<Option> options = new ArrayList<>();
     for (CategoryNode n : nodes) {
       options.add(new Option(n.slug(), indent + n.name(), n.slug().equals(selected)));
@@ -485,9 +523,17 @@ class IncidentController {
   }
 
   @GetMapping("/new")
-  String create(Model model) {
+  String create(@RequestParam(required = false) UUID request, Model model) {
     IncidentForm form = new IncidentForm();
-    form.setDetectedAt(LocalDateTime.now(clock).withSecond(0).withNano(0));
+    if (request != null) {
+      IncidentRequestController.require(requests, organizations, access, account.get(), request);
+      IncidentRequest refused =
+          requests
+              .refused(request)
+              .orElseThrow(() -> new NotFoundException("zgłoszenie " + request));
+      return form(model, correction(refused), null, null);
+    }
+    dates(form, clock.instant(), false, null, false);
     return form(model, form, null, null);
   }
 
@@ -501,10 +547,27 @@ class IncidentController {
     if (form.targetOrganization() != null) {
       AccessPolicy.require(access.canReport(user, organizations.get(form.targetOrganization())));
     }
+    if (form.getRequest() != null) {
+      IncidentRequestController.require(requests, organizations, access, user, form.getRequest());
+    }
     if (binding.hasErrors()) {
       return form(model, form, null, bindingMessage(binding));
     }
     try {
+      if (form.targetOrganization() != null
+          && assigned.ids().contains(organizations.get(form.targetOrganization()).getId())) {
+        requests.submit(
+            form.targetOrganization(),
+            form.targetGroup(),
+            details(form),
+            form.isHideDetails(),
+            user,
+            form.getRequest());
+        redirect.addFlashAttribute(
+            "flash",
+            "Przekazano zgłoszenie. Numer pojawi się po przyjęciu, zwykle po kilku minutach.");
+        return "redirect:" + IncidentRequestController.PATH;
+      }
       Incident created =
           incidents.create(
               form.targetOrganization(),
@@ -512,6 +575,9 @@ class IncidentController {
               details(form),
               form.isHideDetails(),
               user);
+      if (form.getRequest() != null) {
+        requests.remove(form.getRequest());
+      }
       redirect.addFlashAttribute(
           "flash", "Zapisano szkic " + created.getPublicId() + ". Opublikuj go po weryfikacji.");
       return "redirect:/incidents/" + created.getPublicId();
@@ -532,9 +598,15 @@ class IncidentController {
     form.setRecommendations(incident.getRecommendations());
     form.setSeverity(incident.getSeverity());
     form.setProject(incident.getProject() == null ? null : incident.getProject().getSlug());
-    form.setDetectedAt(local(incident.getDetectedAt()));
-    form.setOccurredAt(local(incident.getOccurredAt()));
+    dates(
+        form,
+        incident.getDetectedAt(),
+        incident.isDetectedDateOnly(),
+        incident.getOccurredAt(),
+        incident.isOccurredDateOnly());
     form.setCategories(incident.getCategories().stream().map(Category::getSlug).toList());
+    form.setLeakedData(incident.getLeakedData().stream().toList());
+    form.setLeakedDataNote(incident.getLeakedDataNote());
     form.setAffected(incident.getAffected().stream().map(IncidentAffected::getReference).toList());
     form.setHideDetails(incident.isDetailsHidden());
     return form(model, form, incident, null);
@@ -612,7 +684,7 @@ class IncidentController {
         "pageTitle", isEditing ? "Edycja · " + editing.getPublicId() : "Zgłoś incydent");
 
     AppUser user = account.get();
-    // Numery incydentów tych organizacji nadaje ich instancja, więc tu się ich nie zgłasza.
+    // Zgłoszenia tych organizacji przyjmuje ich instancja i to ona nadaje numery (R-FED-8).
     Set<Long> external = isEditing ? Set.of() : assigned.ids();
     model.addAttribute(
         "externalOrgs",
@@ -626,21 +698,17 @@ class IncidentController {
     List<Organization> orgs =
         isEditing
             ? List.of(editing.getOwnerOrganization())
-            : organizations.list().stream()
-                .filter(o -> access.canReport(user, o) && !external.contains(o.getId()))
-                .toList();
+            : organizations.list().stream().filter(o -> access.canReport(user, o)).toList();
     String year = String.valueOf(Year.now(clock).getValue());
     List<TargetOption> targets =
         isEditing
             ? List.of(
                 target(editing.getOwnerOrganization(), editing.getGroup(), year, null).select(true))
             : orgs.stream()
-                .flatMap(o ->
-                    organizations.groups(o.getSlug()).stream()
-                        .filter(g -> !g.isArchived())
-                        .map(g -> target(o, g, year, form.getTarget())))
+                .flatMap(o -> targets(o, external.contains(o.getId()), year, form.getTarget()))
                 .toList();
-    if (!isEditing && form.getTarget() == null && !targets.isEmpty()) {
+    // Wybrana wcześniej grupa mogła zniknąć albo zastąpić „dobierze jej instancja”.
+    if (!isEditing && !targets.isEmpty() && targets.stream().noneMatch(TargetOption::selected)) {
       form.setTarget(targets.getFirst().value());
       targets = targets.stream().map(t -> t.select(t.value().equals(form.getTarget()))).toList();
     }
@@ -684,6 +752,13 @@ class IncidentController {
     model.addAttribute("affectedOpen", !form.getAffected().isEmpty());
     model.addAttribute("categories", choices(categories.tree(), form.getCategories()));
     model.addAttribute(
+        "leakedDataChoices",
+        Arrays.stream(LeakedData.values())
+            .map(d ->
+                new LeakedDataChoice(
+                    d.name(), d.label(), d.hint(), form.getLeakedData().contains(d)))
+            .toList());
+    model.addAttribute(
         "breadcrumbs",
         isEditing
             ? List.of(
@@ -692,6 +767,30 @@ class IncidentController {
                 new Crumb("Edycja", null))
             : List.of(new Crumb("Incydenty", "/incidents"), new Crumb("Nowy", null)));
     return "incidents/form";
+  }
+
+  private Stream<TargetOption> targets(
+      Organization org, boolean external, String year, String selected) {
+    List<IncidentGroup> groups =
+        organizations.groups(org.getSlug()).stream().filter(g -> !g.isArchived()).toList();
+    if (!external) {
+      return groups.stream().map(g -> target(org, g, year, selected));
+    }
+    if (groups.isEmpty()) {
+      // Centrala nie zna jeszcze grup tej organizacji.
+      String value = org.getSlug() + "/";
+      return Stream.of(
+          new TargetOption(
+              value,
+              org.getCode() + " – grupę dobierze jej instancja",
+              value.equals(selected),
+              "INC-" + org.getCode() + "-…-" + year + "-"));
+    }
+    return groups.stream()
+        .map(g -> target(org, g, year, selected))
+        .map(t ->
+            new TargetOption(
+                t.value(), t.label() + " (inna instancja)", t.selected(), t.idPrefix()));
   }
 
   private static TargetOption target(
@@ -722,11 +821,40 @@ class IncidentController {
     return nodes.stream()
         .map(n ->
             new CategoryChoice(
-                n.slug(), n.name(), checked.contains(n.slug()), choices(n.children(), checked)))
+                n.slug(),
+                n.name(),
+                n.dataLeak(),
+                checked.contains(n.slug()),
+                choices(n.children(), checked)))
         .toList();
   }
 
+  private IncidentForm correction(IncidentRequest request) {
+    IncidentDetails d = request.details();
+    IncidentForm form = new IncidentForm();
+    form.setRequest(request.id());
+    form.setTarget(request.organization() + "/" + (request.group() == null ? "" : request.group()));
+    form.setTitle(d.title());
+    form.setSummary(d.summary());
+    form.setDescription(d.descriptionMd());
+    form.setImpact(d.impact());
+    form.setRootCause(d.rootCause());
+    form.setRecommendations(d.recommendations());
+    form.setSeverity(d.severity());
+    form.setProject(d.projectSlug());
+    dates(form, d.detectedAt(), d.detectedDateOnly(), d.occurredAt(), d.occurredDateOnly());
+    form.setCategories(List.copyOf(d.categorySlugs()));
+    form.setLeakedData(List.copyOf(d.leakedData()));
+    form.setLeakedDataNote(d.leakedDataNote());
+    form.setAffected(List.copyOf(d.affected()));
+    form.setHideDetails(request.detailsHidden());
+    return form;
+  }
+
   private IncidentDetails details(IncidentForm form) {
+    if (form.getOccurredOn() == null && form.getOccurredTime() != null) {
+      throw new RuleViolationException("Podaj datę wystąpienia albo usuń jego godzinę.");
+    }
     return new IncidentDetails(
         form.getTitle(),
         form.getSummary(),
@@ -736,15 +864,26 @@ class IncidentController {
         form.getRecommendations(),
         form.getSeverity(),
         form.getProject(),
-        views.instant(form.getDetectedAt()),
-        views.instant(form.getOccurredAt()),
+        views.instant(form.getDetectedOn(), form.getDetectedTime()),
+        views.instant(form.getOccurredOn(), form.getOccurredTime()),
         Set.copyOf(form.getCategories()),
-        Set.copyOf(form.getAffected()));
+        Set.copyOf(form.getAffected()),
+        form.getLeakedData().stream().filter(Objects::nonNull).collect(Collectors.toSet()),
+        form.getLeakedDataNote(),
+        form.getDetectedTime() == null,
+        form.getOccurredTime() == null);
   }
 
-  private LocalDateTime local(Instant instant) {
-    String value = views.input(instant);
-    return value.isEmpty() ? null : LocalDateTime.parse(value);
+  private void dates(
+      IncidentForm form,
+      Instant detected,
+      boolean detectedDateOnly,
+      Instant occurred,
+      boolean occurredDateOnly) {
+    form.setDetectedOn(views.day(detected));
+    form.setDetectedTime(detectedDateOnly ? null : views.time(detected));
+    form.setOccurredOn(views.day(occurred));
+    form.setOccurredTime(occurredDateOnly ? null : views.time(occurred));
   }
 
   private IncidentDetail prepare(String publicId, String activeTab, Model model) {
@@ -801,12 +940,21 @@ class IncidentController {
                 || incident.getStatus() == IncidentStatus.REJECTED)
             && detail.vulnerabilities().stream().noneMatch(v -> "CWE".equals(v.kind())));
     model.addAttribute("canEdit", access.canEdit(user, incident));
+    Optional<IncidentReception.Source> source = reception.source(incident);
     // Adres panelu tylko dla zespołu: pozostali nie dowiadują się, że załączniki istnieją.
     model.addAttribute(
         "attachmentsUrl",
         access.canSeeAttachments(user, incident.getOwnerOrganization())
-                && attachments.hasAny(incident)
-            ? AttachmentController.panel(incident)
+            ? attachmentsUrl(incident, source)
+            : null);
+    // Zespół dowiaduje się, że to nie jego instancja prowadzi incydent; numer zna administracja.
+    model.addAttribute(
+        "readOnlyHere",
+        incident.isReceived() && access.isMember(user, incident.getOwnerOrganization()));
+    model.addAttribute(
+        "receivedFrom",
+        access.canManageInformants(user)
+            ? source.map(IncidentReception.Source::informant).orElse(null)
             : null);
     model.addAttribute("canAttach", access.canAttach(user, incident));
     model.addAttribute("attachmentFormats", AttachmentFormat.extensions(","));
@@ -821,8 +969,31 @@ class IncidentController {
             : List.of());
     model.addAttribute("back", null);
     model.addAttribute("follow", SubscriptionController.incident(subscriptions, user, incident));
+    // Osoba zgłaszająca w centrali nie ma tu konta, a jej nazwy centrala nie podaje.
     model.addAttribute(
-        "authorName", incident.getAuthor() == null ? null : incident.getAuthor().getDisplayName());
+        "requestedInCentral",
+        access.isMember(user, incident.getOwnerOrganization()) && requested.isRequested(incident));
+    model.addAttribute(
+        "authorName",
+        // Nazwę osoby widzi tylko zespół (R-INC-7).
+        incident.getAuthor() == null || !access.isMember(user, incident.getOwnerOrganization())
+            ? null
+            : incident.getAuthor().getDisplayName());
+    // Zablokowany incydent widzi tylko zespół, więc powód trafia do niego (R-LAW-7).
+    model.addAttribute("blockReason", incident.getBlockReason());
+    model.addAttribute("reportable", access.canView(null, incident));
+    model.addAttribute(
+        "moderation",
+        access.canModerateContent(user)
+            ? new Moderation(
+                incident.getStatus().isPublic(),
+                incident.isBlocked(),
+                incident.isReceived(),
+                !properties.isCentral(),
+                Arrays.stream(ErasableField.values())
+                    .map(f -> new Option(f.name(), f.label(), false))
+                    .toList())
+            : null);
     model.addAttribute("canDelete", access.canDeleteDraft(user, incident));
     model.addAttribute("isDraft", incident.getStatus() == IncidentStatus.DRAFT);
     model.addAttribute(
@@ -856,6 +1027,20 @@ class IncidentController {
   }
 
   /**
+   * Panel z załącznikami incydentu. Dla odebranego od informatora prowadzi pod adres jego instancji
+   * z rejestru, nigdy pod adres z przysłanych danych (R-FED-9).
+   */
+  private String attachmentsUrl(Incident incident, Optional<IncidentReception.Source> source) {
+    if (incident.isReceived()) {
+      return source
+          .filter(IncidentReception.Source::attachments)
+          .map(s -> s.baseUrl() + AttachmentController.panel(incident))
+          .orElse(null);
+    }
+    return attachments.hasAny(incident) ? AttachmentController.panel(incident) : null;
+  }
+
+  /**
    * Zakładka CVE/CWE ma treść: zespół prowadzi na niej naprawę, a inni widzą wpisy z opublikowanego
    * raportu.
    */
@@ -872,7 +1057,20 @@ class IncidentController {
     return IncidentId.tryParse(publicId).orElseThrow(() -> new NotFoundException(publicId));
   }
 
-  /** Incydent widoczny dla bieżącego użytkownika; cudzy szkic udaje, że go nie ma (404). */
+  /**
+   * Panel moderacji na stronie incydentu; tylko dla administracji.
+   *
+   * @param blockable czy incydent da się zablokować albo odblokować (szkicu nie)
+   * @param received czy treść przysyła informator
+   * @param sent czy ta instancja wysyła incydenty do centrali
+   */
+  record Moderation(
+      boolean blockable, boolean blocked, boolean received, boolean sent, List<Option> fields) {}
+
+  /**
+   * Incydent widoczny dla bieżącego użytkownika; cudzy szkic i zablokowany udają, że ich nie ma
+   * (404).
+   */
   private Incident visible(IncidentId id) {
     Incident incident = incidents.get(id);
     if (!access.canView(account.get(), incident)) {
@@ -911,7 +1109,9 @@ class IncidentController {
   private static String bindingMessage(BindingResult binding) {
     return "Popraw pola: "
         + binding.getFieldErrors().stream()
-            .map(e -> FIELD_LABELS.getOrDefault(e.getField(), e.getField()))
+            .map(e ->
+                DATE_LABELS.getOrDefault(
+                    e.getField(), FIELD_LABELS.getOrDefault(e.getField(), e.getField())))
             .distinct()
             .collect(Collectors.joining(", "))
         + ".";
@@ -947,7 +1147,16 @@ class IncidentController {
   record ProjectGroup(String orgSlug, String orgName, List<Option> projects) {}
 
   /** Kategoria z zaznaczeniem w formularzu. */
-  record CategoryChoice(String code, String name, boolean checked, List<CategoryChoice> children) {}
+  record CategoryChoice(
+      String code, String name, boolean dataLeak, boolean checked, List<CategoryChoice> children) {
+
+    /** Grupa z zaznaczoną kategorią jest od razu rozwinięta. */
+    public boolean open() {
+      return checked || children.stream().anyMatch(CategoryChoice::checked);
+    }
+  }
+
+  record LeakedDataChoice(String value, String label, String hint, boolean checked) {}
 
   /**
    * Podmioty jednej organizacji do zaznaczenia w formularzu.

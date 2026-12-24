@@ -18,7 +18,7 @@
   </div>
   <aside class="card h-fit">
     <h2 class="mb-3">Ocena</h2>
-    {{#cvss}}<p class="text-4xl font-semibold text-danger">{{cvss}}</p>{{/cvss}}{{^cvss}}<p class="text-sm muted">Brak oceny CVSS.</p>{{/cvss}}
+    {{#cvss}}<p class="text-4xl font-semibold text-danger-ink">{{cvss}}</p>{{/cvss}}{{^cvss}}<p class="text-sm muted">Brak oceny CVSS.</p>{{/cvss}}
     <p class="mono mt-2 text-xs break-all muted">{{cvssVector}}</p>
     <dl class="dl-grid mt-4">
       {{#published}}<dt>Publikacja</dt><dd>{{published}}</dd>{{/published}}

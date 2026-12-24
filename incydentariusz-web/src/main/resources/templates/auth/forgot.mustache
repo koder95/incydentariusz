@@ -1,0 +1,18 @@
+{{> layout/header}}
+<div class="mx-auto w-full max-w-sm py-6 sm:py-12">
+  <div class="mb-6 text-center">
+    <img src="/img/logo.svg" alt="" class="mx-auto size-12">
+    <h1 class="mt-4">{{pageTitle}}</h1>
+    {{#sent}}<p class="mt-2 text-sm muted">Jeśli podany adres ma konto, wysłaliśmy na niego link do ustawienia nowego hasła. Link jest ważny godzinę. Kolejny można wysłać po 5 minutach.</p>{{/sent}}
+    {{^sent}}<p class="mt-1 text-sm muted">Podaj adres konta. Wyślemy na niego link do ustawienia nowego hasła.</p>{{/sent}}
+  </div>
+  {{^sent}}
+  <form method="post" action="/password/forgot" class="card grid gap-4">
+    {{#csrf}}<input type="hidden" name="{{parameterName}}" value="{{token}}">{{/csrf}}
+    <div class="field"><label for="f-email" class="label">E-mail</label><input id="f-email" name="email" type="email" class="input" autocomplete="username" maxlength="254" required autofocus></div>
+    <button type="submit" class="btn-primary w-full">Wyślij link</button>
+  </form>
+  {{/sent}}
+  <p class="mt-4 text-center text-sm"><a href="/login" class="link">Wróć do logowania</a></p>
+</div>
+{{> layout/footer}}

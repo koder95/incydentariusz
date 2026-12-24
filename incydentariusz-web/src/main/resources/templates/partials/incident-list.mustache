@@ -25,7 +25,7 @@
       {{#incidents}}
       <tr>
         <td class="max-w-md">
-          <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary">{{title}}</a>
+          <a href="/incidents/{{publicId}}" class="font-medium hover:text-primary-ink">{{title}}</a>
           <div class="mt-1 flex flex-wrap items-center gap-2">
             <span class="id-tag">{{publicId}}</span>
             {{#vulnerabilityCount}}<span class="chip-default h-5">CVE/CWE: {{vulnerabilityCount}}</span>{{/vulnerabilityCount}}
@@ -34,7 +34,7 @@
         </td>
         <td>{{#severity}}{{> partials/chip}}{{/severity}}</td>
         <td>{{#status}}{{> partials/chip}}{{/status}}</td>
-        <td><a href="/orgs/{{orgSlug}}" class="hover:text-primary">{{orgName}}</a><div class="text-xs muted">{{groupName}}</div></td>
+        <td><a href="/orgs/{{orgSlug}}" class="hover:text-primary-ink">{{orgName}}</a><div class="text-xs muted">{{groupName}}</div></td>
         <td class="whitespace-nowrap muted">{{detectedAt}}</td>
       </tr>
       {{/incidents}}

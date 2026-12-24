@@ -1,10 +1,9 @@
 package pl.koder95.incydentariusz.web.security;
 
+import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.HEAD;
 import static org.springframework.http.HttpMethod.POST;
-import static org.springframework.security.core.authority.FactorGrantedAuthority.PASSWORD_AUTHORITY;
-import static org.springframework.security.core.authority.FactorGrantedAuthority.WEBAUTHN_AUTHORITY;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,6 +28,7 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -45,7 +45,8 @@ import pl.koder95.incydentariusz.user.AppUserRepository;
  * hasłem i kluczem dostępu (WebAuthn), patrz {@link SecondFactor}.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableMultiFactorAuthentication(authorities = {PASSWORD_AUTHORITY, WEBAUTHN_AUTHORITY})
+// Same filtry łączące składniki; wymagania określa SecondFactorConfiguration.
+@EnableMultiFactorAuthentication(authorities = {})
 public class WebSecurityConfiguration {
 
   @Bean
@@ -72,7 +73,8 @@ public class WebSecurityConfiguration {
                 .requestMatchers(
                     "/projects/*/*/dependencies/**", "/orgs/*/attachments/**", "/orgs/*/tasks/**")
                 .authenticated()
-                .requestMatchers("/account/**", "/incidents/new", "/incidents/*/edit")
+                .requestMatchers(
+                    "/account/**", "/incidents/new", "/incidents/requests/**", "/incidents/*/edit")
                 .authenticated()
                 .requestMatchers(
                     GET,
@@ -86,18 +88,39 @@ public class WebSecurityConfiguration {
                     "/taxonomy",
                     "/register",
                     "/register/confirm",
-                    "/unsubscribe")
+                    "/password/forgot",
+                    "/password/reset",
+                    "/email/confirm",
+                    "/account-deleted",
+                    "/unsubscribe",
+                    // Strony prawne i zgłaszanie treści (R-LAW-2, R-LAW-6) są dla każdej osoby.
+                    "/privacy",
+                    "/terms",
+                    "/contact",
+                    "/accessibility",
+                    "/report")
                 .permitAll()
                 // Publiczne API i kanał Atom są tylko do odczytu i nie zależą od konta (R-UI-6).
                 .requestMatchers(GET, "/api/v1/**", "/feeds/**")
                 .permitAll()
                 .requestMatchers(HEAD, "/api/v1/**", "/feeds/**")
                 .permitAll()
-                .requestMatchers(POST, "/register", "/unsubscribe")
+                .requestMatchers(
+                    POST,
+                    "/register",
+                    "/report",
+                    "/unsubscribe",
+                    "/password/forgot",
+                    "/password/reset")
                 .permitAll()
                 // Krok klucza dostępu: wystarczy hasło, bo tu dodaje się drugi składnik.
                 .requestMatchers(GET, "/login/passkey")
                 .access(AuthenticatedAuthorizationManager.authenticated())
+                .requestMatchers("/login/code")
+                .access(AuthenticatedAuthorizationManager.authenticated())
+                // Usuwanie kluczy ma własny formularz, który chroni ostatni z nich.
+                .requestMatchers(DELETE, "/webauthn/register/*")
+                .denyAll()
                 .requestMatchers(POST, "/webauthn/register")
                 .access(firstPasskeyOrSecondFactor(passkeys))
                 .anyRequest()
@@ -110,7 +133,10 @@ public class WebSecurityConfiguration {
         .addFilterBefore(new UploadLimitFilter(uploadLimit), CsrfFilter.class)
         .addFilterBefore(
             new LoginThrottleFilter(protection), UsernamePasswordAuthenticationFilter.class)
-        .addFilterBefore(new DisabledAccountFilter(users), AnonymousAuthenticationFilter.class)
+        .addFilterBefore(new AccountStateFilter(users), AnonymousAuthenticationFilter.class)
+        .exceptionHandling(errors ->
+            errors.defaultDeniedHandlerForMissingAuthority(
+                new LoginUrlAuthenticationEntryPoint("/login/code"), SecondFactor.CODE_AUTHORITY))
         .formLogin(form ->
             form.loginPage("/login")
                 .successHandler(successHandler(protection))
@@ -145,6 +171,7 @@ public class WebSecurityConfiguration {
       Authentication auth = authentication.get();
       boolean allowed =
           SecondFactor.isSignedIn(auth)
+              && !SecondFactor.awaitsCode(auth)
               && (SecondFactor.isComplete(auth) || passkeys.count(auth.getName()) == 0);
       return new AuthorizationDecision(allowed);
     };
@@ -158,7 +185,7 @@ public class WebSecurityConfiguration {
 
   /**
    * Udane logowanie zeruje licznik nieudanych prób konta. Właściciel serwisu po haśle przechodzi do
-   * kroku klucza dostępu.
+   * kroku klucza dostępu, a konto z włączoną weryfikacją do kroku z kodem.
    */
   private static AuthenticationSuccessHandler successHandler(AbuseProtection protection) {
     SavedRequestAwareAuthenticationSuccessHandler target =
@@ -167,6 +194,10 @@ public class WebSecurityConfiguration {
       protection.loginSucceeded(request);
       if (SecondFactor.awaitsPasskey(authentication)) {
         response.sendRedirect(request.getContextPath() + "/login/passkey");
+        return;
+      }
+      if (SecondFactor.awaitsCode(authentication)) {
+        response.sendRedirect(request.getContextPath() + "/login/code");
         return;
       }
       target.onAuthenticationSuccess(request, response, authentication);
